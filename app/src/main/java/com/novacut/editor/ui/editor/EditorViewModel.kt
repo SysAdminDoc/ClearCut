@@ -2391,43 +2391,27 @@ class EditorViewModel @Inject constructor(
         saveProject()
     }
 
-    // Gesture-scoped keyframe editing: one undo entry per drag that changed
-    // something, one save at release. Per-pointer-frame undo pushes were
-    // evicting the entire 50-entry undo stack in a single handle drag.
     fun beginKeyframeAdjust() {
         if (_state.value.selectedClipId == null) return
-        clipAdjustGestureUndo.begin("Move keyframe")
+        clipAdjustGesture.begin(ClipAdjustGesture.MOVE_KEYFRAME)
     }
 
     fun updateClipKeyframesDuringGesture(keyframes: List<Keyframe>) {
         if (_state.value.selectedClipId == null) return
-        captureClipAdjustBeforeMutation("Move keyframe")
+        clipAdjustGesture.beforeMutation(ClipAdjustGesture.MOVE_KEYFRAME)
         updateSelectedClip { it.copy(keyframes = keyframes) }
     }
 
-    fun endKeyframeAdjust() = finishClipAdjust("Move keyframe")
+    fun endKeyframeAdjust() = clipAdjustGesture.finish(ClipAdjustGesture.MOVE_KEYFRAME)
 
     // Handle drags in the keyframe and mask editors change a clip's own
     // settings rather than its timing, so they compare the whole track list.
-    private val clipAdjustGestureUndo = GestureUndoTransaction<UndoAction> { initial, current ->
-        initial.tracks == current.tracks
-    }
-
-    private fun captureClipAdjustBeforeMutation(description: String) {
-        if (!clipAdjustGestureUndo.isActive(description)) return
-        clipAdjustGestureUndo.captureBeforeMutation(description) { captureUndoAction(description) }
-    }
-
-    private fun finishClipAdjust(description: String) {
-        val result = clipAdjustGestureUndo.finish(
-            description = description,
-            commit = true,
-            current = { captureUndoAction(description) },
-            onCommit = ::pushUndoAction,
-            onCancel = ::restoreUndoAction,
-        )
-        if (result.committedChange) saveProject()
-    }
+    private val clipAdjustGesture = ClipAdjustGesture<UndoAction>(
+        capture = ::captureUndoAction,
+        push = ::pushUndoAction,
+        restore = ::restoreUndoAction,
+        save = { saveProject() },
+    ) { initial, current -> initial.tracks == current.tracks }
 
     fun addKeyframe(property: KeyframeProperty, timeOffsetMs: Long, value: Float) {
         if (_state.value.selectedClipId == null) return
@@ -2526,22 +2510,14 @@ class EditorViewModel @Inject constructor(
 
     fun beginMaskAdjust() {
         if (_state.value.selectedClipId == null) return
-        clipAdjustGestureUndo.begin("Move mask point")
+        clipAdjustGesture.begin(ClipAdjustGesture.MOVE_MASK_POINT)
     }
 
-    fun endMaskAdjust() = finishClipAdjust("Move mask point")
+    fun endMaskAdjust() = clipAdjustGesture.finish(ClipAdjustGesture.MOVE_MASK_POINT)
 
     fun updateMaskPoint(maskId: String, pointIndex: Int, x: Float, y: Float) {
-        captureClipAdjustBeforeMutation("Move mask point")
-        updateSelectedClip { clip ->
-            clip.copy(masks = clip.masks.map { mask ->
-                if (mask.id == maskId && pointIndex in mask.points.indices) {
-                    mask.copy(points = mask.points.toMutableList().apply {
-                        set(pointIndex, get(pointIndex).copy(x = x, y = y))
-                    })
-                } else mask
-            })
-        }
+        clipAdjustGesture.beforeMutation(ClipAdjustGesture.MOVE_MASK_POINT)
+        updateSelectedClip { clip -> clip.copy(masks = clip.masks.withMovedPoint(maskId, pointIndex, x, y)) }
     }
 
     fun setFreehandMaskPoints(maskId: String, points: List<MaskPoint>) {

@@ -25,7 +25,8 @@ import org.junit.runner.RunWith
  * The mask editor is withheld from the editor until compositing can honor masks, so
  * its handle drag is driven on the overlay itself: the drag has to move the grabbed
  * point to where the finger lifted, leave the other point alone, and open and close
- * exactly one gesture for the undo entry the editor records around it.
+ * exactly one gesture for the undo entry the editor records around it. The undo entry
+ * and the save themselves are checked in the JVM MaskHandleDragUndoTest.
  */
 @RunWith(AndroidJUnit4::class)
 class MaskHandleDragInstrumentationTest {
@@ -92,7 +93,7 @@ class MaskHandleDragInstrumentationTest {
     }
 
     @Test
-    fun aDragThatMissesEveryHandleLeavesTheMaskAndTheUndoStackAlone() {
+    fun aDragThatMissesEveryHandleLeavesTheMaskAloneWhileAHitStillMovesIt() {
         showOverlay()
 
         drag(from = { w, h -> Offset(w * 0.5f, h * 0.5f) }, to = { w, h -> Offset(w * 0.1f, h * 0.1f) })
@@ -101,5 +102,11 @@ class MaskHandleDragInstrumentationTest {
         assertEquals(0, ends)
         assertEquals(emptyList<Int>(), movedIndices)
         assertEquals(rectangle.points, masks.single().points)
+
+        // The same overlay still answers a hit, so a disabled handler can't pass the miss.
+        drag(from = { w, h -> Offset(w * 0.25f, h * 0.25f) }, to = { w, h -> Offset(w * 0.1f, h * 0.2f) })
+        assertEquals(1, starts)
+        assertEquals(1, ends)
+        assertEquals(0.1f, masks.single().points[0].x, 0.01f)
     }
 }
