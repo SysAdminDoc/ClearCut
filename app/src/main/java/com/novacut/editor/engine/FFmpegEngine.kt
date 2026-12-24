@@ -190,6 +190,8 @@ class FFmpegEngine @Inject constructor(
         outputFile: File,
         expectAudio: Boolean,
         progressDurationMs: Long? = null,
+        expectedVideoDurationMs: Long? = null,
+        frameRate: Float? = null,
         onProgress: (Float) -> Unit,
         arguments: (H264Encoder) -> List<String>,
     ): Boolean {
@@ -197,6 +199,16 @@ class FFmpegEngine @Inject constructor(
             outputFile.delete()
             val exitCode = executeArguments(arguments(encoder), progressDurationMs, onProgress)
             if (exitCode == 0 && hasUsableTrack(outputFile, "video/")) {
+                // An encoder that stops early can still exit 0, and the caller would then
+                // clamp clip trims to the short file without a word.
+                val actualMs = trackDurationMs(outputFile, "video/")
+                if (isTruncatedIntermediate(expectedVideoDurationMs, actualMs, frameRate)) {
+                    AppLog.w(
+                        TAG,
+                        "Discarding $label encode from ${encoder.ffmpegName}: video runs ${actualMs}ms of ${expectedVideoDurationMs}ms",
+                    )
+                    continue
+                }
                 if (expectAudio && !hasUsableTrack(outputFile, "audio/")) {
                     AppLog.w(TAG, "The $label encode from ${encoder.ffmpegName} has no audio track although its source has one")
                 }
@@ -271,10 +283,17 @@ class FFmpegEngine @Inject constructor(
     ): Boolean = withContext(Dispatchers.IO) {
         val v = NativeProcessingPolicy.validateVideoUri(context, inputUri, "reverseClipToFile")
         if (v != null) return@withContext NativeProcessingPolicy.logAndReject(v)
+        val sourceVideoMs = trackDurationMs(inputUri, "video/")
+        val reverseEndMs = if (trimEndMs < Long.MAX_VALUE) {
+            sourceVideoMs?.let { minOf(it, trimEndMs) } ?: trimEndMs
+        } else {
+            sourceVideoMs
+        }
         encodeUntilUsable(
             label = "reverse",
             outputFile = outputFile,
             expectAudio = hasAudio,
+            expectedVideoDurationMs = reverseEndMs?.let { it - trimStartMs.coerceAtLeast(0L) },
             onProgress = onProgress,
         ) { encoder ->
             buildList {
@@ -327,10 +346,18 @@ class FFmpegEngine @Inject constructor(
         if (v != null) return@withContext NativeProcessingPolicy.logAndReject(v)
         val safeFrameRate = frameRate.coerceIn(1, 240)
         outputFile.parentFile?.mkdirs()
+        val expectAudio = hasUsableTrack(inputUri, "audio/")
+        // `-shortest` ends the file with its shorter stream, so that is the length to expect.
+        val expectedMs = listOfNotNull(
+            trackDurationMs(inputUri, "video/"),
+            if (expectAudio) trackDurationMs(inputUri, "audio/") else null,
+        ).minOrNull()
         encodeUntilUsable(
             label = "constant frame rate",
             outputFile = outputFile,
-            expectAudio = hasUsableTrack(inputUri, "audio/"),
+            expectAudio = expectAudio,
+            expectedVideoDurationMs = expectedMs,
+            frameRate = safeFrameRate.toFloat(),
             onProgress = onProgress,
         ) { encoder ->
             listOf(
@@ -709,6 +736,44 @@ class FFmpegEngine @Inject constructor(
         }
     }
 
+    private fun trackDurationMs(inputUri: Uri, mimePrefix: String): Long? {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(context, inputUri, null)
+            extractor.trackDurationMs(mimePrefix)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Could not read the source ${mimePrefix.trimEnd('/')} duration", e)
+            null
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private fun trackDurationMs(file: File, mimePrefix: String): Long? {
+        if (!file.isFile || file.length() <= 0L) return null
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(file.absolutePath)
+            extractor.trackDurationMs(mimePrefix)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Could not read the output ${mimePrefix.trimEnd('/')} duration", e)
+            null
+        } finally {
+            extractor.release()
+        }
+    }
+
+    /** The first matching track's declared duration, or null when it names none. */
+    private fun MediaExtractor.trackDurationMs(mimePrefix: String): Long? {
+        for (index in 0 until trackCount) {
+            val format = getTrackFormat(index)
+            if (format.getString(MediaFormat.KEY_MIME)?.startsWith(mimePrefix) != true) continue
+            if (!format.containsKey(MediaFormat.KEY_DURATION)) return null
+            return runCatching { format.getLong(MediaFormat.KEY_DURATION) / 1_000L }.getOrNull()?.takeIf { it > 0L }
+        }
+        return null
+    }
+
     private fun hasUsableTrack(file: File, mimePrefix: String): Boolean {
         if (!file.isFile || file.length() <= 0L) return false
         val extractor = MediaExtractor()
@@ -869,4 +934,16 @@ class FFmpegEngine @Inject constructor(
             return parts.joinToString(",")
         }
     }
+}
+
+/**
+ * True when an intermediate's video stops short of the range it was made from by more
+ * than two frames (or 100 ms, whichever is longer, to allow for container rounding).
+ * An unknown expected or actual length can't be judged, so it passes.
+ */
+internal fun isTruncatedIntermediate(expectedMs: Long?, actualMs: Long?, frameRate: Float?): Boolean {
+    if (expectedMs == null || expectedMs <= 0L || actualMs == null) return false
+    val frameMs = if (frameRate != null && frameRate.isFinite() && frameRate > 0f) 1_000f / frameRate else 1_000f / 30f
+    val toleranceMs = maxOf(100L, kotlin.math.ceil(2f * frameMs).toLong())
+    return actualMs + toleranceMs < expectedMs
 }

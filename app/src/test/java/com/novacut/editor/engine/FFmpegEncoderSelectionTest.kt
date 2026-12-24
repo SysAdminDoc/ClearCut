@@ -91,4 +91,17 @@ class FFmpegEncoderSelectionTest {
         assertEquals("libx264", H264Encoder.X264.ffmpegName)
         assertEquals("mpeg4", H264Encoder.MPEG4.ffmpegName)
     }
+
+    @Test
+    fun anIntermediateShortOfItsRangeByMoreThanTwoFramesIsRefused() {
+        // At 30 fps two frames is 67 ms, so the 100 ms floor sets the tolerance.
+        assertFalse(isTruncatedIntermediate(expectedMs = 10_000L, actualMs = 9_920L, frameRate = 30f))
+        assertTrue(isTruncatedIntermediate(expectedMs = 10_000L, actualMs = 9_850L, frameRate = 30f))
+        // At 10 fps two frames is 200 ms.
+        assertFalse(isTruncatedIntermediate(expectedMs = 10_000L, actualMs = 9_810L, frameRate = 10f))
+        assertTrue(isTruncatedIntermediate(expectedMs = 10_000L, actualMs = 9_790L, frameRate = 10f))
+        // A length it can't read can't be judged.
+        assertFalse(isTruncatedIntermediate(expectedMs = null, actualMs = 1_000L, frameRate = 30f))
+        assertFalse(isTruncatedIntermediate(expectedMs = 10_000L, actualMs = null, frameRate = 30f))
+    }
 }
