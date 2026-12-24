@@ -218,7 +218,8 @@ class DependencyFreshnessTest {
     @Test
     fun everyTrackedKeyExistsInTheVersionCatalog() {
         val root = locateRepoRoot() ?: return
-        val catalog = parseCatalogVersions(root)
+        // The wrapper's version lives in gradle-wrapper.properties, not the catalog.
+        val catalog = parseCatalogVersions(root) + ("gradleWrapper" to wrapperGradleVersion(root))
         val missing = trackedVersionKeys.filterNot { it in catalog }
         assertTrue(
             "Tracked dependency keys missing from libs.versions.toml: $missing",
