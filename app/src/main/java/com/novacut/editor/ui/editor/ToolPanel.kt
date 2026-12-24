@@ -1124,6 +1124,7 @@ fun TransformPanel(
     onOpacityChanged: (Float) -> Unit,
     onToggleFlipHorizontal: () -> Unit,
     onToggleFlipVertical: () -> Unit,
+    onToggleFillFrame: () -> Unit,
     onReset: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -1276,6 +1277,26 @@ fun TransformPanel(
                         )
                     },
                     label = { Text(stringResource(R.string.tool_flip_vertical)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = semanticColors.panelHighest,
+                        labelColor = semanticColors.subtext,
+                        iconColor = semanticColors.subtext,
+                        selectedContainerColor = ClearCutAccents.Sapphire.copy(alpha = 0.18f),
+                        selectedLabelColor = ClearCutAccents.Sapphire,
+                        selectedLeadingIconColor = ClearCutAccents.Sapphire
+                    )
+                )
+                FilterChip(
+                    selected = clip.fillFrame,
+                    onClick = onToggleFillFrame,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Crop,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    label = { Text(stringResource(R.string.tool_fill_frame)) },
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = semanticColors.panelHighest,
                         labelColor = semanticColors.subtext,

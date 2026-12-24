@@ -50,7 +50,7 @@ object SmartRenderEngine {
                 if (clip.isReversed) {
                     reasons.add("reversed")
                 }
-                if (clip.flipHorizontal || clip.flipVertical ||
+                if (clip.flipHorizontal || clip.flipVertical || clip.fillFrame ||
                     clip.rotation != 0f || clip.scaleX != 1f || clip.scaleY != 1f ||
                     clip.positionX != 0f || clip.positionY != 0f
                 ) {

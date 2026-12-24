@@ -1412,6 +1412,7 @@ data class AutoSaveState(
                 putSafeFloat("scaleY", clip.scaleY, default = 1f)
                 put("flipHorizontal", clip.flipHorizontal)
                 put("flipVertical", clip.flipVertical)
+                put("fillFrame", clip.fillFrame)
                 putSafeFloat("positionX", clip.positionX)
                 putSafeFloat("positionY", clip.positionY)
                 putSafeFloat("anchorX", clip.anchorX, default = 0.5f)
@@ -1908,6 +1909,7 @@ data class AutoSaveState(
                 scaleY = safeFloat(json.optDouble("scaleY", 1.0), 1f),
                 flipHorizontal = json.optBoolean("flipHorizontal", false),
                 flipVertical = json.optBoolean("flipVertical", false),
+                fillFrame = json.optBoolean("fillFrame", false),
                 positionX = safeFloat(json.optDouble("positionX", 0.0), 0f),
                 positionY = safeFloat(json.optDouble("positionY", 0.0), 0f),
                 anchorX = safeFloat(json.optDouble("anchorX", 0.5), 0.5f),

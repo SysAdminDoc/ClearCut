@@ -215,6 +215,11 @@ data class Clip(
     val scaleY: Float = 1f,
     val flipHorizontal: Boolean = false,
     val flipVertical: Boolean = false,
+    /**
+     * Fill the output frame and crop the overflow instead of letterboxing. Position
+     * then pans the visible window, which is how a reframe follows its subject.
+     */
+    val fillFrame: Boolean = false,
     val positionX: Float = 0f,
     val positionY: Float = 0f,
     val anchorX: Float = 0.5f,

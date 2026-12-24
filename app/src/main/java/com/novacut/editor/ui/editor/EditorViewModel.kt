@@ -5924,6 +5924,21 @@ class EditorViewModel @Inject constructor(
         saveProject()
     }
 
+    fun toggleClipFillFrame(clipId: String) {
+        if (_state.value.tracks.none { track -> track.clips.any { it.id == clipId } }) return
+        saveUndoState("Fill frame")
+        // A pan only means something inside a filled frame; fitting again re-centers.
+        updateClipById(clipId) { current ->
+            if (current.fillFrame) {
+                current.copy(fillFrame = false, positionX = 0f, positionY = 0f)
+            } else {
+                current.copy(fillFrame = true)
+            }
+        }
+        rebuildPlayerTimeline()
+        saveProject()
+    }
+
     fun resetClipTransform(clipId: String) {
         saveUndoState("Reset transform")
         updateClipById(clipId) {
@@ -5934,9 +5949,11 @@ class EditorViewModel @Inject constructor(
                 scaleY = 1f,
                 flipHorizontal = false,
                 flipVertical = false,
+                fillFrame = false,
                 rotation = 0f,
             )
         }
+        rebuildPlayerTimeline()
         saveProject()
     }
 

@@ -2257,7 +2257,13 @@ class VideoEngine @Inject constructor(
                 Presentation.createForWidthAndHeight(
                     safeDimensions.width,
                     safeDimensions.height,
-                    Presentation.LAYOUT_SCALE_TO_FIT,
+                    // The clip transform runs before this, inside the clip's own frame,
+                    // so a filled clip's position pans the cropped window.
+                    if (clip.fillFrame) {
+                        Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+                    } else {
+                        Presentation.LAYOUT_SCALE_TO_FIT
+                    },
                 )
             )
         }

@@ -213,6 +213,7 @@ internal object EditDecisionJsonEngine {
         putFiniteFloat("scaleY", clip.scaleY, 1f)
         put("flipHorizontal", clip.flipHorizontal)
         put("flipVertical", clip.flipVertical)
+        put("fillFrame", clip.fillFrame)
         putFiniteFloat("positionX", clip.positionX, 0f)
         putFiniteFloat("positionY", clip.positionY, 0f)
         putFiniteFloat("anchorX", clip.anchorX, 0.5f)
@@ -456,6 +457,7 @@ internal object EditDecisionJsonEngine {
             scaleY = json.safeFloat("scaleY", 1f),
             flipHorizontal = json.optBoolean("flipHorizontal", false),
             flipVertical = json.optBoolean("flipVertical", false),
+            fillFrame = json.optBoolean("fillFrame", false),
             positionX = json.safeFloat("positionX", 0f),
             positionY = json.safeFloat("positionY", 0f),
             anchorX = json.safeFloat("anchorX", 0.5f),
