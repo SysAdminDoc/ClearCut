@@ -169,7 +169,7 @@ class SherpaAsrEngine @Inject constructor(
         onProgress: (Float) -> Unit = {}
     ): TranscriptionResult = withContext(Dispatchers.IO) {
         AppLog.d(TAG, "transcribe: delegating to built-in WhisperEngine (Sherpa-ONNX not available)")
-        val segments = whisperEngine.transcribe(uri, onProgress)
+        val segments = whisperEngine.transcribe(uri, language, onProgress)
         TranscriptionResult(
             segments = segments.map { seg ->
                 TranscriptionSegment(

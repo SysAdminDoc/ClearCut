@@ -9,9 +9,9 @@ import kotlin.math.sqrt
  * timestamp rules, and the step that turns generated tokens into timed segments.
  * Pure functions, so they can be checked without a model.
  *
- * Token IDs are the English-only tiny.en vocabulary's, from the pinned revision's
- * added_tokens.json and generation_config.json. The multilingual models number
- * everything past <|startoftranscript|> one higher.
+ * The constants below are tiny.en's English-only numbering. Every function takes
+ * a [WhisperTokens], so a multilingual checkpoint decodes with its own numbering
+ * (everything from the start token on sits one higher there).
  */
 internal object WhisperDecoding {
     const val EOT = 50256             // <|endoftext|>
@@ -22,20 +22,6 @@ internal object WhisperDecoding {
 
     private const val MS_PER_TIMESTAMP = 20L
     private const val MAX_INITIAL_TIMESTAMP_STEPS = 50 // the first segment starts by 1.00 s
-
-    /**
-     * Non-speech symbols the reference never lets the model write (brackets, quotes,
-     * music notes and the like), the text half of suppress_tokens in the pinned
-     * revision's generation_config.json. Without them silence comes out as "[BLANK_AUDIO]".
-     */
-    private val NON_SPEECH_TOKENS = intArrayOf(
-        1, 2, 7, 8, 9, 10, 14, 25, 26, 27, 28, 29, 31, 58, 59, 60, 61, 62, 63, 90, 91, 92, 93,
-        357, 366, 438, 532, 685, 705, 796, 930, 1058, 1220, 1267, 1279, 1303, 1343, 1377, 1391,
-        1635, 1782, 1875, 2162, 2361, 2488, 3467, 4008, 4211, 4600, 4808, 5299, 5855, 6329, 7203,
-        9609, 9959, 10563, 10786, 11420, 11709, 11907, 13163, 13697, 13700, 14808, 15306, 16410,
-        16791, 17992, 19203, 19510, 20724, 22305, 22935, 27007, 30109, 30420, 33409, 34949,
-        40283, 40493, 40549, 47282, 49146,
-    )
 
     // The reference transcribe() defaults: no_speech_threshold and logprob_threshold.
     private const val NO_SPEECH_THRESHOLD = 0.6
@@ -50,50 +36,58 @@ internal object WhisperDecoding {
      * generated after the prompt so far. Returns [EOT] to stop. Overwrites
      * suppressed entries of [logits].
      */
-    fun nextToken(logits: FloatArray, generated: List<Int>): Int {
-        if (logits.size <= TIMESTAMP_BEGIN) return argmax(logits)
+    fun nextToken(
+        logits: FloatArray,
+        generated: List<Int>,
+        tokens: WhisperTokens = WhisperTokens.ENGLISH,
+    ): Int {
+        val timestampBegin = tokens.timestampBegin
+        if (logits.size <= timestampBegin) return argmax(logits)
 
         // Special tokens and non-speech symbols never appear in a transcript:
         // <|startoftranscript|>, the language and task tokens, <|startofprev|>,
         // <|nocaptions|>, brackets and music notes. Left alone,
         // tiny.en also answers <|notimestamps|> and plain text, which gives no
         // segment boundaries at all.
-        suppress(logits, SOT, TIMESTAMP_BEGIN)
-        for (token in NON_SPEECH_TOKENS) logits[token] = Float.NEGATIVE_INFINITY
+        suppress(logits, tokens.sot, timestampBegin)
+        for (token in tokens.nonSpeech) if (token < logits.size) logits[token] = Float.NEGATIVE_INFINITY
         if (generated.isEmpty()) {
-            suppress(logits, 0, TIMESTAMP_BEGIN)
-            suppress(logits, TIMESTAMP_BEGIN + MAX_INITIAL_TIMESTAMP_STEPS + 1, logits.size)
+            suppress(logits, 0, timestampBegin)
+            suppress(logits, timestampBegin + MAX_INITIAL_TIMESTAMP_STEPS + 1, logits.size)
             return argmax(logits)
         }
 
-        val lastWasTimestamp = generated.last() >= TIMESTAMP_BEGIN
-        val penultimateWasTimestamp = generated.size < 2 || generated[generated.size - 2] >= TIMESTAMP_BEGIN
+        val lastWasTimestamp = generated.last() >= timestampBegin
+        val penultimateWasTimestamp = generated.size < 2 || generated[generated.size - 2] >= timestampBegin
         if (lastWasTimestamp) {
             if (penultimateWasTimestamp) {
                 // An opening timestamp: text comes next.
-                suppress(logits, TIMESTAMP_BEGIN, logits.size)
+                suppress(logits, timestampBegin, logits.size)
             } else {
                 // A closing timestamp: the next segment opens, or decoding ends.
-                suppress(logits, 0, EOT)
+                suppress(logits, 0, tokens.eot)
             }
         }
-        val lastTimestamp = generated.lastOrNull { it >= TIMESTAMP_BEGIN }
+        val lastTimestamp = generated.lastOrNull { it >= timestampBegin }
         if (lastTimestamp != null) {
             // Timestamps never go backwards, and a segment never has zero length.
             val floor = if (lastWasTimestamp && !penultimateWasTimestamp) lastTimestamp else lastTimestamp + 1
-            suppress(logits, TIMESTAMP_BEGIN, floor.coerceAtMost(logits.size))
+            suppress(logits, timestampBegin, floor.coerceAtMost(logits.size))
         }
         // When all timestamps together outweigh the likeliest single other token,
         // the segment ends here.
-        if (timestampMassWins(logits)) suppress(logits, 0, TIMESTAMP_BEGIN)
+        if (timestampMassWins(logits, timestampBegin)) suppress(logits, 0, timestampBegin)
         return argmax(logits)
     }
 
-    /** The model's no-speech probability, from the first step's logits before anything is suppressed. */
-    fun noSpeechProbability(logits: FloatArray): Double {
-        if (logits.size <= NO_SPEECH) return 0.0
+    /**
+     * The model's no-speech probability, from the first step's logits at the start
+     * token's position, before anything is suppressed.
+     */
+    fun noSpeechProbability(logits: FloatArray, tokens: WhisperTokens = WhisperTokens.ENGLISH): Double {
+        if (logits.size <= tokens.noSpeech) return 0.0
         val total = logSumExp(logits)
-        return if (total.isFinite()) exp(logits[NO_SPEECH] - total) else 0.0
+        return if (total.isFinite()) exp(logits[tokens.noSpeech] - total) else 0.0
     }
 
     /** Log probability of [token] under logits that [nextToken] already filtered. */
@@ -113,13 +107,17 @@ internal object WhisperDecoding {
      * from the first step's untouched logits, then the token, then its log
      * probability under the logits [nextToken] filtered.
      */
-    class ChunkDecode {
+    class ChunkDecode(private val tokens: WhisperTokens = WhisperTokens.ENGLISH) {
         private var noSpeechProbability = 0.0
         private var sumLogProbability = 0.0
 
-        fun next(logits: FloatArray, generated: List<Int>): Int {
-            if (generated.isEmpty()) noSpeechProbability = noSpeechProbability(logits)
-            val token = nextToken(logits, generated)
+        /**
+         * [noSpeechLogits] is the start token's position on the first step. With a
+         * multilingual prompt (start, language, task) that isn't the last position.
+         */
+        fun next(logits: FloatArray, generated: List<Int>, noSpeechLogits: FloatArray = logits): Int {
+            if (generated.isEmpty()) noSpeechProbability = noSpeechProbability(noSpeechLogits, tokens)
+            val token = nextToken(logits, generated, tokens)
             sumLogProbability += logProbability(logits, token)
             return token
         }
@@ -154,6 +152,7 @@ internal object WhisperDecoding {
         generated: List<Int>,
         chunkOffsetMs: Long,
         chunkDurationMs: Long,
+        tokens: WhisperTokens = WhisperTokens.ENGLISH,
         decode: (List<Int>) -> String,
     ): List<WhisperSegment> {
         val segments = mutableListOf<WhisperSegment>()
@@ -173,27 +172,27 @@ internal object WhisperDecoding {
         }
         for (token in generated) {
             when {
-                token >= TIMESTAMP_BEGIN -> {
-                    val ms = (token - TIMESTAMP_BEGIN) * MS_PER_TIMESTAMP
+                token >= tokens.timestampBegin -> {
+                    val ms = (token - tokens.timestampBegin) * MS_PER_TIMESTAMP
                     flush(ms)
                     startMs = ms
                 }
-                token < EOT -> text += token
+                token < tokens.eot -> text += token
             }
         }
         flush(chunkDurationMs)
         return segments
     }
 
-    private fun timestampMassWins(logits: FloatArray): Boolean {
+    private fun timestampMassWins(logits: FloatArray, timestampBegin: Int): Boolean {
         var maxOther = Float.NEGATIVE_INFINITY
-        for (i in 0 until TIMESTAMP_BEGIN) if (logits[i] > maxOther) maxOther = logits[i]
+        for (i in 0 until timestampBegin) if (logits[i] > maxOther) maxOther = logits[i]
         var maxTimestamp = Float.NEGATIVE_INFINITY
-        for (i in TIMESTAMP_BEGIN until logits.size) if (logits[i] > maxTimestamp) maxTimestamp = logits[i]
+        for (i in timestampBegin until logits.size) if (logits[i] > maxTimestamp) maxTimestamp = logits[i]
         if (maxTimestamp == Float.NEGATIVE_INFINITY) return false
         if (maxOther == Float.NEGATIVE_INFINITY) return true
         var sum = 0.0
-        for (i in TIMESTAMP_BEGIN until logits.size) sum += exp((logits[i] - maxTimestamp).toDouble())
+        for (i in timestampBegin until logits.size) sum += exp((logits[i] - maxTimestamp).toDouble())
         return maxTimestamp + ln(sum) > maxOther
     }
 

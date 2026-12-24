@@ -59,6 +59,8 @@
 - The video scopes now read the clip under the playhead. Before, they read the selected clip even when the playhead was somewhere else on the timeline, and the first clip in the project when nothing was selected.
 - The Privacy Dashboard and privacy policy no longer list cloud generative video calls. ClearCut has no such feature, and the row pointed at a consent sheet that doesn't exist.
 - In Spanish, the video scopes are now called "Visores" everywhere instead of a mix of "Alcances" and "osciloscopios".
+- Auto Captions can transcribe languages other than English. Settings, AI Models has a new Caption language picker that follows the app's language until you choose one, and a separate Whisper Multilingual download (about 74 MB, size shown before you start) that covers 99 languages. English keeps using the smaller English model, so nothing changes for people who only caption English. If no downloaded model knows the language, Auto Captions says so and points you to the download instead of writing English-sounding text over Spanish audio.
+- The Spanish UI calls the speech model Whisper everywhere. It used to translate the name as "Susurro", and two removal messages read "libera a" where they meant "frees".
 
 ## v3.82.0
 

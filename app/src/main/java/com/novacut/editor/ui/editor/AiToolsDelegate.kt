@@ -12,6 +12,8 @@ import com.novacut.editor.ai.CaptionSource
 import com.novacut.editor.ai.reframeHasRoom
 import com.novacut.editor.ai.reframePosition
 import com.novacut.editor.engine.*
+import com.novacut.editor.engine.whisper.WhisperLanguages
+import com.novacut.editor.engine.whisper.WhisperModel
 
 import com.novacut.editor.model.*
 import kotlinx.coroutines.CoroutineScope
@@ -475,14 +477,32 @@ class AiToolsDelegate(
     }
 
     private suspend fun runAutoCaptions(clip: Clip) {
-        val useWhisper = aiFeatures.whisperEngine.isReady()
+        // The saved caption language, or the app's own language when none is picked.
+        val language = WhisperLanguages.resolve(
+            preference = settingsRepo.settings.first().transcriptionLanguage,
+            appLanguage = appContext.resources.configuration.locales[0].language,
+        )
+        val useWhisper = aiFeatures.whisperEngine.modelFor(language) != null
         if (useWhisper) showToast(text(R.string.ai_transcribing_whisper_toast))
-        val outcome = withContext(Dispatchers.Default) { aiFeatures.generateAutoCaptions(clip.sourceUri) }
+        val outcome = withContext(Dispatchers.Default) {
+            aiFeatures.generateAutoCaptions(clip.sourceUri, languageCode = language)
+        }
         // A transcription that crashed is not silence. Reporting the two the same way
         // told the user their audio was empty when in fact nothing was ever heard.
         val captions = when (outcome) {
             is CaptionOutcome.Failed -> {
                 showToast(text(R.string.ai_caption_analysis_failed_toast, outcome.reason))
+                return
+            }
+            is CaptionOutcome.LanguageUnavailable -> {
+                val name = WhisperLanguages.displayName(outcome.languageCode, titleCase = false)
+                showToast(
+                    if (WhisperModel.MULTILINGUAL_BASE.handles(outcome.languageCode)) {
+                        text(R.string.ai_caption_language_needs_model_toast, name)
+                    } else {
+                        text(R.string.ai_caption_language_unsupported_toast, name)
+                    }
+                )
                 return
             }
             is CaptionOutcome.Analyzed -> outcome.captions

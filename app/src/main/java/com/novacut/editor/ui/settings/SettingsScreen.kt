@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -62,6 +63,7 @@ import com.novacut.editor.engine.InstalledBuildAbi
 import com.novacut.editor.engine.PrivacyDashboard
 import com.novacut.editor.engine.ThumbnailCachePolicy
 import com.novacut.editor.engine.segmentation.SegmentationModelState
+import com.novacut.editor.engine.whisper.WhisperLanguages
 import com.novacut.editor.engine.whisper.WhisperModelState
 import com.novacut.editor.model.*
 import com.novacut.editor.ui.ClearCutTestTags
@@ -81,6 +83,7 @@ import java.io.File
 
 private enum class SettingsAiModelRemovalTarget {
     WHISPER,
+    MULTILINGUAL_WHISPER,
     SEGMENTATION
 }
 
@@ -111,6 +114,7 @@ fun SettingsScreen(
     val installedBuildAbi by viewModel.installedBuildAbi.collectAsStateWithLifecycle()
     val networkAvailable by viewModel.networkAvailable.collectAsStateWithLifecycle()
     val whisperModelState by viewModel.whisperModelState.collectAsStateWithLifecycle()
+    val multilingualWhisperModelState by viewModel.multilingualWhisperModelState.collectAsStateWithLifecycle()
     val segmentationModelState by viewModel.segmentationModelState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val editorModeOptions = listOf(
@@ -127,6 +131,16 @@ fun SettingsScreen(
     val uriHandler = LocalUriHandler.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val canRemoveWhisperModel = whisperModelState == WhisperModelState.READY && aiModelStorage.whisperBytes > 0L
+    val canRemoveMultilingualWhisperModel = multilingualWhisperModelState == WhisperModelState.READY &&
+        aiModelStorage.multilingualWhisperBytes > 0L
+    // Every language Whisper knows, in the reader's alphabet order, behind "match the app".
+    val appLanguageName = WhisperLanguages.displayName(LocalConfiguration.current.locales[0].language)
+    val transcriptionLanguageCodes = remember(appLanguageName) {
+        WhisperLanguages.MULTILINGUAL.sortedBy { WhisperLanguages.displayName(it).lowercase() }
+    }
+    val transcriptionLanguageOptions = listOf(
+        stringResource(R.string.settings_transcription_language_follow_app, appLanguageName)
+    ) + transcriptionLanguageCodes.map { WhisperLanguages.displayName(it) }
     val canRemoveSegmentationModel = segmentationModelState == SegmentationModelState.READY && aiModelStorage.segmentationBytes > 0L
     var pendingAiModelRemoval by remember { mutableStateOf<SettingsAiModelRemovalTarget?>(null) }
     var showPrivacyDashboard by remember { mutableStateOf(false) }
@@ -383,8 +397,25 @@ fun SettingsScreen(
                 )
                 SettingsStorageOverview(
                     totalBytes = aiModelStorage.totalBytes,
-                    whisperBytes = aiModelStorage.whisperBytes,
+                    whisperBytes = aiModelStorage.speechBytes,
                     segmentationBytes = aiModelStorage.segmentationBytes
+                )
+                SettingsDropdown(
+                    icon = Icons.Default.Translate,
+                    accent = ClearCutAccents.Mauve,
+                    label = stringResource(R.string.settings_transcription_language),
+                    description = stringResource(R.string.settings_transcription_language_description),
+                    value = if (settings.transcriptionLanguage.isBlank()) {
+                        transcriptionLanguageOptions.first()
+                    } else {
+                        WhisperLanguages.displayName(settings.transcriptionLanguage)
+                    },
+                    options = transcriptionLanguageOptions,
+                    onSelected = { index ->
+                        viewModel.setTranscriptionLanguage(
+                            if (index == 0) "" else transcriptionLanguageCodes[index - 1]
+                        )
+                    }
                 )
                 SettingsAiModelRow(
                     icon = Icons.Default.RecordVoiceOver,
@@ -411,6 +442,37 @@ fun SettingsScreen(
                         { pendingAiModelRemoval = SettingsAiModelRemovalTarget.WHISPER }
                     } else {
                         viewModel::downloadWhisperModel
+                    }
+                )
+                SettingsAiModelRow(
+                    icon = Icons.Default.Translate,
+                    accent = ClearCutAccents.Mauve,
+                    label = stringResource(R.string.settings_whisper_multilingual_model),
+                    description = stringResource(R.string.settings_whisper_multilingual_description),
+                    stateLabel = multilingualWhisperModelState.displayLabel(),
+                    storageLabel = modelStorageLabel(
+                        aiModelStorage.multilingualWhisperBytes,
+                        stringResource(R.string.settings_whisper_multilingual_size)
+                    ),
+                    canRemove = canRemoveMultilingualWhisperModel,
+                    networkAvailable = networkAvailable,
+                    isError = multilingualWhisperModelState == WhisperModelState.ERROR,
+                    isBusy = aiModelStorage.isRemovingMultilingualWhisper ||
+                        multilingualWhisperModelState == WhisperModelState.DOWNLOADING,
+                    actionLabel = if (canRemoveMultilingualWhisperModel) {
+                        stringResource(R.string.remove)
+                    } else {
+                        stringResource(R.string.download)
+                    },
+                    actionIcon = if (canRemoveMultilingualWhisperModel) {
+                        Icons.Default.Delete
+                    } else {
+                        Icons.Default.Download
+                    },
+                    onAction = if (canRemoveMultilingualWhisperModel) {
+                        { pendingAiModelRemoval = SettingsAiModelRemovalTarget.MULTILINGUAL_WHISPER }
+                    } else {
+                        viewModel::downloadMultilingualWhisperModel
                     }
                 )
                 SettingsAiModelRow(
@@ -792,12 +854,15 @@ fun SettingsScreen(
                 target = target,
                 storageLabel = when (target) {
                     SettingsAiModelRemovalTarget.WHISPER -> formatStorageBytes(aiModelStorage.whisperBytes)
+                    SettingsAiModelRemovalTarget.MULTILINGUAL_WHISPER ->
+                        formatStorageBytes(aiModelStorage.multilingualWhisperBytes)
                     SettingsAiModelRemovalTarget.SEGMENTATION -> formatStorageBytes(aiModelStorage.segmentationBytes)
                 },
                 onDismissRequest = { pendingAiModelRemoval = null },
                 onConfirm = {
                     when (target) {
                         SettingsAiModelRemovalTarget.WHISPER -> viewModel.removeWhisperModel()
+                        SettingsAiModelRemovalTarget.MULTILINGUAL_WHISPER -> viewModel.removeMultilingualWhisperModel()
                         SettingsAiModelRemovalTarget.SEGMENTATION -> viewModel.removeSegmentationModel()
                     }
                     pendingAiModelRemoval = null
@@ -917,10 +982,14 @@ private fun SettingsAiModelRemovalConfirmDialog(
 ) {
     val title = when (target) {
         SettingsAiModelRemovalTarget.WHISPER -> stringResource(R.string.ai_remove_whisper_title)
+        SettingsAiModelRemovalTarget.MULTILINGUAL_WHISPER ->
+            stringResource(R.string.ai_remove_whisper_multilingual_title)
         SettingsAiModelRemovalTarget.SEGMENTATION -> stringResource(R.string.ai_remove_segmentation_title)
     }
     val body = when (target) {
         SettingsAiModelRemovalTarget.WHISPER -> stringResource(R.string.settings_remove_whisper_model_message, storageLabel)
+        SettingsAiModelRemovalTarget.MULTILINGUAL_WHISPER ->
+            stringResource(R.string.settings_remove_whisper_multilingual_message, storageLabel)
         SettingsAiModelRemovalTarget.SEGMENTATION -> stringResource(R.string.settings_remove_segmentation_model_message, storageLabel)
     }
 

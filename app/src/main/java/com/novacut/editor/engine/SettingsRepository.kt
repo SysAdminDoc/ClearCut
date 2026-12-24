@@ -1,5 +1,6 @@
 package com.novacut.editor.engine
 
+import com.novacut.editor.engine.whisper.WhisperLanguages
 import android.content.Context
 import com.novacut.editor.engine.AppLog
 import androidx.datastore.core.DataStore
@@ -41,6 +42,8 @@ data class AppSettings(
     val thumbnailCacheSizeMb: Int? = null,
     val defaultExportQuality: String = "HIGH",
     val aiModelWifiOnly: Boolean = true,
+    /** Auto Captions language as a Whisper code. Blank follows the app's language. */
+    val transcriptionLanguage: String = "",
     // v3.69: UI-mode flags. `desktopMode` is auto-detected from the device
     // config (Samsung DeX, Chromebook, or generic large-screen + mouse). It
     // can still be user-overridden via [updateDesktopModeOverride]. `oneHandedMode`
@@ -109,6 +112,7 @@ internal object SettingsPreferenceKeys {
     val THUMBNAIL_CACHE_SIZE_MB = intPreferencesKey("thumbnail_cache_size_mb")
     val DEFAULT_EXPORT_QUALITY = stringPreferencesKey("default_export_quality")
     val AI_MODEL_WIFI_ONLY = booleanPreferencesKey("ai_model_wifi_only")
+    val TRANSCRIPTION_LANGUAGE = stringPreferencesKey("transcription_language")
     val ONE_HANDED_MODE = booleanPreferencesKey("one_handed_mode")
     val DESKTOP_OVERRIDE = stringPreferencesKey("desktop_override")
     val ACOUSTID_KEY = stringPreferencesKey("acoustid_api_key")
@@ -146,6 +150,10 @@ internal fun mapPreferencesToAppSettings(prefs: Preferences): AppSettings = AppS
         ?.takeIf { quality -> runCatching { ExportQuality.valueOf(quality) }.isSuccess }
         ?: ExportQuality.HIGH.name,
     aiModelWifiOnly = prefs[SettingsPreferenceKeys.AI_MODEL_WIFI_ONLY] ?: true,
+    transcriptionLanguage = prefs[SettingsPreferenceKeys.TRANSCRIPTION_LANGUAGE]
+        ?.takeIf(WhisperLanguages::isValidPreference)
+        ?.let(WhisperLanguages::normalize)
+        ?: "",
     oneHandedMode = prefs[SettingsPreferenceKeys.ONE_HANDED_MODE] ?: false,
     desktopModeOverride = prefs[SettingsPreferenceKeys.DESKTOP_OVERRIDE]?.enumOrNull<DesktopOverride>()
         ?: DesktopOverride.AUTO,
@@ -331,6 +339,12 @@ class SettingsRepository internal constructor(
 
     suspend fun updateAiModelWifiOnly(value: Boolean) {
         dataStore.edit { it[SettingsPreferenceKeys.AI_MODEL_WIFI_ONLY] = value }
+    }
+
+    /** Blank follows the app's language. Anything Whisper doesn't know is ignored. */
+    suspend fun updateTranscriptionLanguage(value: String) {
+        if (!WhisperLanguages.isValidPreference(value)) return
+        dataStore.edit { it[SettingsPreferenceKeys.TRANSCRIPTION_LANGUAGE] = WhisperLanguages.normalize(value) }
     }
 
     suspend fun updateIncludeDiagnosticTimelineShape(value: Boolean) {

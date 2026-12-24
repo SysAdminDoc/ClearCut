@@ -18,6 +18,7 @@ import com.novacut.editor.engine.AudioEffectsEngine
 import com.novacut.editor.engine.outputPcmLayout
 import com.novacut.editor.engine.segmentation.SegmentationEngine
 import com.novacut.editor.engine.whisper.WhisperEngine
+import com.novacut.editor.engine.whisper.WhisperLanguages
 import com.novacut.editor.model.TextOverlay
 import com.novacut.editor.model.TextAlignment
 import com.novacut.editor.model.TextAnimation
@@ -67,15 +68,21 @@ class AiFeatures @Inject constructor(
      * The fallback is timing only: it returns [CaptionSource.TIMING_ONLY] entries with
      * empty text. It knows *when* someone spoke and nothing about *what* they said, so
      * callers must present those entries as slots to fill, never as a transcript.
+     *
+     * When a Whisper model is installed but none of them knows [languageCode], the run
+     * stops before decoding anything with [CaptionOutcome.LanguageUnavailable]. An
+     * English-only model fed Spanish audio writes English-sounding nonsense.
      */
     suspend fun generateAutoCaptions(
         videoUri: Uri,
         languageCode: String = "en",
         onProgress: (Float) -> Unit = {}
     ): CaptionOutcome {
-        // Use Whisper when model is available
         if (whisperEngine.isReady()) {
-            return generateWhisperCaptions(videoUri, onProgress)
+            if (whisperEngine.modelFor(languageCode) == null) {
+                return CaptionOutcome.LanguageUnavailable(WhisperLanguages.normalize(languageCode))
+            }
+            return generateWhisperCaptions(videoUri, languageCode, onProgress)
         }
         // Fallback to energy segmentation
         return generateEnergyCaptions(videoUri, onProgress)
@@ -83,16 +90,18 @@ class AiFeatures @Inject constructor(
 
     private suspend fun generateWhisperCaptions(
         videoUri: Uri,
+        languageCode: String,
         onProgress: (Float) -> Unit
     ): CaptionOutcome = withContext(Dispatchers.IO) {
         try {
-            val segments = whisperEngine.transcribe(videoUri, onProgress)
+            val segments = whisperEngine.transcribe(videoUri, languageCode, onProgress)
             CaptionOutcome.Analyzed(
                 segments.map { seg ->
                     CaptionEntry(
                         startMs = seg.startMs,
                         endMs = seg.endMs,
                         text = seg.text,
+                        languageCode = WhisperLanguages.normalize(languageCode),
                         source = CaptionSource.TRANSCRIBED
                     )
                 }
@@ -1741,6 +1750,12 @@ sealed interface CaptionOutcome {
 
     /** The run could not complete. This is not silence and must not be reported as it. */
     data class Failed(val reason: String) : CaptionOutcome
+
+    /**
+     * No installed Whisper model can transcribe [languageCode], so nothing was decoded.
+     * The fix is downloading the multilingual model, not retrying.
+     */
+    data class LanguageUnavailable(val languageCode: String) : CaptionOutcome
 }
 
 data class CaptionStyle(

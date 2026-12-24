@@ -6,7 +6,7 @@ internal object CapabilityRegistryGenerated {
         CapabilityRecord(
             id = "auto_captions",
             name = "Auto Captions",
-            engine = "ONNX Runtime Whisper tiny.en (English; multilingual Sherpa/Whisper path gated)",
+            engine = "ONNX Runtime Whisper: tiny.en for English, whisper-base int8 for 99 languages (separate downloads)",
             onDevice = "Yes",
             status = "available",
             reachability = "model_gated",

@@ -50,182 +50,182 @@ class WhisperEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val modelDownloadManager: ModelDownloadManager
 ) {
-    private val modelDir = File(context.filesDir, "whisper")
-    private val encoderFile = File(modelDir, "encoder_model.onnx")
-    private val decoderFile = File(modelDir, "decoder_model.onnx")
-    private val vocabFile = File(modelDir, "vocab.json")
+    /** One checkpoint's folder, its state and its parsed vocabulary. */
+    private inner class Installation(val model: WhisperModel) {
+        val dir = File(context.filesDir, model.dirName)
+        val encoderFile = File(dir, "encoder_model.onnx")
+        val decoderFile = File(dir, "decoder_model.onnx")
+        val vocabFile = File(dir, "vocab.json")
+        val state = MutableStateFlow(
+            if (hasMinimumFiles()) WhisperModelState.READY else WhisperModelState.NOT_DOWNLOADED
+        )
+        val readOnlyState: StateFlow<WhisperModelState> = state.asStateFlow()
+        val progress = MutableStateFlow(0f)
+        val readOnlyProgress: StateFlow<Float> = progress.asStateFlow()
+        @Volatile var vocab: Map<Int, String>? = null
 
-    private val _modelState = MutableStateFlow(
-        if (hasMinimumModelFiles())
-            WhisperModelState.READY else WhisperModelState.NOT_DOWNLOADED
-    )
-    val modelState: StateFlow<WhisperModelState> = _modelState.asStateFlow()
+        fun hasMinimumFiles(): Boolean =
+            encoderFile.exists() && encoderFile.length() >= model.minEncoderBytes &&
+                decoderFile.exists() && decoderFile.length() >= model.minDecoderBytes &&
+                vocabFile.exists() && vocabFile.length() >= model.minVocabBytes
 
-    private val _downloadProgress = MutableStateFlow(0f)
-    val downloadProgress: StateFlow<Float> = _downloadProgress.asStateFlow()
+        fun hasVerifiedFiles(): Boolean =
+            ModelDownloadManager.verifyChecksumOrDelete(
+                file = encoderFile,
+                minimumBytes = model.minEncoderBytes,
+                expectedSha256 = model.encoderSha256,
+            ) &&
+                ModelDownloadManager.verifyChecksumOrDelete(
+                    file = decoderFile,
+                    minimumBytes = model.minDecoderBytes,
+                    expectedSha256 = model.decoderSha256,
+                ) &&
+                ModelDownloadManager.verifyChecksumOrDelete(
+                    file = vocabFile,
+                    minimumBytes = model.minVocabBytes,
+                    expectedSha256 = model.vocabSha256,
+                )
 
-    @Volatile private var vocab: Map<Int, String>? = null
+        /** READY when verified files are on disk, otherwise [fallback]. */
+        fun settle(fallback: WhisperModelState) {
+            state.value = if (hasVerifiedFiles()) WhisperModelState.READY else fallback
+            progress.value = 0f
+        }
+
+        fun sizeBytes(): Long =
+            if (dir.exists()) dir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L else 0L
+    }
+
+    private val installations = WhisperModel.entries.associateWith { Installation(it) }
+    private fun installation(model: WhisperModel): Installation = installations.getValue(model)
+
+    /** tiny.en's state. The English model is the one every older screen shows. */
+    val modelState: StateFlow<WhisperModelState> = installation(WhisperModel.ENGLISH_TINY).readOnlyState
+    val downloadProgress: StateFlow<Float> = installation(WhisperModel.ENGLISH_TINY).readOnlyProgress
+
+    val multilingualModelState: StateFlow<WhisperModelState> =
+        installation(WhisperModel.MULTILINGUAL_BASE).readOnlyState
+    val multilingualDownloadProgress: StateFlow<Float> =
+        installation(WhisperModel.MULTILINGUAL_BASE).readOnlyProgress
+
     @Volatile private var ortEnv: OrtEnvironment? = null
 
     companion object {
-        private const val MODEL_REVISION = "2575352d61be1bf7225cf8f8b268a4678025fc58"
-        private const val BASE_URL =
-            "https://huggingface.co/onnx-community/whisper-tiny.en/resolve/$MODEL_REVISION"
-        private const val ONNX_BASE_URL = "$BASE_URL/onnx"
-        private const val ENCODER_URL = "$ONNX_BASE_URL/encoder_model.onnx"
-        private const val DECODER_URL = "$ONNX_BASE_URL/decoder_model.onnx"
-        private const val VOCAB_URL = "$BASE_URL/vocab.json"
-        private const val ENCODER_SHA256 =
-            "8c361b9430a5ef6619ee64b7fe06c725df19f36d508cc8b847064b34a888a3fe"
-        private const val DECODER_SHA256 =
-            "14f1d425a4821feeba77cf93eeeaf812ca816f2e3fec382b4f0fa93d29de710e"
-        private const val VOCAB_SHA256 =
-            "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f"
-        private const val MIN_ENCODER_BYTES = 5L * 1024L * 1024L
-        private const val MIN_DECODER_BYTES = 5L * 1024L * 1024L
-        private const val MIN_VOCAB_BYTES = 4L * 1024L
-
         private const val MAX_DECODE_TOKENS = 224
-        private const val ENCODER_HIDDEN = 384 // whisper-tiny hidden size
-        private const val ENCODER_SEQ = 1500   // encoder output sequence length
-
-        private const val ENCODER_ESTIMATED_BYTES = 32_904_992L
-        private const val DECODER_ESTIMATED_BYTES = 118_395_947L
-        private const val VOCAB_ESTIMATED_BYTES = 999_186L
-        private const val TOTAL_ESTIMATED_BYTES =
-            ENCODER_ESTIMATED_BYTES + DECODER_ESTIMATED_BYTES + VOCAB_ESTIMATED_BYTES
 
         fun estimateModelSizeMB(): Int = 146
     }
 
-    private fun hasMinimumModelFiles(): Boolean {
-        return encoderFile.exists() && encoderFile.length() >= MIN_ENCODER_BYTES &&
-            decoderFile.exists() && decoderFile.length() >= MIN_DECODER_BYTES &&
-            vocabFile.exists() && vocabFile.length() >= MIN_VOCAB_BYTES
-    }
-
-    private fun hasVerifiedModelFiles(): Boolean {
-        return ModelDownloadManager.verifyChecksumOrDelete(
-            file = encoderFile,
-            minimumBytes = MIN_ENCODER_BYTES,
-            expectedSha256 = ENCODER_SHA256,
-        ) &&
-            ModelDownloadManager.verifyChecksumOrDelete(
-                file = decoderFile,
-                minimumBytes = MIN_DECODER_BYTES,
-                expectedSha256 = DECODER_SHA256,
-            ) &&
-            ModelDownloadManager.verifyChecksumOrDelete(
-                file = vocabFile,
-                minimumBytes = MIN_VOCAB_BYTES,
-                expectedSha256 = VOCAB_SHA256,
-            )
-    }
-
+    /** Re-checks every checkpoint on disk and returns tiny.en's state. */
     fun refreshModelState(): WhisperModelState {
+        WhisperModel.entries.forEach { refreshModelState(it) }
+        return modelState.value
+    }
+
+    fun refreshModelState(model: WhisperModel): WhisperModelState {
+        val install = installation(model)
         val state = when {
-            !hasMinimumModelFiles() -> WhisperModelState.NOT_DOWNLOADED
-            hasVerifiedModelFiles() -> WhisperModelState.READY
+            !install.hasMinimumFiles() -> WhisperModelState.NOT_DOWNLOADED
+            install.hasVerifiedFiles() -> WhisperModelState.READY
             else -> WhisperModelState.ERROR
         }
-        _modelState.value = state
+        install.state.value = state
         return state
     }
 
-    fun isReady(): Boolean = _modelState.value == WhisperModelState.READY && hasMinimumModelFiles()
+    /** Whether any checkpoint is installed. */
+    fun isReady(): Boolean = WhisperModel.entries.any { isReady(it) }
+
+    fun isReady(model: WhisperModel): Boolean {
+        val install = installation(model)
+        return install.state.value == WhisperModelState.READY && install.hasMinimumFiles()
+    }
+
+    /** The installed checkpoint that will transcribe [language], or null when none can. */
+    fun modelFor(language: String): WhisperModel? =
+        WhisperModel.choose(language, WhisperModel.entries.filterTo(mutableSetOf<WhisperModel>()) { isReady(it) })
 
     /**
-     * Download Whisper tiny.en ONNX model files from HuggingFace.
+     * Downloads one checkpoint from its pinned Hugging Face revision. Every file is
+     * size-capped and SHA-256 checked before the model is marked ready.
      */
     suspend fun downloadModel(
+        model: WhisperModel = WhisperModel.ENGLISH_TINY,
         wifiOnly: Boolean = false,
         onProgress: (Float) -> Unit = {}
     ): Boolean = withContext(Dispatchers.IO) {
+        val install = installation(model)
+        val name = if (model == WhisperModel.ENGLISH_TINY) "Whisper" else "Multilingual Whisper"
         try {
-            _modelState.value = WhisperModelState.DOWNLOADING
-            _downloadProgress.value = 0f
-            modelDir.mkdirs()
+            install.state.value = WhisperModelState.DOWNLOADING
+            install.progress.value = 0f
+            install.dir.mkdirs()
 
             val files = listOf(
                 ModelDownloadManager.ModelFile(
-                    url = ENCODER_URL,
-                    targetFile = encoderFile,
-                    minimumBytes = MIN_ENCODER_BYTES,
-                    estimatedBytes = ENCODER_ESTIMATED_BYTES,
-                    maxBytes = ENCODER_ESTIMATED_BYTES,
-                    displayName = "Whisper encoder",
-                    sha256 = ENCODER_SHA256,
+                    url = "${model.baseUrl}/${model.encoderPath}",
+                    targetFile = install.encoderFile,
+                    minimumBytes = model.minEncoderBytes,
+                    estimatedBytes = model.encoderBytes,
+                    maxBytes = model.encoderBytes,
+                    displayName = "$name encoder",
+                    sha256 = model.encoderSha256,
                     checksumRequired = true
                 ),
                 ModelDownloadManager.ModelFile(
-                    url = DECODER_URL,
-                    targetFile = decoderFile,
-                    minimumBytes = MIN_DECODER_BYTES,
-                    estimatedBytes = DECODER_ESTIMATED_BYTES,
-                    maxBytes = DECODER_ESTIMATED_BYTES,
-                    displayName = "Whisper decoder",
-                    sha256 = DECODER_SHA256,
+                    url = "${model.baseUrl}/${model.decoderPath}",
+                    targetFile = install.decoderFile,
+                    minimumBytes = model.minDecoderBytes,
+                    estimatedBytes = model.decoderBytes,
+                    maxBytes = model.decoderBytes,
+                    displayName = "$name decoder",
+                    sha256 = model.decoderSha256,
                     checksumRequired = true
                 ),
                 ModelDownloadManager.ModelFile(
-                    url = VOCAB_URL,
-                    targetFile = vocabFile,
-                    minimumBytes = MIN_VOCAB_BYTES,
-                    estimatedBytes = VOCAB_ESTIMATED_BYTES,
-                    maxBytes = VOCAB_ESTIMATED_BYTES,
-                    displayName = "Whisper vocabulary",
-                    sha256 = VOCAB_SHA256,
+                    url = "${model.baseUrl}/vocab.json",
+                    targetFile = install.vocabFile,
+                    minimumBytes = model.minVocabBytes,
+                    estimatedBytes = model.vocabBytes,
+                    maxBytes = model.vocabBytes,
+                    displayName = "$name vocabulary",
+                    sha256 = model.vocabSha256,
                     checksumRequired = true
                 )
             )
 
             modelDownloadManager.downloadFiles(
                 files = files,
-                totalEstimateBytes = TOTAL_ESTIMATED_BYTES,
+                totalEstimateBytes = model.totalBytes,
                 connectTimeoutMs = 30_000,
                 readTimeoutMs = 60_000,
                 wifiOnly = wifiOnly
             ) { progress ->
-                _downloadProgress.value = progress.coerceIn(0f, 0.99f)
-                onProgress(_downloadProgress.value)
+                install.progress.value = progress.coerceIn(0f, 0.99f)
+                onProgress(install.progress.value)
             }
 
-            _downloadProgress.value = 1f
+            install.progress.value = 1f
             onProgress(1f)
-            if (hasVerifiedModelFiles()) {
-                _modelState.value = WhisperModelState.READY
+            install.vocab = null
+            if (install.hasVerifiedFiles()) {
+                install.state.value = WhisperModelState.READY
                 true
             } else {
-                _modelState.value = WhisperModelState.ERROR
+                install.state.value = WhisperModelState.ERROR
                 false
             }
         } catch (e: ModelDownloadManager.MeteredNetworkException) {
-            _modelState.value = if (hasVerifiedModelFiles()) {
-                WhisperModelState.READY
-            } else {
-                WhisperModelState.NOT_DOWNLOADED
-            }
-            _downloadProgress.value = 0f
+            install.settle(WhisperModelState.NOT_DOWNLOADED)
             throw e
         } catch (e: CancellationException) {
-            // User cancel is not a model failure — the generic catch below would
-            // otherwise swallow it and surface a bogus ERROR state. Restore a
-            // consistent state and propagate.
-            _modelState.value = if (hasVerifiedModelFiles()) {
-                WhisperModelState.READY
-            } else {
-                WhisperModelState.NOT_DOWNLOADED
-            }
-            _downloadProgress.value = 0f
+            // User cancel is not a model failure. The generic catch below would
+            // otherwise swallow it and surface a bogus ERROR state.
+            install.settle(WhisperModelState.NOT_DOWNLOADED)
             throw e
         } catch (e: Exception) {
-            AppLog.w("WhisperEngine", "Model download failed", e)
-            _modelState.value = if (hasVerifiedModelFiles()) {
-                WhisperModelState.READY
-            } else {
-                WhisperModelState.ERROR
-            }
-            _downloadProgress.value = 0f
+            AppLog.w("WhisperEngine", "$name download failed", e)
+            install.settle(WhisperModelState.ERROR)
             false
         }
     }
@@ -236,11 +236,16 @@ class WhisperEngine @Inject constructor(
      */
     suspend fun transcribe(
         uri: Uri,
+        language: String = "en",
         onProgress: (Float) -> Unit = {}
     ): List<WhisperSegment> = withContext(Dispatchers.IO) {
-        if (!isReady()) return@withContext emptyList()
-        if (!hasVerifiedModelFiles()) {
-            _modelState.value = WhisperModelState.ERROR
+        // Callers check modelFor() first, so a language no installed checkpoint
+        // knows is refused there with a reason. Here it just yields nothing.
+        val model = modelFor(language) ?: return@withContext emptyList()
+        val prompt = model.tokens.prompt(language) ?: return@withContext emptyList()
+        val install = installation(model)
+        if (!install.hasVerifiedFiles()) {
+            install.state.value = WhisperModelState.ERROR
             return@withContext emptyList()
         }
 
@@ -262,8 +267,8 @@ class WhisperEngine @Inject constructor(
         val allSegments = mutableListOf<WhisperSegment>()
 
         // Load vocab if not loaded
-        if (vocab == null) loadVocab()
-        val v = vocab ?: return@withContext emptyList()
+        if (install.vocab == null) loadVocab(install)
+        val v = install.vocab ?: return@withContext emptyList()
 
         // Create ONNX sessions
         val env = ortEnv ?: OrtEnvironment.getEnvironment().also { ortEnv = it }
@@ -272,8 +277,8 @@ class WhisperEngine @Inject constructor(
 
         try {
             try {
-                encoderHandle = OnnxSessionFactory.createSession(env, encoderFile.absolutePath)
-                decoderHandle = OnnxSessionFactory.createSession(env, decoderFile.absolutePath)
+                encoderHandle = OnnxSessionFactory.createSession(env, install.encoderFile.absolutePath)
+                decoderHandle = OnnxSessionFactory.createSession(env, install.decoderFile.absolutePath)
             } catch (e: Exception) {
                 AppLog.e("WhisperEngine", "Failed to create ONNX sessions (model may be corrupt)", e)
                 return@withContext emptyList()
@@ -310,7 +315,10 @@ class WhisperEngine @Inject constructor(
 
                 // Run decoder (greedy with timestamps). Always close encoderOutput, even on exception.
                 try {
-                    val segments = runDecoder(env, decoderSession, encoderOutput, v, chunkOffsetMs, chunkDurationMs)
+                    val segments = runDecoder(
+                        env, decoderSession, encoderOutput, v, chunkOffsetMs, chunkDurationMs,
+                        model.tokens, prompt,
+                    )
                     allSegments.addAll(segments)
                 } finally {
                     try { encoderOutput.close() } catch (e: Exception) { AppLog.w("WhisperEngine", "encoderOutput close failed", e) }
@@ -368,12 +376,14 @@ class WhisperEngine @Inject constructor(
         vocab: Map<Int, String>,
         chunkOffsetMs: Long,
         chunkDurationMs: Long,
+        special: WhisperTokens,
+        prompt: IntArray,
     ): List<WhisperSegment> {
-        // An English-only model takes no language or task token: the prompt is
-        // <|startoftranscript|> alone.
-        val tokens = mutableListOf(WhisperDecoding.SOT.toLong())
+        // tiny.en takes the start token alone. A multilingual checkpoint takes the
+        // start, language and transcribe tokens, so it can't drift into English.
+        val tokens = prompt.mapTo(mutableListOf<Long>()) { it.toLong() }
         val generated = mutableListOf<Int>()
-        val decode = WhisperDecoding.ChunkDecode()
+        val decode = WhisperDecoding.ChunkDecode(special)
 
         for (step in 0 until MAX_DECODE_TOKENS) {
             currentCoroutineContext().ensureActive()
@@ -413,7 +423,13 @@ class WhisperEngine @Inject constructor(
                 // Logits for the last token position
                 val lastOffset = (seqLen - 1) * vocabSize
                 val scores = FloatArray(vocabSize) { logitsData.get(lastOffset + it) }
-                nextToken = decode.next(scores, generated)
+                // No-speech is read where the start token sits, position 0.
+                val noSpeechScores = if (generated.isEmpty() && seqLen > 1) {
+                    FloatArray(vocabSize) { logitsData.get(it) }
+                } else {
+                    scores
+                }
+                nextToken = decode.next(scores, generated, noSpeechScores)
             } catch (e: Exception) {
                 AppLog.w("WhisperEngine", "Decoder step $step failed; keeping the text decoded so far", e)
                 break
@@ -423,13 +439,13 @@ class WhisperEngine @Inject constructor(
                 idTensor = null
             }
 
-            if (nextToken == WhisperDecoding.EOT) break
+            if (nextToken == special.eot) break
             tokens.add(nextToken.toLong())
             generated.add(nextToken)
         }
 
         if (decode.isSilence(generated.size)) return emptyList()
-        return WhisperDecoding.segments(generated, chunkOffsetMs, chunkDurationMs) { decodeTokens(it, vocab) }
+        return WhisperDecoding.segments(generated, chunkOffsetMs, chunkDurationMs, special) { decodeTokens(it, vocab) }
     }
 
     private fun decodeTokens(tokenIds: List<Int>, vocab: Map<Int, String>): String {
@@ -442,7 +458,8 @@ class WhisperEngine @Inject constructor(
         return Gpt2ByteDecoder.decode(sb.toString())
     }
 
-    private fun loadVocab() {
+    private fun loadVocab(install: Installation) {
+        val vocabFile = install.vocabFile
         if (!vocabFile.exists()) return
         try {
             val json = JSONObject(vocabFile.readText(Charsets.UTF_8))
@@ -451,7 +468,7 @@ class WhisperEngine @Inject constructor(
                 val tokenId = json.getInt(key)
                 map[tokenId] = key
             }
-            vocab = map
+            install.vocab = map
         } catch (e: Exception) {
             AppLog.w("WhisperEngine", "Failed to load vocab from $vocabFile", e)
         }
@@ -617,22 +634,22 @@ class WhisperEngine @Inject constructor(
         return merged
     }
 
-    fun deleteModel() {
-        modelDir.deleteRecursively()
-        vocab = null
-        _modelState.value = WhisperModelState.NOT_DOWNLOADED
-        _downloadProgress.value = 0f
+    fun deleteModel(model: WhisperModel = WhisperModel.ENGLISH_TINY) {
+        val install = installation(model)
+        install.dir.deleteRecursively()
+        install.vocab = null
+        install.state.value = WhisperModelState.NOT_DOWNLOADED
+        install.progress.value = 0f
     }
 
     fun getModelSizeMB(): Long {
         return getModelSizeBytes().div(1024 * 1024)
     }
 
-    fun getModelSizeBytes(): Long {
-        return if (modelDir.exists()) {
-            modelDir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
-        } else 0L
-    }
+    /** Bytes on disk across every checkpoint. */
+    fun getModelSizeBytes(): Long = installations.values.sumOf { it.sizeBytes() }
+
+    fun getModelSizeBytes(model: WhisperModel): Long = installation(model).sizeBytes()
 }
 
 /**

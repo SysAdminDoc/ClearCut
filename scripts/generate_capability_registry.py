@@ -205,8 +205,8 @@ def check_or_write(data: dict[str, Any], root: Path, check: bool) -> None:
             raise RegistryError("README capability registry blocks are stale")
         return
     kotlin_path.parent.mkdir(parents=True, exist_ok=True)
-    kotlin_path.write_text(expected_kotlin, encoding="utf-8")
-    (root / "README.md").write_text(expected_readme_text, encoding="utf-8")
+    kotlin_path.write_text(expected_kotlin, encoding="utf-8", newline="\n")
+    (root / "README.md").write_text(expected_readme_text, encoding="utf-8", newline="\n")
 
 
 def main() -> int:

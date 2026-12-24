@@ -81,7 +81,7 @@ Android won't install an update signed with a different key over an existing ins
 | Effects and transitions | 37 GPU transitions, 38 video effects, 18 blend modes and chroma key. Rectangle, ellipse, freehand and gradient masks with feathering and motion tracking |
 | Color | Lift, gamma, gain and offset wheels, RGB curves, an HSL qualifier, `.cube` and `.3dl` LUT import, color matching between clips, plus a histogram, waveform and vectorscope |
 | Audio | A mixer with pan, mute, solo and VU meters, 15 audio effects, voiceover recording, beat detection, auto-duck, EBU R128 loudness normalization and DeepFilterNet 3 noise reduction |
-| Text and captions | Animated text, 10 animated title templates, caption styles, English auto captions, and SRT, VTT and ASS subtitle export |
+| Text and captions | Animated text, 10 animated title templates, caption styles, auto captions in English or any of 98 other languages (with the multilingual model), and SRT, VTT and ASS subtitle export |
 | Export | H.264 on every device, with HEVC, AV1 and VP9 when the phone has a hardware encoder for them. 480p to 4K, 9 platform presets, file-size targets, GIF, frame grabs, audio-only and stem exports. Every finished file is read back and checked against the settings you picked |
 | Timeline interchange | Export to OpenTimelineIO, FCPXML, CMX 3600 EDL or ClearCut's edit-decision JSON. Opening one of those files shows a preview of what carries over and which media is missing, then Import makes a new project from it, with missing clips left offline to relink |
 | Projects | Autosave, version snapshots, templates, a 30-day trash, proxies for heavy footage, and Archive Transfer for moving a project to another device |
@@ -94,7 +94,7 @@ Everything marked Yes runs on the phone. Some tools need a model download first,
 <!-- capability-registry:ai-tools:begin -->
 | Tool | Engine | On-Device? |
 |------|--------|------------|
-| **Auto Captions** | ONNX Runtime Whisper tiny.en (English; multilingual Sherpa/Whisper path gated) | Yes |
+| **Auto Captions** | ONNX Runtime Whisper: tiny.en for English, whisper-base int8 for 99 languages (separate downloads) | Yes |
 | **Background Removal** | MediaPipe Selfie Segmentation (~1-7MB, ~30fps) | Yes |
 | **AI Green Screen** | Planned: RobustVideoMatting requires model integration | Planned |
 | **Object Removal** | LaMa-Dilated inpainting with rectangle, ellipse, and freehand mask rendering for stills and motion clips | Yes (explicit ~174 MB model download) |

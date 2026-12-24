@@ -16,6 +16,7 @@ import com.novacut.editor.engine.SettingsRepository
 import com.novacut.editor.engine.UpdateChecker
 import com.novacut.editor.engine.segmentation.SegmentationEngine
 import com.novacut.editor.engine.whisper.WhisperEngine
+import com.novacut.editor.engine.whisper.WhisperModel
 import com.novacut.editor.model.*
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,12 +36,15 @@ import javax.inject.Inject
 
 data class AiModelStorageUiState(
     val whisperBytes: Long = 0L,
+    val multilingualWhisperBytes: Long = 0L,
     val segmentationBytes: Long = 0L,
     val isRemovingWhisper: Boolean = false,
+    val isRemovingMultilingualWhisper: Boolean = false,
     val isRemovingSegmentation: Boolean = false,
     val feedbackMessage: String? = null
 ) {
-    val totalBytes: Long get() = whisperBytes + segmentationBytes
+    val speechBytes: Long get() = whisperBytes + multilingualWhisperBytes
+    val totalBytes: Long get() = speechBytes + segmentationBytes
 }
 
 data class DiagnosticExportBundleUi(
@@ -103,6 +107,7 @@ class SettingsViewModel @Inject constructor(
     val networkAvailable: StateFlow<Boolean> = connectivityObserver.isOnline
 
     val whisperModelState = whisperEngine.modelState
+    val multilingualWhisperModelState = whisperEngine.multilingualModelState
     val segmentationModelState = segmentationEngine.modelState
 
     private val _aiModelStorage = MutableStateFlow(AiModelStorageUiState())
@@ -156,6 +161,7 @@ class SettingsViewModel @Inject constructor(
     fun setThumbnailCacheAutomatic() = viewModelScope.launch { repo.clearThumbnailCacheSize() }
     fun setDefaultExportQuality(v: String) = viewModelScope.launch { repo.updateDefaultExportQuality(v) }
     fun setAiModelWifiOnly(v: Boolean) = viewModelScope.launch { repo.updateAiModelWifiOnly(v) }
+    fun setTranscriptionLanguage(code: String) = viewModelScope.launch { repo.updateTranscriptionLanguage(code) }
     fun setIncludeDiagnosticTimelineShape(v: Boolean) =
         viewModelScope.launch { repo.updateIncludeDiagnosticTimelineShape(v) }
     fun setAppearanceMode(v: AppearanceMode) = viewModelScope.launch { repo.updateAppearanceMode(v) }
@@ -230,14 +236,17 @@ class SettingsViewModel @Inject constructor(
 
     fun refreshAiModelStorage() {
         viewModelScope.launch {
-            val (whisperBytes, segmentationBytes) = withContext(Dispatchers.IO) {
+            val (speechBytes, segmentationBytes) = withContext(Dispatchers.IO) {
                 whisperEngine.refreshModelState()
                 segmentationEngine.refreshModelState()
-                whisperEngine.getModelSizeBytes() to segmentationEngine.getModelSizeBytes()
+                val speech = whisperEngine.getModelSizeBytes(WhisperModel.ENGLISH_TINY) to
+                    whisperEngine.getModelSizeBytes(WhisperModel.MULTILINGUAL_BASE)
+                speech to segmentationEngine.getModelSizeBytes()
             }
             _aiModelStorage.update {
                 it.copy(
-                    whisperBytes = whisperBytes,
+                    whisperBytes = speechBytes.first,
+                    multilingualWhisperBytes = speechBytes.second,
                     segmentationBytes = segmentationBytes
                 )
             }
@@ -403,16 +412,24 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun downloadWhisperModel() {
+    fun downloadWhisperModel() = downloadWhisper(WhisperModel.ENGLISH_TINY)
+
+    fun downloadMultilingualWhisperModel() = downloadWhisper(WhisperModel.MULTILINGUAL_BASE)
+
+    private fun AiModelStorageUiState.withSpeechBytes(model: WhisperModel, bytes: Long) = when (model) {
+        WhisperModel.ENGLISH_TINY -> copy(whisperBytes = bytes)
+        WhisperModel.MULTILINGUAL_BASE -> copy(multilingualWhisperBytes = bytes)
+    }
+
+    private fun downloadWhisper(model: WhisperModel) {
         viewModelScope.launch {
             _aiModelStorage.update { it.copy(feedbackMessage = null) }
             val wifiOnly = repo.settings.first().aiModelWifiOnly
             try {
-                val success = whisperEngine.downloadModel(wifiOnly = wifiOnly)
-                val bytes = withContext(Dispatchers.IO) { whisperEngine.getModelSizeBytes() }
+                val success = whisperEngine.downloadModel(model = model, wifiOnly = wifiOnly)
+                val bytes = withContext(Dispatchers.IO) { whisperEngine.getModelSizeBytes(model) }
                 _aiModelStorage.update {
-                    it.copy(
-                        whisperBytes = bytes,
+                    it.withSpeechBytes(model, bytes).copy(
                         feedbackMessage = if (success) {
                             appContext.getString(R.string.settings_whisper_installed_feedback)
                         } else {
@@ -475,18 +492,25 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun removeWhisperModel() {
+    fun removeWhisperModel() = removeWhisper(WhisperModel.ENGLISH_TINY)
+
+    fun removeMultilingualWhisperModel() = removeWhisper(WhisperModel.MULTILINGUAL_BASE)
+
+    private fun AiModelStorageUiState.removingSpeech(model: WhisperModel, removing: Boolean) = when (model) {
+        WhisperModel.ENGLISH_TINY -> copy(isRemovingWhisper = removing)
+        WhisperModel.MULTILINGUAL_BASE -> copy(isRemovingMultilingualWhisper = removing)
+    }
+
+    private fun removeWhisper(model: WhisperModel) {
         viewModelScope.launch {
-            val before = withContext(Dispatchers.IO) { whisperEngine.getModelSizeBytes() }
-            _aiModelStorage.update { it.copy(isRemovingWhisper = true, feedbackMessage = null) }
+            val before = withContext(Dispatchers.IO) { whisperEngine.getModelSizeBytes(model) }
+            _aiModelStorage.update { it.removingSpeech(model, true).copy(feedbackMessage = null) }
             val success = withContext(Dispatchers.IO) {
-                runCatching { whisperEngine.deleteModel() }.isSuccess
+                runCatching { whisperEngine.deleteModel(model) }.isSuccess
             }
-            val after = withContext(Dispatchers.IO) { whisperEngine.getModelSizeBytes() }
+            val after = withContext(Dispatchers.IO) { whisperEngine.getModelSizeBytes(model) }
             _aiModelStorage.update {
-                it.copy(
-                    whisperBytes = after,
-                    isRemovingWhisper = false,
+                it.withSpeechBytes(model, after).removingSpeech(model, false).copy(
                     feedbackMessage = if (success) {
                         appContext.getString(
                             R.string.settings_whisper_removed_feedback,

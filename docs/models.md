@@ -2,15 +2,18 @@
 
 Authoritative list of every ML model and native AAR that ClearCut may fetch or bundle. Pairs with the [ModelDownloadManager](../app/src/main/java/com/novacut/editor/engine/ModelDownloadManager.kt) and is the single reference for download sources, license review, reproducible build verification, and 16 KB page-size compliance tracking.
 
-**Last refresh:** 2026-08-23. Runtime activation requirements are recorded in the AI tool activation gate matrix below.
+**Last refresh:** 2026-12-24. Runtime activation requirements are recorded in the AI tool activation gate matrix below.
 
 ---
 
 ## 1. Active models (shipped or scaffolded with download path)
 
+Auto Captions has two Whisper variants, each its own download. tiny.en handles English and stays the default for it, so existing installs keep the smaller model. whisper-base (int8) handles the other 98 languages Whisper knows. The caption language comes from Settings and defaults to the app's language. A language no installed variant can transcribe is refused before any audio is decoded.
+
 | ID | File | Source URL | SHA-256 pinned | Size | License | NDK aligned for 16 KB? | Used by |
 |---|---|---|---|---|---|---|---|
 | `whisper.tiny.en.onnx` | `encoder_model.onnx`, `decoder_model.onnx`, `vocab.json` | `https://huggingface.co/onnx-community/whisper-tiny.en/resolve/2575352d61be1bf7225cf8f8b268a4678025fc58/onnx/...` + `/vocab.json` | `encoder_model.onnx`: `8c361b9430a5ef6619ee64b7fe06c725df19f36d508cc8b847064b34a888a3fe`; `decoder_model.onnx`: `14f1d425a4821feeba77cf93eeeaf812ca816f2e3fec382b4f0fa93d29de710e`; `vocab.json`: `f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f` | 145.2 MiB total (32,904,992 + 118,395,947 + 999,186 bytes) | MIT (model: Apache-2.0 upstream) | n/a (pure ONNX, no native) | [`WhisperEngine.kt`](../app/src/main/java/com/novacut/editor/engine/whisper/WhisperEngine.kt) |
+| `whisper.base.int8.onnx` | `encoder_model_int8.onnx`, `decoder_model_int8.onnx`, `vocab.json` (saved as `encoder_model.onnx`, `decoder_model.onnx`, `vocab.json` under `files/whisper-base/`) | `https://huggingface.co/onnx-community/whisper-base/resolve/27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c/onnx/...` + `/vocab.json` | `encoder_model_int8.onnx`: `ca6177401f86a2c6b4dc5f7fc02fbca680678906bd0c22f6d89f0b80f124253f`; `decoder_model_int8.onnx`: `c859636f4463dd5a9ea752546c6c7badeb48ab3e22b340cafef08a15552fcb2e`; `vocab.json`: `50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a` | 74.0 MiB total (23,201,297 + 53,310,178 + 1,036,584 bytes) | MIT (model: Apache-2.0 upstream) | n/a (pure ONNX, no native) | [`WhisperModel.kt`](../app/src/main/java/com/novacut/editor/engine/whisper/WhisperModel.kt), [`WhisperEngine.kt`](../app/src/main/java/com/novacut/editor/engine/whisper/WhisperEngine.kt) |
 | `selfie_segmenter.tflite` | `selfie_segmenter.tflite` | `https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite?generation=1683436453600523` | `191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b` | 249,537 bytes (~244 KiB) | Apache-2.0 (Google MediaPipe) | n/a (TFLite via MediaPipe AAR; AAR alignment tracked below) | [`SegmentationEngine.kt`](../app/src/main/java/com/novacut/editor/engine/segmentation/SegmentationEngine.kt) |
 | `blaze_face_short_range.tflite` | `blaze_face_short_range.tflite` | `https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite?generation=1682480001393569` | `b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f` | 229,746 bytes (~224 KiB) | Apache-2.0 (Google MediaPipe) | n/a (TFLite via MediaPipe AAR; AAR alignment tracked below) | [`SmartReframeEngine.kt`](../app/src/main/java/com/novacut/editor/engine/SmartReframeEngine.kt) |
 | `lama_dilated.onnx` | `lama_dilated.onnx` | `https://huggingface.co/qualcomm/LaMa-Dilated/resolve/ab898502c9bd764a50eb2719a309694b43eae658/LaMa-Dilated.onnx` (Qualcomm AI Hub export of [advimman/lama](https://github.com/advimman/lama)) | `6f9e1d401eb67a63fb1be6c0cf3283d800bf4c20656028f96b044fedc382d762` | 182,781,794 bytes (~174.3 MiB) | Original implementation Apache-2.0; Qualcomm HF metadata: `other`: review NOTICE before release | n/a (ONNX) | [`InpaintingEngine.kt`](../app/src/main/java/com/novacut/editor/engine/InpaintingEngine.kt) |
@@ -54,7 +57,7 @@ These models are *named in the roadmap* but not yet fetched at runtime. They get
 | Roadmap ID | Model | Source | Approx. size | Tier policy |
 |---|---|---|---|---|
 | A.1 / R6.8 | Moonshine v2 Tiny EN (Sherpa-ONNX) | https://github.com/k2-fsa/sherpa-onnx/releases | ~33 MB | Default English ASR; Sherpa-ONNX target. |
-| A.1 / R6.8 | Whisper Tiny multilingual (Sherpa-ONNX bundle) | https://github.com/k2-fsa/sherpa-onnx/releases | ~100 MB | Default multilingual fallback. |
+| A.1 / R6.8 | Whisper Tiny multilingual (Sherpa-ONNX bundle) | https://github.com/k2-fsa/sherpa-onnx/releases | ~100 MB | Sherpa-ONNX target only. Built-in multilingual captions use §1 `whisper.base.int8.onnx`. |
 | A.1 / R6.8 | Whisper Large V3 Turbo (ONNX) | https://huggingface.co/onnx-community/whisper-large-v3-turbo | ~800 MB (FP16) | Premium-tier multilingual; gated on ≥6 GB RAM + premium-models setting (codified as `SherpaAsrEngine.ModelVariant.WHISPER_LARGE_V3_TURBO_MULTILINGUAL` with `requiresPremiumTier = true`, `minimumRamMb = 6_144`). |
 | A.6 | RobustVideoMatting (RVM) | https://github.com/PeterL1n/RobustVideoMatting | ~15 MB | Replaces MediaPipe binary mask for green-screen quality. Upstream code is GPL-3.0, so activation needs an explicit license review before any dependency lands. |
 | A.5 | Real-ESRGAN x4plus | https://github.com/xinntao/Real-ESRGAN | ~17 MB | Upscaling export pass. |
@@ -103,7 +106,7 @@ mode are recorded here and in code.
 
 | Tool ID | Registry source | Delivery mode | Runtime checksum behavior | Activation status |
 |---|---|---|---|---|
-| `auto_captions` | §1 `whisper.tiny.en.onnx` | Explicit `ModelDownloadManager` download from Hugging Face revision `2575352d61be1bf7225cf8f8b268a4678025fc58` | `checksumRequired = true` for encoder, decoder, and vocab; SHA-256 pins in §1 | `MODEL_DOWNLOAD_REQUIRED` |
+| `auto_captions` | §1 `whisper.tiny.en.onnx` (English) and §1 `whisper.base.int8.onnx` (99 languages) | Two explicit `ModelDownloadManager` downloads, from Hugging Face revisions `2575352d61be1bf7225cf8f8b268a4678025fc58` and `27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c` | `checksumRequired = true` for each variant's encoder, decoder, and vocab; SHA-256 pins in §1 | `MODEL_DOWNLOAD_REQUIRED` |
 | `remove_bg` | §1 `selfie_segmenter.tflite` | Explicit `ModelDownloadManager` download from MediaPipe GCS generation `1683436453600523` | `checksumRequired = true`; SHA-256 pin in §1 | `MODEL_DOWNLOAD_REQUIRED` |
 | `object_remove` | §1 `lama_dilated.onnx` | Explicit `ModelDownloadManager` download from the public Qualcomm Hugging Face revision | `checksumRequired = true`; SHA-256 pin in §1 | `MODEL_DOWNLOAD_REQUIRED` |
 | `denoise` | §1 `deep_filter_mobile_model` plus §2 `android-deepfilternet:0.0.8` | Bundled Maven AAR dependency | Model-file and AAR SHA-256 pins documented in §1; build/release artifact checks cover packaged bytes | `READY` |
