@@ -12,6 +12,7 @@
 - New `Fill frame` option in Transform. It crops a clip to fill the project's frame instead of fitting it with black bars, and the clip's position pans the cropped window.
 - Smart Crop crops now. It used to move the clip without filling the frame, pushed it the wrong way, and did nothing at all when the clip and the project had the same shape. It now fills the frame around the busiest part of the shot, says so when there's nothing to crop, and logs each use in the project's AI use record.
 - Smart Reframe follows faces again. The face model was never downloaded, so it only changed the aspect ratio and said it had reframed. It now fetches the model when On-device AI is on (Wi-Fi only if you chose that), and without the model it frames around the busiest part of the shot and says so. Its pan keyframes now land on the right frames of trimmed or sped-up clips and move the right way, the shape of rotated phone video is read correctly, and the whole reframe is one undo step.
+- Whisper captions, timing-only captions, noise analysis and beat-synced auto edit read audio in the layout the decoder actually hands back. A 5.1 clip that the decoder folded to stereo was read six samples per frame, so Whisper heard it three times too fast, and HE-AAC was read at half its real rate.
 
 ## v3.82.0
 

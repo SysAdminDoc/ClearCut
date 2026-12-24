@@ -13,6 +13,7 @@ import com.novacut.editor.engine.AudioDecodeBudget
 import com.novacut.editor.engine.CodecInstanceBudget
 import com.novacut.editor.engine.ModelDownloadManager
 import com.novacut.editor.engine.OnnxSessionFactory
+import com.novacut.editor.engine.outputPcmLayout
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -478,8 +479,8 @@ class WhisperEngine @Inject constructor(
             if (audioIndex < 0 || format == null) return null
 
             extractor.selectTrack(audioIndex)
-            val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             if (sampleRate <= 0 || channels <= 0) return null
             val mime = format.getString(MediaFormat.KEY_MIME) ?: return null
 
@@ -509,7 +510,14 @@ class WhisperEngine @Inject constructor(
                         }
                     }
                     var outIdx = decoder.dequeueOutputBuffer(bufferInfo, 10000)
-                    while (outIdx >= 0) {
+                    while (outIdx >= 0 || outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                            val (outChannels, outRate) = decoder.outputPcmLayout(channels, sampleRate)
+                            channels = outChannels
+                            sampleRate = outRate
+                            outIdx = decoder.dequeueOutputBuffer(bufferInfo, 0)
+                            continue
+                        }
                         val outBuf = decoder.getOutputBuffer(outIdx)
                         if (outBuf != null && bufferInfo.size > 1) {
                             val buf = outBuf.duplicate()

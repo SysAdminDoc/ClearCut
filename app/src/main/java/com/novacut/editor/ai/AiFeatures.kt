@@ -126,8 +126,8 @@ class AiFeatures @Inject constructor(
             if (audioIndex < 0 || format == null) return@withContext CaptionOutcome.Failed("no audio track")
 
             extractor.selectTrack(audioIndex)
-            val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             if (channels <= 0) return@withContext CaptionOutcome.Failed("invalid channel count")
             val mime = format.getString(MediaFormat.KEY_MIME) ?: return@withContext CaptionOutcome.Failed("unknown audio MIME")
 
@@ -158,7 +158,14 @@ class AiFeatures @Inject constructor(
                         }
                     }
                     var outIdx = decoder.dequeueOutputBuffer(bufferInfo, 10000)
-                    while (outIdx >= 0) {
+                    while (outIdx >= 0 || outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                            val (outChannels, outRate) = decoder.outputPcmLayout(channels, sampleRate)
+                            channels = outChannels
+                            sampleRate = outRate
+                            outIdx = decoder.dequeueOutputBuffer(bufferInfo, 0)
+                            continue
+                        }
                         val outBuf = decoder.getOutputBuffer(outIdx)
                         if (outBuf != null && bufferInfo.size > 0) {
                             val shortBuf = outBuf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
@@ -466,8 +473,8 @@ class AiFeatures @Inject constructor(
             if (audioIndex < 0 || format == null) return@withContext NoiseProfile()
 
             extractor.selectTrack(audioIndex)
-            val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             if (channels <= 0) return@withContext NoiseProfile()
             val mime = format.getString(MediaFormat.KEY_MIME) ?: return@withContext NoiseProfile()
 
@@ -478,8 +485,8 @@ class AiFeatures @Inject constructor(
             val decoderLease = CodecInstanceBudget.acquireDecoder(mime)
             val decoder = decoderLease.resource
             val budgetCap = AudioDecodeBudget.MAX_PCM_SAMPLES.toLong()
-            val headCapShorts = (sampleRate.toLong() * 10L * channels).coerceIn(1L, budgetCap).toInt()
-            val tailCapShorts = ((sampleRate.toLong() / 2L) * channels).coerceIn(1L, budgetCap).toInt()
+            var headCapShorts = (sampleRate.toLong() * 10L * channels).coerceIn(1L, budgetCap).toInt()
+            var tailCapShorts = ((sampleRate.toLong() / 2L) * channels).coerceIn(1L, budgetCap).toInt()
             val headChunks = mutableListOf<ShortArray>()
             var headShorts = 0
             val tailChunks = ArrayDeque<ShortArray>()
@@ -507,7 +514,16 @@ class AiFeatures @Inject constructor(
                         }
                     }
                     var outIdx = decoder.dequeueOutputBuffer(bufferInfo, 10000)
-                    while (outIdx >= 0) {
+                    while (outIdx >= 0 || outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                            val (outChannels, outRate) = decoder.outputPcmLayout(channels, sampleRate)
+                            channels = outChannels
+                            sampleRate = outRate
+                            headCapShorts = (sampleRate.toLong() * 10L * channels).coerceIn(1L, budgetCap).toInt()
+                            tailCapShorts = ((sampleRate.toLong() / 2L) * channels).coerceIn(1L, budgetCap).toInt()
+                            outIdx = decoder.dequeueOutputBuffer(bufferInfo, 0)
+                            continue
+                        }
                         val outBuf = decoder.getOutputBuffer(outIdx)
                         if (outBuf != null && bufferInfo.size > 0) {
                             val shortBuf = outBuf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
@@ -1390,8 +1406,8 @@ class AiFeatures @Inject constructor(
                     }
                     if (audioIndex >= 0 && format != null) {
                         extractor.selectTrack(audioIndex)
-                        val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                        val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                        var sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         val mime = format.getString(MediaFormat.KEY_MIME)
 
                         if (mime != null) {
@@ -1419,7 +1435,14 @@ class AiFeatures @Inject constructor(
                                         }
                                     }
                                     var outIdx = decoder.dequeueOutputBuffer(bufferInfo, 10000)
-                                    while (outIdx >= 0) {
+                                    while (outIdx >= 0 || outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                                        if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                                            val (outChannels, outRate) = decoder.outputPcmLayout(channels, sampleRate)
+                                            channels = outChannels
+                                            sampleRate = outRate
+                                            outIdx = decoder.dequeueOutputBuffer(bufferInfo, 0)
+                                            continue
+                                        }
                                         val outBuf = decoder.getOutputBuffer(outIdx)
                                         if (outBuf != null && bufferInfo.size > 0) {
                                             val shortBuf = outBuf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()

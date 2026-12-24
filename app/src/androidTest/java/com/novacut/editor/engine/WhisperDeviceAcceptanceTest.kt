@@ -1,6 +1,10 @@
 package com.novacut.editor.engine
 
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novacut.editor.engine.whisper.WhisperEngine
@@ -42,6 +46,81 @@ class WhisperDeviceAcceptanceTest {
             )
         } finally {
             clip.delete()
+        }
+    }
+
+    /**
+     * The same sentence as 5.1 AAC, voice mostly in the center channel. Whisper used to
+     * step through the decoder's output six samples a frame even when the decoder had
+     * folded it to stereo, so it heard the audio three times too fast.
+     */
+    @Test
+    fun aSurroundSoundClipIsTranscribedToo() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val engine = WhisperEngine(context, ModelDownloadManager(context))
+        assumeTrue(
+            "Seed the pinned Whisper tiny.en files through AI Tools before running this acceptance test.",
+            engine.refreshModelState() == WhisperModelState.READY,
+        )
+        val clip = File(context.cacheDir, "whisper-speech-51-${System.nanoTime()}.m4a")
+        instrumentation.context.assets.open("speech-quick-brown-fox-51.m4a").use { input ->
+            clip.outputStream().use(input::copyTo)
+        }
+        try {
+            Log.i("WhisperDeviceTest", "5.1 AAC decodes as ${decoderOutputLayout(clip)}")
+            val transcript = engine.transcribe(Uri.fromFile(clip)).joinToString(" ") { it.text }.lowercase()
+
+            assertTrue(
+                "Whisper missed the spoken words in 5.1: \"$transcript\"",
+                listOf("quick", "brown", "fox", "lazy", "dog").all { it in transcript },
+            )
+        } finally {
+            clip.delete()
+        }
+    }
+
+    /** "channels x rate" of what this phone's decoder hands back for [file]'s audio. */
+    private fun decoderOutputLayout(file: File): String {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            val track = (0 until extractor.trackCount).first {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")
+            }
+            val format = extractor.getTrackFormat(track)
+            extractor.selectTrack(track)
+            val decoder = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+            try {
+                decoder.configure(format, null, null, 0)
+                decoder.start()
+                val info = MediaCodec.BufferInfo()
+                repeat(200) {
+                    val input = decoder.dequeueInputBuffer(10_000)
+                    if (input >= 0) {
+                        val size = extractor.readSampleData(decoder.getInputBuffer(input)!!, 0)
+                        if (size < 0) {
+                            decoder.queueInputBuffer(input, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        } else {
+                            decoder.queueInputBuffer(input, 0, size, extractor.sampleTime, 0)
+                            extractor.advance()
+                        }
+                    }
+                    val output = decoder.dequeueOutputBuffer(info, 10_000)
+                    if (output == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        val out = decoder.outputFormat
+                        return "${out.getInteger(MediaFormat.KEY_CHANNEL_COUNT)} channels x " +
+                            "${out.getInteger(MediaFormat.KEY_SAMPLE_RATE)} Hz (track says " +
+                            "${format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)} x ${format.getInteger(MediaFormat.KEY_SAMPLE_RATE)})"
+                    }
+                    if (output >= 0) decoder.releaseOutputBuffer(output, false)
+                }
+                return "unknown"
+            } finally {
+                decoder.release()
+            }
+        } finally {
+            extractor.release()
         }
     }
 
