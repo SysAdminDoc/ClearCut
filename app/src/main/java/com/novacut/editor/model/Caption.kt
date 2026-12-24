@@ -10,7 +10,9 @@ data class Caption(
     val startTimeMs: Long,
     val endTimeMs: Long,
     val words: List<CaptionWord> = emptyList(),
-    val style: CaptionStyle = CaptionStyle()
+    val style: CaptionStyle = CaptionStyle(),
+    /** The [SubtitleTrack] this caption belongs to. */
+    val trackId: String = DEFAULT_SUBTITLE_TRACK_ID,
 ) {
     init {
         require(endTimeMs >= startTimeMs) { "endTimeMs must be >= startTimeMs" }

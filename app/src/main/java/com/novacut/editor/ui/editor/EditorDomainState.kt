@@ -62,6 +62,10 @@ data class EditorCaptionState(
     val translationUnavailable: Boolean = false,
     // True when a translation action was blocked by the live connectivity gate.
     val translationOffline: Boolean = false,
+    /** The project's subtitle tracks, never empty. */
+    val subtitleTracks: List<com.novacut.editor.model.SubtitleTrack> = DEFAULT_SUBTITLE_TRACKS,
+    /** The track the Captions panel edits and the preview shows. */
+    val activeSubtitleTrackId: String = com.novacut.editor.model.DEFAULT_SUBTITLE_TRACK_ID,
 ) : EditorDomainState {
     override val kind: EditorDomainState.Kind = EditorDomainState.Kind.CAPTION
 }

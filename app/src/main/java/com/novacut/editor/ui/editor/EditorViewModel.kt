@@ -570,7 +570,8 @@ data class UndoAction(
     val selectedClipId: String? = null,
     val selectedTrackId: String? = null,
     val selectedClipIds: Set<String> = emptySet(),
-    val aiUsageLedger: List<AiUsageLedger.Entry> = emptyList()
+    val aiUsageLedger: List<AiUsageLedger.Entry> = emptyList(),
+    val subtitleTracks: List<com.novacut.editor.model.SubtitleTrack> = emptyList(),
 )
 
 internal data class SnapshotDeletionResult(
@@ -612,7 +613,8 @@ internal fun EditorState.withUndoDocument(action: UndoAction): EditorState = cop
     selectedClipId = action.selectedClipId,
     selectedTrackId = action.selectedTrackId,
     selectedClipIds = action.selectedClipIds,
-    ai = ai.copy(usageLedger = action.aiUsageLedger)
+    ai = ai.copy(usageLedger = action.aiUsageLedger),
+    caption = if (action.subtitleTracks.isEmpty()) caption else caption.withSubtitleTracks(action.subtitleTracks, action.tracks),
 )
 
 /**
@@ -1375,6 +1377,7 @@ class EditorViewModel @Inject constructor(
                 trackedObjects = recovery.trackedObjects.ifEmpty { current.trackedObjects },
                 storyboardCards = recovery.storyboardCards.ifEmpty { current.storyboardCards },
                 ai = current.ai.copy(usageLedger = recovery.aiUsageLedger),
+                caption = current.caption.withSubtitleTracks(recovery.subtitleTracks, recovery.tracks),
                 export = current.export.copy(
                     config = current.export.config.copy(
                         watermark = recovery.exportWatermark,
@@ -2812,6 +2815,7 @@ class EditorViewModel @Inject constructor(
                     playheadMs = recovery.playheadMs,
                     chapterMarkers = recovery.chapterMarkers,
                     ai = it.ai.copy(usageLedger = recovery.aiUsageLedger),
+                    caption = it.caption.withSubtitleTracks(recovery.subtitleTracks, recovery.tracks),
                     beatMarkers = recovery.beatMarkers,
                     trackedObjects = recovery.trackedObjects.ifEmpty { it.trackedObjects },
                     storyboardCards = recovery.storyboardCards.ifEmpty { it.storyboardCards },
@@ -3152,7 +3156,8 @@ class EditorViewModel @Inject constructor(
                     selectedClipId = state.selectedClipId,
                     selectedTrackId = state.selectedTrackId,
                     selectedClipIds = state.selectedClipIds,
-                    aiUsageLedger = state.aiUsageLedger
+                    aiUsageLedger = state.aiUsageLedger,
+                    subtitleTracks = state.caption.subtitleTracks,
                 )) + stack.drop(index + 1)
             ))
             normalizeSelectionState(restored).copy(
@@ -5981,7 +5986,8 @@ class EditorViewModel @Inject constructor(
             selectedClipId = _state.value.selectedClipId,
             selectedTrackId = _state.value.selectedTrackId,
             selectedClipIds = _state.value.selectedClipIds,
-            aiUsageLedger = _state.value.aiUsageLedger
+            aiUsageLedger = _state.value.aiUsageLedger,
+            subtitleTracks = _state.value.caption.subtitleTracks,
         )
 
         _state.update {
@@ -6026,7 +6032,8 @@ class EditorViewModel @Inject constructor(
             selectedClipId = _state.value.selectedClipId,
             selectedTrackId = _state.value.selectedTrackId,
             selectedClipIds = _state.value.selectedClipIds,
-            aiUsageLedger = _state.value.aiUsageLedger
+            aiUsageLedger = _state.value.aiUsageLedger,
+            subtitleTracks = _state.value.caption.subtitleTracks,
         )
 
         _state.update {
@@ -6205,6 +6212,7 @@ class EditorViewModel @Inject constructor(
                 globalTransitions = state.globalTransitions,
                 exportWatermark = state.exportConfig.watermark,
                 colorPolicy = state.exportConfig.colorPolicy,
+                subtitleTracks = state.caption.subtitleTracks,
             )
         )
     }
@@ -6236,6 +6244,7 @@ class EditorViewModel @Inject constructor(
         globalTransitions = state.globalTransitions,
         exportWatermark = state.exportConfig.watermark,
         colorPolicy = state.exportConfig.colorPolicy,
+        subtitleTracks = state.caption.subtitleTracks,
     )
 
     private fun currentProjectFingerprint(state: EditorState = _state.value): String =
@@ -6466,6 +6475,7 @@ class EditorViewModel @Inject constructor(
             selectedTrackId = state.selectedTrackId,
             selectedClipIds = state.selectedClipIds,
             aiUsageLedger = state.aiUsageLedger,
+            subtitleTracks = state.caption.subtitleTracks,
         )
     }
 

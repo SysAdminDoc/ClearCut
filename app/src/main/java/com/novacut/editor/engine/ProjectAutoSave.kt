@@ -668,6 +668,8 @@ data class AutoSaveState(
     val exportWatermark: Watermark? = null,
     /** Color intent shared by preview and export. Files written before it existed load as the SDR default. */
     val colorPolicy: ProjectColorPolicy = ProjectColorPolicy.DEFAULT,
+    /** Named subtitle tracks the captions belong to. Older files load as one default track. */
+    val subtitleTracks: List<SubtitleTrack> = emptyList(),
 ) {
     fun serialize(): String {
         val json = JSONObject().apply {
@@ -714,6 +716,7 @@ data class AutoSaveState(
                 })
             }
             put("colorPolicy", colorPolicy.normalized().toJson())
+            if (subtitleTracks.isNotEmpty()) put("subtitleTracks", subtitleTracks.subtitleTracksToJson())
             exportWatermark?.let { watermark ->
                 put("exportWatermark", JSONObject().apply {
                     put("sourceUri", watermark.sourceUri.toString())
@@ -1287,6 +1290,7 @@ data class AutoSaveState(
                 exportWatermark = exportWatermark,
                 colorPolicy = ProjectColorPolicy.fromJson(json.optJSONObject("colorPolicy"))
                     ?: ProjectColorPolicy.legacy(),
+                subtitleTracks = subtitleTracksFromJson(json.optJSONArray("subtitleTracks"), cleanedTracks.captionTrackIds()),
             )
         }
 
@@ -1718,6 +1722,7 @@ data class AutoSaveState(
                         }
                     })
                 }
+                if (cap.trackId != DEFAULT_SUBTITLE_TRACK_ID) put("trackId", cap.trackId)
             }
         }
 
@@ -2324,7 +2329,9 @@ data class AutoSaveState(
                         AppLog.w(TAG, "Skipping corrupt caption word $i", e)
                         null
                     }
-                }.sortedBy { it.startTimeMs }
+                }.sortedBy { it.startTimeMs },
+                trackId = boundedText(json.optString("trackId", ""), MAX_SHORT_TEXT_CHARS)
+                    .ifBlank { DEFAULT_SUBTITLE_TRACK_ID },
             )
         }
 
