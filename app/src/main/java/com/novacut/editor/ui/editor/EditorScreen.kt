@@ -108,6 +108,7 @@ fun EditorScreen(
     val playheadMsProvider: () -> Long = { playheadState.value }
     val oneHandedMode by viewModel.oneHandedMode.collectAsStateWithLifecycle()
     val desktopOverride by viewModel.desktopOverride.collectAsStateWithLifecycle()
+    val rollPreview by viewModel.rollPreview.collectAsStateWithLifecycle()
     val layoutMode = rememberLayoutMode(oneHandedMode, desktopOverride)
     val isTabletopPosture = LocalTabletopPosture.current
     val whisperState by viewModel.whisperModelState.collectAsStateWithLifecycle()
@@ -947,6 +948,14 @@ fun EditorScreen(
                         selectedClip?.flipHorizontal == true || selectedClip?.flipVertical == true,
                     modifier = Modifier.fillMaxSize()
                 )
+
+                rollPreview?.let { roll ->
+                    RollTwoUpInset(
+                        preview = roll,
+                        loadFrame = viewModel::rollFrame,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                }
 
                 if (!isImmersivePreview && showRadialMenu) {
                     RadialActionMenu(

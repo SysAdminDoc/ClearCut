@@ -14,6 +14,8 @@ import com.novacut.editor.model.TrackType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,6 +84,12 @@ class ClipEditingDelegate(
     private val bulkDeleteThreshold = 3
     private var lastTrimPreviewSeekMs: Long? = null
     private var preparedTrimRanges: Map<String, PreparedTrimRange> = emptyMap()
+    // A Trim-tool drag on a cut two clips share rolls it. The first trim step of a gesture
+    // decides, so a drag never flips between trimming and rolling halfway through.
+    private var rollDecided = true
+    private var rollPairs: List<RollPair>? = null
+    private val _rollPreview = MutableStateFlow<RollPreview?>(null)
+    internal val rollPreview: StateFlow<RollPreview?> = _rollPreview.asStateFlow()
     // --- Add Clip ---
     fun addClipToTrack(uri: Uri, trackType: TrackType = TrackType.VIDEO) {
         scope.launch {
@@ -811,6 +819,8 @@ class ClipEditingDelegate(
             .flatMap(Track::clips)
             .filter { it.id in targetIds }
             .associate { it.id to PreparedTrimRange(it.trimStartMs, it.trimEndMs) }
+        rollDecided = false
+        rollPairs = null
         // Trim drags need live frame feedback at the in/out boundary. ExoPlayer's
         // scrubbing optimization can hold the surface on a loading frame here, so
         // leave normal decode enabled and avoid only the expensive timeline rebuild.
@@ -818,6 +828,26 @@ class ClipEditingDelegate(
     }
 
     fun trimClip(clipId: String, newTrimStartMs: Long? = null, newTrimEndMs: Long? = null) {
+        if (!rollDecided) {
+            rollDecided = true
+            val oneEdge = (newTrimStartMs == null) != (newTrimEndMs == null)
+            rollPairs = if (oneEdge && stateFlow.value.currentTool == EditorTool.TRIM) {
+                rollPairsAt(stateFlow.value.tracks, clipId, outgoingEdge = newTrimEndMs != null)
+            } else {
+                null
+            }
+            rollPairs?.let { pairs ->
+                val ids = pairs.flatMap { listOf(it.outgoingId, it.incomingId) }.toSet()
+                preparedTrimRanges = preparedTrimRanges + stateFlow.value.tracks
+                    .flatMap(Track::clips)
+                    .filter { it.id in ids && it.id !in preparedTrimRanges }
+                    .associate { it.id to PreparedTrimRange(it.trimStartMs, it.trimEndMs) }
+            }
+        }
+        rollPairs?.let { pairs ->
+            rollCut(clipId, pairs, newTrimStartMs, newTrimEndMs)
+            return
+        }
         val targetIds = linkedClipIds(stateFlow.value.tracks, clipId)
         if (tracksContainLockedClip(targetIds)) return
         val currentTracks = stateFlow.value.tracks
@@ -887,7 +917,46 @@ class ClipEditingDelegate(
         // player timeline every tick.
     }
 
+    private fun rollCut(clipId: String, pairs: List<RollPair>, newTrimStartMs: Long?, newTrimEndMs: Long?) {
+        val currentTracks = stateFlow.value.tracks
+        val clip = currentTracks.findClipLocation(clipId)?.clip ?: return
+        // The dragged edge says where the cut goes: the outgoing clip's new end, or the
+        // incoming clip's new start with its end held where it is.
+        val boundaryMs = when {
+            newTrimEndMs != null -> clip.copy(trimEndMs = newTrimEndMs).timelineEndMs
+            newTrimStartMs != null -> clip.timelineEndMs - clip.copy(trimStartMs = newTrimStartMs).durationMs
+            else -> return
+        }
+        val candidateTracks = rollEditPoint(
+            currentTracks,
+            pairs,
+            boundaryMs,
+            stateFlow.value.project.timelineTimebase,
+        )
+        if (hasSameClipTiming(candidateTracks, currentTracks)) return
+        markGestureMutation("Trim clip")
+        stateFlow.update { recalculateDuration(it.copy(tracks = candidateTracks)) }
+        val outgoing = candidateTracks.findClipLocation(pairs.first().outgoingId)?.clip ?: return
+        val incoming = candidateTracks.findClipLocation(pairs.first().incomingId)?.clip ?: return
+        val seekMs = previousFrameTimeMs(outgoing.timelineEndMs).coerceAtLeast(outgoing.timelineStartMs)
+        lastTrimPreviewSeekMs = seekMs
+        seekPreviewTo(seekMs)
+        _rollPreview.value = RollPreview(
+            outgoingUri = outgoing.sourceUri,
+            outgoingSourceMs = outgoing.timelineOffsetToSourceMs(seekMs - outgoing.timelineStartMs),
+            incomingUri = incoming.sourceUri,
+            incomingSourceMs = incoming.timelineOffsetToSourceMs(0L),
+        )
+        val extended = candidateTracks.flatMap(Track::clips).any { moved ->
+            preparedTrimRanges[moved.id]?.let { trimExtendsPreparedRange(it, moved) } == true
+        }
+        if (extended) refreshExtendedTrimPreview()
+    }
+
     fun endTrim(commit: Boolean = true) {
+        rollDecided = true
+        rollPairs = null
+        _rollPreview.value = null
         val finish = finishGestureUndo("Trim clip", commit)
         videoEngine.setScrubbingMode(false)
         if (finish.hadMutation) {

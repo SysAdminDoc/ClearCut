@@ -3504,6 +3504,8 @@
     <string name="timeline_report_blocking">Bloqueantes</string>
     <string name="timeline_report_lossy">Con pérdida</string>
     <string name="timeline_report_notes">Notas</string>
+    <string name="roll_outgoing_frame">Último fotograma que sale</string>
+    <string name="roll_incoming_frame">Primer fotograma que entra</string>
     <string name="trim_edges_title">Bordes del corte</string>
     <string name="trim_edges_first_frame">Primer fotograma en %1$s</string>
     <string name="trim_edges_last_frame">Último fotograma en %1$s</string>

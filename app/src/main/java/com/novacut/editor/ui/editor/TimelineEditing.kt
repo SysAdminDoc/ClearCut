@@ -1143,6 +1143,103 @@ internal fun slideClipOnTrack(
     return track.copy(clips = sortedClips)
 }
 
+/** Two clips on one track that meet at the edit point a roll moves. */
+internal data class RollPair(val outgoingId: String, val incomingId: String)
+
+/**
+ * The pairs a roll of [clipId]'s end ([outgoingEdge]) or start moves together: the clip and the
+ * neighbour it meets, plus their linked clips when those meet at the same cut. Null when the edge
+ * meets no clip, a track is locked, or only one side of the cut has a linked clip, so the drag
+ * stays a plain trim.
+ */
+internal fun rollPairsAt(tracks: List<Track>, clipId: String, outgoingEdge: Boolean): List<RollPair>? {
+    val anchor = tracks.findClipLocation(clipId) ?: return null
+    val primary = rollPairOnTrack(anchor.track, anchor.clip, outgoingEdge) ?: return null
+    val outgoingLink = tracks.linkedPartner(primary.outgoingId)
+    val incomingLink = tracks.linkedPartner(primary.incomingId)
+    if (outgoingLink == null && incomingLink == null) return listOf(primary)
+    if (outgoingLink == null || incomingLink == null) return null
+    val linked = rollPairOnTrack(outgoingLink.track, outgoingLink.clip, outgoingEdge = true) ?: return null
+    return if (linked.incomingId == incomingLink.clip.id) listOf(primary, linked) else null
+}
+
+private fun List<Track>.linkedPartner(clipId: String): ClipLocation? =
+    findClipLocation(clipId)?.clip?.linkedClipId?.let { findClipLocation(it) }
+
+private fun rollPairOnTrack(track: Track, clip: Clip, outgoingEdge: Boolean): RollPair? {
+    if (track.isLocked) return null
+    val neighbour = track.clips.firstOrNull { other ->
+        other.id != clip.id && if (outgoingEdge) {
+            abs(other.timelineStartMs - clip.timelineEndMs) <= ROLL_JOIN_TOLERANCE_MS
+        } else {
+            abs(other.timelineEndMs - clip.timelineStartMs) <= ROLL_JOIN_TOLERANCE_MS
+        }
+    } ?: return null
+    return if (outgoingEdge) RollPair(clip.id, neighbour.id) else RollPair(neighbour.id, clip.id)
+}
+
+/**
+ * Moves the cut every pair in [pairs] shares by one whole number of project frames, as close to
+ * [requestedBoundaryMs] (for the first pair) as source media and minimum lengths allow on every
+ * pair. Outgoing starts and incoming ends stay put, so nothing later on the timeline moves.
+ */
+internal fun rollEditPoint(
+    tracks: List<Track>,
+    pairs: List<RollPair>,
+    requestedBoundaryMs: Long,
+    timebase: TimelineTimebase,
+): List<Track> {
+    val joins = pairs.map { pair ->
+        val outgoing = tracks.findClipLocation(pair.outgoingId)?.clip ?: return tracks
+        val incoming = tracks.findClipLocation(pair.incomingId)?.clip ?: return tracks
+        outgoing to incoming
+    }
+    val primaryOutgoing = joins.firstOrNull()?.first ?: return tracks
+    val requestedDelta = timebase.frameIndexAt(requestedBoundaryMs) -
+        timebase.frameIndexAt(primaryOutgoing.timelineEndMs)
+    var minDelta = Long.MIN_VALUE
+    var maxDelta = Long.MAX_VALUE
+    joins.forEach { (outgoing, incoming) ->
+        val frame = timebase.frameIndexAt(outgoing.timelineEndMs)
+        val earliest = maxOf(
+            outgoing.timelineStartMs + minimumSlideDurationMs(outgoing),
+            incoming.timelineEndMs - maximumNextDurationMs(incoming),
+        )
+        val latest = minOf(
+            outgoing.timelineStartMs + maximumPreviousDurationMs(outgoing),
+            incoming.timelineEndMs - minimumSlideDurationMs(incoming),
+        )
+        minDelta = maxOf(minDelta, timebase.frameIndexAtOrAfter(earliest) - frame)
+        maxDelta = minOf(maxDelta, timebase.frameIndexAtOrBefore(latest) - frame)
+    }
+    if (maxDelta < minDelta) return tracks
+    val delta = requestedDelta.coerceIn(minDelta, maxDelta)
+    if (delta == 0L) return tracks
+    val moved = joins.flatMap { (outgoing, incoming) ->
+        val boundary = timebase.addFrames(outgoing.timelineEndMs, delta)
+        val outgoingTrimEnd = trimEndForTimelineEnd(
+            clip = outgoing,
+            targetTimelineEndMs = boundary,
+            fallbackTrimEndMs = outgoing.timelineOffsetToSourceMs(boundary - outgoing.timelineStartMs),
+        )
+        val incomingOffset = (incoming.durationMs - (incoming.timelineEndMs - boundary)).coerceAtLeast(0L)
+        val incomingTrimStart = trimStartForTimelineStart(
+            clip = incoming,
+            targetTimelineStartMs = boundary,
+            fallbackTrimStartMs = incoming.timelineOffsetToSourceMs(incomingOffset),
+        )
+        listOf(
+            outgoing.copy(trimEndMs = outgoingTrimEnd),
+            incoming.copy(timelineStartMs = boundary, trimStartMs = incomingTrimStart),
+        )
+    }.associateBy { it.id }
+    return tracks.map { track ->
+        if (track.clips.none { it.id in moved }) track else track.copy(clips = track.clips.map { moved[it.id] ?: it })
+    }
+}
+
+private const val ROLL_JOIN_TOLERANCE_MS = 1L
+
 private fun trimStartForTimelineStart(
     clip: Clip,
     targetTimelineStartMs: Long,

@@ -3777,6 +3777,8 @@
     <string name="timeline_report_blocking">Blocking</string>
     <string name="timeline_report_lossy">Lossy</string>
     <string name="timeline_report_notes">Notes</string>
+    <string name="roll_outgoing_frame">Last frame out</string>
+    <string name="roll_incoming_frame">First frame in</string>
     <string name="trim_edges_title">Cut edges</string>
     <string name="trim_edges_first_frame">First frame at %1$s</string>
     <string name="trim_edges_last_frame">Last frame at %1$s</string>

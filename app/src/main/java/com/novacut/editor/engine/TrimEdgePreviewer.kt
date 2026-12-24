@@ -82,6 +82,20 @@ class TrimEdgePreviewer(
         }
     }
 
+    /** One small frame of [uri] at [sourceMs], or null when it can't be read (a still, a lost file). */
+    suspend fun sourceFrame(uri: Uri, sourceMs: Long): Bitmap? = withContext(Dispatchers.IO) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, uri)
+            frameAt(retriever, sourceMs)
+        } catch (e: RuntimeException) {
+            AppLog.w(TAG, "frame unavailable for ${uri.redacted()}", e)
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
     private fun mimeType(uri: Uri): String? =
         context.contentResolver.getType(uri) ?: uri.lastPathSegment
             ?.substringAfterLast('.', missingDelimiterValue = "")

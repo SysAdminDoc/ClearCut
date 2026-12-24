@@ -76,7 +76,7 @@ Android won't install an update signed with a different key over an existing ins
 
 | Area | What you get |
 | --- | --- |
-| Timeline | Video, audio, overlay, text and adjustment tracks. Trim, split, slip and slide, ripple delete, clip grouping, magnetic snapping, colored markers and 50 levels of undo |
+| Timeline | Video, audio, overlay, text and adjustment tracks. Trim, split, slip, slide and roll, ripple delete, clip grouping, magnetic snapping, colored markers and 50 levels of undo |
 | Speed and motion | Speed from 0.1x to 100x with ramp curves and 14 presets. Keyframes for position, scale, rotation, opacity and volume with 12 easing curves |
 | Effects and transitions | 37 GPU transitions, 38 video effects, 18 blend modes and chroma key. Rectangle, ellipse, freehand and gradient masks with feathering and motion tracking |
 | Color | Lift, gamma, gain and offset wheels, RGB curves, an HSL qualifier, `.cube` and `.3dl` LUT import, color matching between clips, plus a histogram, waveform and vectorscope |

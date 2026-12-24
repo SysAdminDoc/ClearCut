@@ -5062,6 +5062,9 @@ class EditorViewModel @Inject constructor(
         )
     }
 
+    internal val rollPreview get() = clipEditingDelegate.rollPreview
+    suspend fun rollFrame(uri: Uri, sourceMs: Long) = trimEdgePreviewer.sourceFrame(uri, sourceMs)
+
     fun jumpToSyncFrame(clipId: String, direction: SyncFrameDirection) {
         val snapshot = _state.value
         val clip = snapshot.tracks.flatMap { it.clips }.find { it.id == clipId } ?: return
