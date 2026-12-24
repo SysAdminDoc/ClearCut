@@ -5135,10 +5135,10 @@ class EditorViewModel @Inject constructor(
             // main thread so the UI doesn't ANR on long/large source files.
             val (refStats, targetStats) = withContext(Dispatchers.IO) {
                 val ref = com.novacut.editor.engine.ColorMatchEngine.analyzeFrame(
-                    appContext, refClip.sourceUri, refClip.trimStartMs + refClip.durationMs / 2
+                    appContext, refClip.sourceUri, refClip.timelineOffsetToSourceMs(refClip.durationMs / 2)
                 )
                 val target = com.novacut.editor.engine.ColorMatchEngine.analyzeFrame(
-                    appContext, targetClip.sourceUri, targetClip.trimStartMs + targetClip.durationMs / 2
+                    appContext, targetClip.sourceUri, targetClip.timelineOffsetToSourceMs(targetClip.durationMs / 2)
                 )
                 ref to target
             }
