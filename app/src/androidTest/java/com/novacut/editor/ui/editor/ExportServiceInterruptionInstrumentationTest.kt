@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.arthenica.ffmpegkit.FFmpegKit
+import com.arthenica.ffmpegkit.SessionState
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novacut.editor.R
@@ -214,6 +216,31 @@ class ExportServiceInterruptionInstrumentationTest {
                 .readFor(BatchExportPlanContext(project.id, FINGERPRINT))
                 .map { it.status },
         )
+        assertEquals(0, pendingMediaStoreRows())
+    }
+
+    @Test
+    fun aServiceTimeoutDuringTheFrameRatePreRenderStopsFfmpeg() {
+        val (state, delegate, _) = buildDelegate(refuseServiceStart = false)
+        state.value = state.value.copy(
+            export = state.value.export.copy(config = state.value.exportConfig.copy(forceConstantFrameRate = true)),
+        )
+        val outputDir = File(workDir, "out").apply { mkdirs() }
+        fun ffmpegRunning() = FFmpegKit.listSessions().any { it.state == SessionState.RUNNING }
+
+        instrumentation.runOnMainSync {
+            delegate.startExport(outputDir = outputDir, preferredOutputName = "cfr-interrupted")
+        }
+        waitUntil(60_000L, "the frame-rate pre-render to start") { ffmpegRunning() }
+        var failedActiveExport = false
+        instrumentation.runOnMainSync {
+            failedActiveExport = engine.failExportDueToForegroundServiceTimeout("Android stopped the export")
+        }
+        assertTrue("no export was running when the timeout landed", failedActiveExport)
+
+        waitUntil(2_000L, "FFmpeg to stop after the timeout") { !ffmpegRunning() }
+        waitForHistory(state) { it.status == ExportHistoryStatus.INTERRUPTED }
+        assertNotEquals(ExportState.EXPORTING, engine.exportState.value)
         assertEquals(0, pendingMediaStoreRows())
     }
 

@@ -1213,20 +1213,25 @@ class VideoEngine @Inject constructor(
             val tempFile = File(context.cacheDir, "reverse_${clip.id}_${System.nanoTime()}.mp4")
             // Registered before the encode so a cancelled export cleans up the partial file too.
             tempFiles.add(tempFile)
-            val success = ffmpegEngine.reverseClipToFile(
-                inputUri = clip.sourceUri,
-                outputFile = tempFile,
-                trimStartMs = clip.trimStartMs,
-                trimEndMs = clip.trimEndMs,
-                // Audio-less sources have no [0:a] to areverse — mapping it
-                // aborted the render and silently fell back to forward video.
-                hasAudio = hasAudioTrack(clip.sourceUri),
-                onProgress = { p ->
-                    val base = index.toFloat() / reversedClips.size
-                    val weight = 1f / reversedClips.size
-                    onProgress((base + p * weight) * 0.1f)
-                }
-            )
+            // Audio-less sources have no [0:a] to areverse — mapping it
+            // aborted the render and silently fell back to forward video.
+            val hasAudio = hasAudioTrack(clip.sourceUri)
+            // A cancel or a service timeout ends the FFmpeg session at once instead of
+            // letting it encode to the end while the export already counts as stopped.
+            val success = runWhileExporting(_exportState, stopped = { ensureExportActive("reverse pre-render") }) {
+                ffmpegEngine.reverseClipToFile(
+                    inputUri = clip.sourceUri,
+                    outputFile = tempFile,
+                    trimStartMs = clip.trimStartMs,
+                    trimEndMs = clip.trimEndMs,
+                    hasAudio = hasAudio,
+                    onProgress = { p ->
+                        val base = index.toFloat() / reversedClips.size
+                        val weight = 1f / reversedClips.size
+                        onProgress((base + p * weight) * 0.1f)
+                    }
+                )
+            }
 
             if (success && tempFile.exists() && tempFile.length() > 0) {
                 val reversedDurationMs = getVideoDuration(android.net.Uri.fromFile(tempFile))
@@ -1292,16 +1297,18 @@ class VideoEngine @Inject constructor(
             val (_, clip) = pair
             val tempFile = File(context.cacheDir, "cfr_${clip.id}_${System.nanoTime()}.mp4")
             tempFiles.add(tempFile)
-            val success = ffmpegEngine.normalizeVideoFrameRate(
-                inputUri = clip.sourceUri,
-                outputFile = tempFile,
-                frameRate = frameRate,
-                onProgress = { progress ->
-                    val base = index.toFloat() / visualClips.size
-                    val weight = 1f / visualClips.size
-                    onProgress(base + progress * weight)
-                },
-            )
+            val success = runWhileExporting(_exportState, stopped = { ensureExportActive("constant frame-rate pre-render") }) {
+                ffmpegEngine.normalizeVideoFrameRate(
+                    inputUri = clip.sourceUri,
+                    outputFile = tempFile,
+                    frameRate = frameRate,
+                    onProgress = { progress ->
+                        val base = index.toFloat() / visualClips.size
+                        val weight = 1f / visualClips.size
+                        onProgress(base + progress * weight)
+                    },
+                )
+            }
             if (!success || !tempFile.isFile || tempFile.length() <= 0L) {
                 throw ExportStageException(
                     stage = "cfr-normalize",

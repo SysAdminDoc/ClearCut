@@ -43,6 +43,7 @@
 - Importing a timeline file (OTIO, Final Cut Pro XML, EDL) no longer opens anything inside ClearCut's own storage. A clip that points there shows up as missing media you can relink, and media ClearCut manages for its own projects still comes back as before.
 - Importing a Final Cut bundle from an app that can't list a folder's contents now says so, instead of failing without a reason.
 - Final Cut Pro XML exports keep each clip's speed and reverse, and importing Final Cut Pro XML reads them back. A sped-up or slowed clip used to export at normal speed and took up the wrong length, which pushed every later clip out of place in Final Cut.
+- When you cancel an export, or Android stops it, while ClearCut is preparing reversed clips or a constant frame rate, that preparation now stops right away. It used to keep encoding to the end, and the next item in a batch waited for it.
 
 ## v3.82.0
 
