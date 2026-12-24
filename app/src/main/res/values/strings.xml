@@ -2760,6 +2760,9 @@
     <string name="export_transparent_bg">Transparent Background (WebM VP9)</string>
     <string name="export_transparent_bg_description">Force a transparent WebM render for overlays, stingers, or alpha assets.</string>
     <string name="export_audio_codec">Audio Codec</string>
+    <string name="export_audio_refused_video_needs_aac">Video exports carry AAC audio. Pick AAC, or export audio only to use %1$s.</string>
+    <string name="export_audio_refused_no_muxer">%1$s audio can\'t go in an M4A, WAV or Ogg file. Pick AAC, WAV or Opus.</string>
+    <string name="export_audio_refused_no_encoder">This phone has no %1$s encoder, so the Ogg file can\'t be made. Pick AAC or WAV.</string>
     <string name="export_otio">OTIO</string>
     <string name="export_fcpxml">FCPXML</string>
     <string name="export_edl">EDL</string>

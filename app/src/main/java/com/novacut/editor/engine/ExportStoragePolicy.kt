@@ -114,7 +114,7 @@ object ExportStoragePolicy {
         return Request(
             durationMs = durationMs,
             videoBitrate = config.videoBitrate,
-            audioBitrate = config.audioBitrate,
+            audioBitrate = config.effectiveAudioBitrate,
             mode = mode,
             targetSizeBytes = config.targetSizeBytes,
             reversedDurationMs = reversed.sumOf { it.durationMs.coerceAtLeast(0L) },
@@ -333,11 +333,12 @@ class ExportStorageException(
 ) : IllegalStateException(message)
 
 /**
- * Thrown when a standalone audio (audio-only / stems) export is requested with
- * an audio codec that has not been probe-verified for standalone muxing. Only
- * AAC is currently offered; requesting Opus or FLAC fails before any encoder
- * work starts so the export never silently falls back to a video artifact.
+ * Thrown before any encoder work starts when the export's audio codec can't be
+ * written: video files carry AAC only, FLAC has no muxer, and Ogg needs the
+ * phone's Opus encoder. [refusal] names which, so the export never silently
+ * falls back to another format.
  */
 class UnsupportedAudioExportException(
     val codec: com.novacut.editor.model.AudioCodec,
-) : IllegalStateException("AAC is the only currently supported export audio codec (requested ${codec.label})")
+    val refusal: AudioTargetRefusal = AudioTargetRefusal.VIDEO_NEEDS_AAC,
+) : IllegalStateException(refusal.describe(codec))

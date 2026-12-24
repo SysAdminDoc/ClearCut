@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novacut.editor.engine.segmentation.SegmentationEngine
+import com.novacut.editor.model.AudioCodec
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.ExportConfig
 import com.novacut.editor.model.Track
@@ -18,9 +19,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -28,8 +31,8 @@ import java.io.File
 /**
  * On-device contract for the audio-only export path. Proves that
  * [VideoEngine.exportAudio] produces a track-verified `.m4a` (an audio track,
- * no video track) from a real encoded source, and that
- * [ExportOutputVerifier] enforces that structure.
+ * no video track) from a real encoded source, that WAV and Ogg targets do the
+ * same, and that [ExportOutputVerifier] enforces that structure.
  */
 @RunWith(AndroidJUnit4::class)
 class AudioOnlyExportContractTest {
@@ -101,6 +104,85 @@ class AudioOnlyExportContractTest {
             assertTrue("m4a has no audio track", verification.hasAudio)
             assertFalse("audio-only export leaked a video track", verification.hasVideo)
             assertTrue("m4a has no duration", verification.durationMs > 0L)
+        } finally {
+            source.delete()
+            output.delete()
+        }
+    }
+
+    @Test
+    fun audioOnlyExportCanTargetWav() {
+        exportToneAndVerify(AudioCodec.PCM, MediaFormat.MIMETYPE_AUDIO_RAW, ExportContainer.WAV, stems = false)
+    }
+
+    @Test
+    fun stemExportCanTargetWav() {
+        exportToneAndVerify(AudioCodec.PCM, MediaFormat.MIMETYPE_AUDIO_RAW, ExportContainer.WAV, stems = true)
+    }
+
+    @Test
+    fun audioOnlyExportCanTargetOggOnPhonesWithAnOpusEncoder() {
+        assumeTrue("no Opus encoder on this phone", deviceHasAudioEncoder(MediaFormat.MIMETYPE_AUDIO_OPUS))
+        exportToneAndVerify(AudioCodec.OPUS, MediaFormat.MIMETYPE_AUDIO_OPUS, ExportContainer.OGG, stems = false)
+    }
+
+    private fun exportToneAndVerify(codec: AudioCodec, mimeType: String, container: ExportContainer, stems: Boolean) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val extension = checkNotNull(codec.audioFileExtension)
+        val source = File(context.cacheDir, "audio-src-${System.nanoTime()}.mp4")
+        val output = File(context.cacheDir, "audio-out-${System.nanoTime()}.$extension")
+        writeAacToneMp4(source, durationMs = 1200L)
+        try {
+            val clip = Clip(
+                sourceUri = Uri.fromFile(source),
+                sourceDurationMs = 1200L,
+                timelineStartMs = 0L,
+                trimStartMs = 0L,
+                trimEndMs = 1200L,
+            )
+            val track = Track(type = TrackType.AUDIO, index = 0, clips = listOf(clip))
+            val config = ExportConfig(exportAudioOnly = !stems, exportStemsOnly = stems, audioCodec = codec)
+
+            var completed = false
+            var error: Exception? = null
+            runBlocking {
+                withTimeout(60_000L) {
+                    val engine = buildVideoEngine(context)
+                    if (stems) {
+                        engine.exportAudioStems(
+                            tracks = listOf(track),
+                            config = config,
+                            outputFileFor = { _, _ -> output },
+                            onComplete = { completed = it == listOf(output) },
+                            onError = { error = it },
+                        )
+                    } else {
+                        engine.exportAudio(
+                            tracks = listOf(track),
+                            config = config,
+                            outputFile = output,
+                            onComplete = { completed = true },
+                            onError = { error = it },
+                        )
+                    }
+                }
+            }
+
+            assertNull("$extension export reported an error: ${error?.message}", error)
+            assertTrue("$extension export did not complete", completed)
+
+            val verification = ExportOutputVerifier.verify(
+                outputFile = output,
+                expectVideo = false,
+                expectAudio = true,
+                expectedAudioMimeType = mimeType,
+                expectedContainer = container,
+            )
+            assertTrue("verifier rejected the $extension: ${verification.reason}", verification.valid)
+            assertEquals(container, verification.container)
+            assertTrue("$extension has no audio track", verification.hasAudio)
+            assertFalse("$extension export leaked a video track", verification.hasVideo)
+            assertTrue("$extension has no duration", verification.durationMs > 0L)
         } finally {
             source.delete()
             output.delete()

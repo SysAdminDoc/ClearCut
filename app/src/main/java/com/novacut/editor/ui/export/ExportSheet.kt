@@ -83,6 +83,7 @@ import com.novacut.editor.engine.EncoderCapabilityProbe
 import com.novacut.editor.engine.ExportColorConfidenceEngine
 import com.novacut.editor.engine.ExportHistoryEntry
 import com.novacut.editor.engine.ExportHistoryStatus
+import com.novacut.editor.engine.opusEncoderOnDevice
 import com.novacut.editor.engine.keepsResumablePartial
 import com.novacut.editor.engine.ExportState
 import com.novacut.editor.engine.ExportStoragePolicy
@@ -432,8 +433,8 @@ fun ExportSheet(
     val summaryDetail = when {
         config.captureFrameOnly -> stringResource(R.string.export_capture_details_format, localizedFrameCaptureFormat(config.captureFormat))
         config.exportAsGif -> stringResource(R.string.export_gif_details_format, config.gifMaxWidth, config.gifFrameRate)
-        config.exportStemsOnly -> stringResource(R.string.export_stems_details_format, config.audioCodec.label, config.audioBitrate / 1000)
-        config.exportAudioOnly -> stringResource(R.string.export_audio_details_format, config.audioCodec.label, config.audioBitrate / 1000)
+        config.exportStemsOnly -> stringResource(R.string.export_stems_details_format, config.audioCodec.label, config.audioKbps)
+        config.exportAudioOnly -> stringResource(R.string.export_audio_details_format, config.audioCodec.label, config.audioKbps)
         else -> {
             val bitrate = stringResource(
                 R.string.export_bitrate_format,
@@ -449,8 +450,8 @@ fun ExportSheet(
     val outputDetailsPrimary = when {
         config.captureFrameOnly -> stringResource(R.string.export_capture_details_format, localizedFrameCaptureFormat(config.captureFormat))
         config.exportAsGif -> stringResource(R.string.export_gif_details_format, config.gifMaxWidth, config.gifFrameRate)
-        config.exportStemsOnly -> stringResource(R.string.export_stems_details_format, config.audioCodec.label, config.audioBitrate / 1000)
-        config.exportAudioOnly -> stringResource(R.string.export_audio_details_format, config.audioCodec.label, config.audioBitrate / 1000)
+        config.exportStemsOnly -> stringResource(R.string.export_stems_details_format, config.audioCodec.label, config.audioKbps)
+        config.exportAudioOnly -> stringResource(R.string.export_audio_details_format, config.audioCodec.label, config.audioKbps)
         else -> stringResource(R.string.export_codec_quality_format, config.codec.label, localizedExportQuality(config.quality))
     }
 
@@ -1475,7 +1476,7 @@ fun ExportSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AudioCodec.supportedExportCodecs.forEach { audioCodec ->
+                        AudioCodec.exportChoicesFor(config, opusEncoderOnDevice).forEach { audioCodec ->
                             FilterChip(
                                 onClick = { onConfigChanged(config.copy(audioCodec = audioCodec)) },
                                 label = { Text(audioCodec.label, style = MaterialTheme.typography.labelMedium) },

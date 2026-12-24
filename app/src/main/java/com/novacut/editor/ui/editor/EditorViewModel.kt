@@ -27,6 +27,7 @@ import com.novacut.editor.engine.ExportStoragePolicy
 import com.novacut.editor.engine.ExportStoragePreflight
 import com.novacut.editor.engine.FRAME_CAPTURE_DIR_NAME
 import com.novacut.editor.engine.exportStorageFailureMessage
+import com.novacut.editor.engine.withDeviceAudioCodec
 import com.novacut.editor.engine.FontRegistry
 import com.novacut.editor.engine.ProjectAutoSave
 import com.novacut.editor.engine.ProductHealthLedger
@@ -5948,7 +5949,9 @@ class EditorViewModel @Inject constructor(
     // Export
     fun updateExportConfig(config: ExportConfig) {
         val colorPolicyChanged = config.colorPolicy != _state.value.exportConfig.colorPolicy
-        _state.update { it.copyExport { export -> export.copy(config = config) } }
+        // Leaving audio-only for video, say, drops a WAV or Opus pick back to AAC.
+        val modeConfig = config.withDeviceAudioCodec()
+        _state.update { it.copyExport { export -> export.copy(config = modeConfig) } }
         // The preview renders with the same Media3 HDR mode as the export.
         if (colorPolicyChanged) rebuildPlayerTimeline()
     }

@@ -444,6 +444,8 @@ internal fun requestedExportContract(
 private fun containerForExtension(extension: String): String? = when (extension) {
     "mp4", "m4a", "mov" -> "MP4"
     "webm" -> "WEBM"
+    "wav" -> "WAV"
+    "ogg" -> "OGG"
     "gif" -> "GIF"
     "png" -> "PNG"
     "jpg", "jpeg" -> "JPEG"

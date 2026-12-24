@@ -35,6 +35,8 @@ import com.novacut.editor.engine.exportErrorName
 import com.novacut.editor.engine.exportFailurePhase
 import com.novacut.editor.engine.RenderDegradationException
 import com.novacut.editor.engine.ExportStorageException
+import com.novacut.editor.engine.UnsupportedAudioExportException
+import com.novacut.editor.engine.audioTargetRefusalMessage
 import com.novacut.editor.engine.ExportState
 import com.novacut.editor.engine.ExportResumePolicy
 import com.novacut.editor.engine.HdrOverlaySummary
@@ -306,6 +308,8 @@ class ExportDelegate(
                 hw != null -> "HW: ${hw.name}"
                 sw != null -> "SW: ${sw.name}"
                 codecs.isNotEmpty() -> codecs.first().name
+                // WAV skips the encoder: the mixed PCM goes straight to the file.
+                mimeType == com.novacut.editor.model.AudioCodec.PCM.mimeType -> "PCM"
                 else -> "Unknown"
             }
         } catch (_: Exception) { "Unknown" }
@@ -1585,8 +1589,8 @@ class ExportDelegate(
             return
         }
 
-        // Audio-only / stems export path — produces standalone `.m4a`
-        // (`audio/mp4`) artifacts with no video track. It drives the shared
+        // Audio-only / stems export path — produces standalone `.m4a`, `.wav`
+        // or `.ogg` artifacts with no video track. It drives the shared
         // Transformer state machine (so the foreground service and cancel path
         // behave exactly like a video export) but builds an audio-only
         // composition, and never falls back to a video file.
@@ -1598,6 +1602,8 @@ class ExportDelegate(
                 return
             }
             val baseName = preferredOutputName ?: currentState.project.name
+            // FLAC has none and is refused before encoding, so its fallback name is never written.
+            val audioExtension = configWithChapters.audioCodec.audioFileExtension ?: "m4a"
             nonVideoExportJob = scope.launch {
                 try {
                     withContext(Dispatchers.IO) { outputDir.mkdirs() }
@@ -1609,7 +1615,7 @@ class ExportDelegate(
                             outputFileFor = { index, trackName ->
                                 createOutputFile(
                                     outputDir = outputDir,
-                                    extension = "m4a",
+                                    extension = audioExtension,
                                     preferredOutputName = "${baseName}_stem${index + 1}_$trackName",
                                     configOverride = configWithChapters,
                                     stateOverride = currentState,
@@ -1649,7 +1655,7 @@ class ExportDelegate(
                     } else {
                         val outputFile = createOutputFile(
                             outputDir = outputDir,
-                            extension = "m4a",
+                            extension = audioExtension,
                             preferredOutputName = baseName,
                             configOverride = configWithChapters,
                             stateOverride = currentState,
@@ -2752,6 +2758,7 @@ class ExportDelegate(
         val message = when (e) {
             is ExportStorageException -> appContext.exportStorageFailureMessage(e.failure)
             is ExportInterruptedException -> exportFailureText(VideoEngine.ExportFailureCause.SERVICE_TIMEOUT)
+            is UnsupportedAudioExportException -> appContext.audioTargetRefusalMessage(e)
             else -> exportFailureText(
                 videoEngine.exportFailureCause.value ?: VideoEngine.ExportFailureCause.AUDIO_ENCODE_FAILED
             )

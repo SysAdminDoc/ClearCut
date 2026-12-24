@@ -958,16 +958,16 @@ class VideoEngine @Inject constructor(
     }
 
     /**
-     * Export a single mixed-down audio artifact (`.m4a`, `audio/mp4`) containing
-     * no video track. Every audible timeline audio source — dedicated audio
-     * tracks plus the embedded audio of visual tracks — is composited through
-     * the same per-clip volume / fade / keyframe / track-gain processors used by
-     * the full export, then encoded as AAC.
+     * Export a single mixed-down audio artifact containing no video track:
+     * AAC in `.m4a`, PCM in `.wav` or Opus in `.ogg`. Every audible timeline
+     * audio source — dedicated audio tracks plus the embedded audio of visual
+     * tracks — is composited through the same per-clip volume / fade /
+     * keyframe / track-gain processors used by the full export, whatever the
+     * codec. Only the encoder and muxer differ (see [AudioFileTarget]).
      *
-     * Only AAC is offered: Opus and FLAC standalone-audio muxing has not been
-     * probe-verified across the device matrix, so requesting them fails here
-     * before any encoder work starts rather than silently producing a fallback
-     * video file.
+     * FLAC has no muxer and Opus needs the phone's encoder, so either fails
+     * here with a named [AudioTargetRefusal] before any encoder work starts,
+     * rather than silently producing a fallback file.
      */
     @androidx.annotation.OptIn(UnstableApi::class)
     suspend fun exportAudio(
@@ -980,8 +980,8 @@ class VideoEngine @Inject constructor(
         onError: (Exception) -> Unit = {},
         onFallbackApplied: (String) -> Unit = {},
     ) {
-        if (config.audioCodec != AudioCodec.AAC) {
-            onError(UnsupportedAudioExportException(config.audioCodec))
+        audioTargetRefusal(config)?.let { refusal ->
+            onError(UnsupportedAudioExportException(config.audioCodec, refusal))
             return
         }
         val totalDurationMs = timelineDurationMsOverride?.coerceAtLeast(0L)
@@ -1026,8 +1026,9 @@ class VideoEngine @Inject constructor(
     }
 
     /**
-     * Export one deterministic `.m4a` per audible timeline audio track (a "stem"
-     * set). Tracks are emitted in timeline index order; each stem carries that
+     * Export one deterministic file per audible timeline audio track (a "stem"
+     * set), in the same format [exportAudio] would write for [config]'s audio
+     * codec. Tracks are emitted in timeline index order; each stem carries that
      * track's own gain / fade / keyframe automation. Visual tracks contribute a
      * stem only when they carry embedded audio. Returns nothing directly —
      * [onComplete] receives the ordered list of written files so the caller can
@@ -1045,8 +1046,8 @@ class VideoEngine @Inject constructor(
         onError: (Exception) -> Unit = {},
         onFallbackApplied: (String) -> Unit = {},
     ) {
-        if (config.audioCodec != AudioCodec.AAC) {
-            onError(UnsupportedAudioExportException(config.audioCodec))
+        audioTargetRefusal(config)?.let { refusal ->
+            onError(UnsupportedAudioExportException(config.audioCodec, refusal))
             return
         }
         val totalDurationMs = timelineDurationMsOverride?.coerceAtLeast(0L)
@@ -2753,9 +2754,8 @@ class VideoEngine @Inject constructor(
         degradationLedger: RenderDegradationLedger? = null,
         metadataEntries: List<androidx.media3.common.Metadata.Entry> = emptyList(),
     ) {
-        if (!AudioCodec.isSupportedForExport(config.audioCodec)) {
-            throw UnsupportedAudioExportException(config.audioCodec)
-        }
+        audioTargetRefusal(config)?.let { throw UnsupportedAudioExportException(config.audioCodec, it) }
+        val audioFile = AudioFileTarget.forExport(config)
         withContext(Dispatchers.Main) {
             // Cancelled before the transformer was built: starting it anyway
             // would run a detached full encode whose state-guarded listener
@@ -2773,26 +2773,28 @@ class VideoEngine @Inject constructor(
             // app deliberately does not reflect into Transformer's private
             // codec or create an unattached controller.
             logAndroid15LoudnessIntegration("Export")
-            val transformerBuilder = Transformer.Builder(context)
-                .setVideoMimeType(mimeType)
-                .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                .setEncoderFactory(
-                    DefaultEncoderFactory.Builder(context)
-                        .setEnableCodecDbLite(true)
-                        .setRequestedVideoEncoderSettings(
-                            VideoEncoderSettings.Builder()
-                                .setBitrate(config.videoBitrate)
-                                // Encoders may ignore this; history reads the real spacing back from the file.
-                                .setiFrameIntervalSeconds(config.encoderKeyframeIntervalSeconds)
-                                .build()
-                        )
-                        .setRequestedAudioEncoderSettings(
-                            AudioEncoderSettings.Builder()
-                                .setBitrate(config.audioBitrate)
-                                .build()
-                        )
+            val encoderFactory = DefaultEncoderFactory.Builder(context)
+                .setEnableCodecDbLite(true)
+                .setRequestedVideoEncoderSettings(
+                    VideoEncoderSettings.Builder()
+                        .setBitrate(config.videoBitrate)
+                        // Encoders may ignore this; history reads the real spacing back from the file.
+                        .setiFrameIntervalSeconds(config.encoderKeyframeIntervalSeconds)
                         .build()
                 )
+                .setRequestedAudioEncoderSettings(
+                    AudioEncoderSettings.Builder()
+                        .setBitrate(config.audioBitrate)
+                        .build()
+                )
+                .build()
+            val transformerBuilder = Transformer.Builder(context)
+                .setAudioMimeType(audioFile?.sampleMimeType ?: MimeTypes.AUDIO_AAC)
+                .setEncoderFactory(
+                    if (audioFile == AudioFileTarget.WAV) PcmPassthroughEncoderFactory(encoderFactory) else encoderFactory
+                )
+            // The WAV and Ogg muxers take no video MIME type, and build() checks it against them.
+            if (audioFile == null) transformerBuilder.setVideoMimeType(mimeType)
             if (trimOptimizationEnabled) {
                 transformerBuilder.experimentalSetTrimOptimizationEnabled(true)
             }
@@ -2803,7 +2805,7 @@ class VideoEngine @Inject constructor(
                 }
             )
             transformerBuilder.setMuxerFactory(
-                MetadataPreservingMuxerFactory(
+                audioFile?.muxerFactory() ?: MetadataPreservingMuxerFactory(
                     delegate = DefaultMuxer.Factory(),
                     entries = metadataEntries,
                 )
@@ -2868,7 +2870,7 @@ class VideoEngine @Inject constructor(
                         } else {
                             null
                         },
-                        expectedAudioMimeType = AudioCodec.AAC.mimeType,
+                        expectedAudioMimeType = config.audioCodec.mimeType,
                         expectedVideoWidth = if (!config.exportAudioOnly && !config.exportStemsOnly) {
                             encoderSafeOutputDimensions(config).first
                         } else {

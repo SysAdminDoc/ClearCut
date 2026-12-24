@@ -33,7 +33,7 @@ ClearCut doesn't upload anything. When an export finishes, you can open it in an
 - **Frame rate**: 24, 30 or 60 fps. The next release adds 25 and 50, and starts each export at the project's own rate.
 - **Codec**: H.264 works on every phone. HEVC, AV1 and VP9 show up only when the phone has a hardware encoder for them.
 - **Quality**: Small File, Balanced or Best Quality, which set the video bitrate.
-- **Audio**: AAC, at 256 kbps unless a file-size target needs less. Opus and FLAC aren't offered, because their export path isn't verified yet.
+- **Audio**: AAC, at 256 kbps unless a file-size target needs less. Audio-only and stem exports can also be WAV or Opus (see below). FLAC isn't offered, because none of the containers ClearCut writes can hold it.
 - **Keyframe interval**: `Automatic` uses 1 second and lets Fast Trim keep the source's keyframes. A fixed 0.5, 1, 2 or 4 seconds re-encodes the whole video, so Fast Trim and smart trim are off for it. Shorter spacing seeks faster and leaves less to re-encode when the file is trimmed again. Longer spacing puts more of the bitrate into the picture. Platform presets offer 2 seconds or less.
 - **Constant frame rate**: turns variable-frame-rate phone footage into a steady rate before the render.
 - **Range**: export part of the timeline instead of all of it.
@@ -59,8 +59,8 @@ Video exports are MP4. Turn on **Transparent Background** to get a WebM file wit
 
 ## Other kinds of export
 
-- **Audio only**: one AAC `.m4a` file mixing every audible track, with no video track in it.
-- **Stems**: one `.m4a` per audible track.
+- **Audio only**: one file mixing every audible track, with no video track in it. `AAC` writes an `.m4a`. `WAV` writes an uncompressed `.wav` holding exactly the mix the AAC encoder would get, with every mixer setting already applied. `Opus` writes a small `.ogg` and shows up on Android 10 and later, where phones have an Opus encoder. WAV and Ogg files don't carry the source's metadata, and all three land in the Music folder.
+- **Stems**: one file per audible track, in the format picked under `Audio Codec`.
 - **GIF**: 10, 15 or 20 fps, at a width of 320, 480 or 640 pixels.
 - **Frame capture**: the frame at the playhead as PNG, or JPEG for a smaller file.
 - **Contact sheet**: a grid of frames from the timeline, 2 to 6 columns wide.
@@ -100,7 +100,7 @@ When the file is written, ClearCut reads it back and compares it with what you a
 - The video and audio codecs.
 - The picture size, the way a player shows it.
 - The frame rate, within half a frame per second.
-- The container (MP4 or WebM).
+- The container (MP4, WebM, WAV or Ogg), read from the file's first bytes.
 - For presets, the stream-safe layout.
 - With a fixed keyframe interval, the longest gap between keyframes in the file, within half the setting. Encoders are free to ignore the request, so the history row shows the spacing the file really has.
 

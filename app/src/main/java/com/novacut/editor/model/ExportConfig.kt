@@ -93,6 +93,17 @@ data class ExportConfig(
     fun allowsKeyframeInterval(seconds: Float): Boolean =
         platformPreset?.let { seconds <= it.maxKeyframeIntervalSeconds } ?: true
 
+    /** WAV has no encoder bitrate, so sizes are estimated at 48 kHz 16-bit stereo PCM. */
+    val effectiveAudioBitrate: Int
+        get() = if (audioCodec == AudioCodec.PCM) PCM_STEREO_48K_BITRATE else audioBitrate
+
+    val audioKbps: Int get() = effectiveAudioBitrate / 1000
+
+    /** Falls back to AAC when this export mode, or a phone without an Opus encoder, can't write the codec. */
+    fun withAudioCodecForMode(opusEncoderAvailable: Boolean): ExportConfig =
+        if (audioCodec in AudioCodec.exportChoicesFor(this, opusEncoderAvailable)) this
+        else copy(audioCodec = AudioCodec.AAC)
+
     /** Apply every delivery setting from a platform preset in one data-driven operation. */
     fun withPlatformPreset(preset: PlatformPreset): ExportConfig = copy(
         resolution = preset.resolution,
@@ -157,6 +168,9 @@ data class ExportConfig(
         /** Longest interval a stream-safe platform preset allows. */
         const val STREAM_SAFE_MAX_KEYFRAME_INTERVAL_SECONDS = 2f
         val KEYFRAME_INTERVAL_CHOICES: List<Float> = listOf(0.5f, 1f, 2f, 4f)
+
+        /** 48,000 samples x 16 bits x 2 channels. */
+        const val PCM_STEREO_48K_BITRATE = 1_536_000
 
         fun youtube1080() = ExportConfig(
             resolution = Resolution.FHD_1080P, frameRate = 30, quality = ExportQuality.HIGH,
@@ -254,22 +268,39 @@ enum class VideoCodec(val mimeType: String, val label: String) {
     VP9("video/x-vnd.on2.vp9", "VP9")
 }
 
-enum class AudioCodec(val mimeType: String, val label: String) {
-    AAC("audio/mp4a-latm", "AAC"),
-    OPUS("audio/opus", "Opus"),
-    FLAC("audio/flac", "FLAC");
+enum class AudioCodec(
+    val mimeType: String,
+    val label: String,
+    /** File extension of an audio-only or stem export, or null when no container ClearCut writes takes the codec. */
+    val audioFileExtension: String?,
+) {
+    AAC("audio/mp4a-latm", "AAC", "m4a"),
+    OPUS("audio/opus", "Opus", "ogg"),
+    FLAC("audio/flac", "FLAC", null),
+    /** Uncompressed PCM in a WAV file, for audio-only and stem exports. */
+    PCM("audio/raw", "WAV", "wav");
 
     companion object {
         /**
-         * Audio codecs with a complete, device-verified export path. Keep
-         * unsupported enum values for persisted-config compatibility, but do
-         * not expose them as selectable options until their container and
-         * fallback behavior are verified end to end.
+         * Audio codecs a video export can carry. Keep unsupported enum values
+         * for persisted-config compatibility, but do not expose them for video
+         * until their container and fallback behavior are verified end to end.
          */
         val supportedExportCodecs: List<AudioCodec> = listOf(AAC)
 
         fun isSupportedForExport(codec: AudioCodec): Boolean =
             codec in supportedExportCodecs
+
+        /** Audio-only and stem files: AAC in M4A, PCM in WAV, Opus in Ogg. FLAC has no muxer. */
+        val audioFileCodecs: List<AudioCodec> = listOf(AAC, PCM, OPUS)
+
+        /** What the export sheet offers for [config]'s mode. Opus also needs an encoder (Android 10 and up). */
+        fun exportChoicesFor(config: ExportConfig, opusEncoderAvailable: Boolean): List<AudioCodec> =
+            if (!config.exportAudioOnly && !config.exportStemsOnly) {
+                supportedExportCodecs
+            } else {
+                audioFileCodecs.filter { it != OPUS || opusEncoderAvailable }
+            }
     }
 }
 

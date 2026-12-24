@@ -9,6 +9,8 @@ import java.io.RandomAccessFile
 enum class ExportContainer {
     MP4,
     WEBM,
+    WAV,
+    OGG,
     UNKNOWN,
 }
 
@@ -167,7 +169,8 @@ object ExportOutputVerifier {
             val fastStart = container == ExportContainer.MP4 && hasFastStartMp4Layout(outputFile)
             val streamSafe = when (container) {
                 ExportContainer.MP4 -> fastStart
-                ExportContainer.WEBM -> true
+                // A WAV header and Ogg's first pages both come before the audio.
+                ExportContainer.WEBM, ExportContainer.WAV, ExportContainer.OGG -> true
                 ExportContainer.UNKNOWN -> false
             }
 
@@ -377,16 +380,21 @@ internal fun expectedContainerForExtension(extension: String): ExportContainer =
     extension.equals("mp4", ignoreCase = true) || extension.equals("m4a", ignoreCase = true) ->
         ExportContainer.MP4
     extension.equals("webm", ignoreCase = true) -> ExportContainer.WEBM
+    extension.equals("wav", ignoreCase = true) -> ExportContainer.WAV
+    extension.equals("ogg", ignoreCase = true) || extension.equals("opus", ignoreCase = true) ->
+        ExportContainer.OGG
     else -> ExportContainer.UNKNOWN
 }
 
 internal fun detectExportContainer(file: File): ExportContainer {
     return runCatching {
         RandomAccessFile(file, "r").use { randomAccessFile ->
-            if (randomAccessFile.length() >= WEBM_MAGIC.size) {
-                val header = ByteArray(WEBM_MAGIC.size)
-                randomAccessFile.readFully(header)
-                if (header.contentEquals(WEBM_MAGIC)) return@use ExportContainer.WEBM
+            val header = ByteArray(minOf(randomAccessFile.length(), 12L).toInt())
+            randomAccessFile.readFully(header)
+            when {
+                header.hasBytesAt(0, WEBM_MAGIC) -> return@use ExportContainer.WEBM
+                header.hasBytesAt(0, RIFF_MAGIC) && header.hasBytesAt(8, WAVE_MAGIC) -> return@use ExportContainer.WAV
+                header.hasBytesAt(0, OGG_MAGIC) -> return@use ExportContainer.OGG
             }
             val layout = readMp4Layout(randomAccessFile)
             if (layout.hasMp4Atoms) ExportContainer.MP4 else ExportContainer.UNKNOWN
@@ -447,4 +455,10 @@ private fun readMp4Layout(file: RandomAccessFile): Mp4Layout {
 }
 
 private val WEBM_MAGIC = byteArrayOf(0x1a, 0x45.toByte(), 0xdf.toByte(), 0xa3.toByte())
+private val RIFF_MAGIC = "RIFF".toByteArray(Charsets.US_ASCII)
+private val WAVE_MAGIC = "WAVE".toByteArray(Charsets.US_ASCII)
+private val OGG_MAGIC = "OggS".toByteArray(Charsets.US_ASCII)
+
+private fun ByteArray.hasBytesAt(offset: Int, expected: ByteArray): Boolean =
+    size >= offset + expected.size && expected.indices.all { this[offset + it] == expected[it] }
 private const val MAX_TOP_LEVEL_ATOMS = 1024
