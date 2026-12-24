@@ -698,8 +698,10 @@ class TimelineExchangeEngineTest {
             "002  SCORE    A     C        00:00:00;00 00:01:05;00 00:00:00;00 00:01:05;00",
             "* FROM CLIP NAME: score.m4a",
             "",
+            "003  VID20001 V     C        00:00:10;00 00:00:10;00 00:00:05;00 00:00:05;00",
             "003  VID20002 V     D    015 00:00:01;00 00:01:01;00 00:00:05;00 00:01:05;00",
-            "* FROM CLIP NAME: VID_20260105_101730.mp4",
+            "* FROM CLIP NAME: VID_20260105_101500.mp4",
+            "* TO CLIP NAME: VID_20260105_101730.mp4",
             "* EFFECT NAME: Brightness",
             "",
         ).joinToString("\n", postfix = "\n")
@@ -721,12 +723,54 @@ class TimelineExchangeEngineTest {
             "002  SCORE    A     C        00:00:00:00 00:01:05:00 00:00:00:00 00:01:05:00",
             "* FROM CLIP NAME: score.m4a",
             "",
+            "003  VID20001 V     C        00:00:10:00 00:00:10:00 00:00:05:00 00:00:05:00",
             "003  VID20002 V     D    013 00:00:01:00 00:01:01:00 00:00:05:00 00:01:05:00",
-            "* FROM CLIP NAME: VID_20260105_101730.mp4",
+            "* FROM CLIP NAME: VID_20260105_101500.mp4",
+            "* TO CLIP NAME: VID_20260105_101730.mp4",
             "* EFFECT NAME: Brightness",
             "",
         ).joinToString("\n", postfix = "\n")
         assertEquals(expected, edl)
+    }
+
+    @Test
+    fun edlDissolvePairsImportAsOneTransitionAndAFadeInLeavesFromBlack() {
+        val opening = clip(
+            "opening", "file:///Opening.mp4", 2_000L,
+            headTransition = Transition(type = TransitionType.DISSOLVE, durationMs = 500L),
+        )
+        val fade = engine.exportToEdl(listOf(Track(type = TrackType.VIDEO, index = 0, clips = listOf(opening))), "Fade", TimelineTimebase(25))
+        assertEquals(
+            listOf(
+                "001  BL       V     C        00:00:00:00 00:00:00:00 00:00:00:00 00:00:00:00",
+                "001  OPENING  V     D    013 00:00:00:00 00:00:02:00 00:00:00:00 00:00:02:00",
+                "* TO CLIP NAME: Opening.mp4",
+            ),
+            fade.lines().subList(3, 6),
+        )
+        val fadeIn = engine.importFromEdl(fade, TimelineTimebase(25), ::testUri)
+        assertTrue(fadeIn.warnings.joinToString(), fadeIn.warnings.isEmpty())
+        val faded = fadeIn.tracks.single().clips.single()
+        assertEquals("file:///Opening.mp4", faded.sourceUri.toString())
+        assertEquals(TransitionType.DISSOLVE, faded.headTransition?.type)
+
+        // The cross dissolve's outgoing half adds no clip and no warning; TO CLIP NAME names the incoming clip.
+        val crossed = engine.importFromEdl(engine.exportToEdl(conformTracks(), "Pair", TimelineTimebase(25)), TimelineTimebase(25), ::testUri)
+        assertTrue(crossed.warnings.joinToString(), crossed.warnings.none { it.contains("invalid timecode") })
+        val video = crossed.tracks.single { it.type == TrackType.VIDEO }.clips
+        assertEquals(
+            listOf("file:///VID_20260105_101500.mp4", "file:///VID_20260105_101730.mp4"),
+            video.map { it.sourceUri.toString() },
+        )
+        assertEquals(listOf(null, 520L), video.map { it.headTransition?.durationMs })
+
+        // A lone zero-length cut is still a bad event.
+        val lone = engine.importFromEdl(
+            "001  REEL     V     C        00:00:01:00 00:00:01:00 00:00:09:00 00:00:09:00\n",
+            TimelineTimebase(25),
+            ::testUri,
+        )
+        assertTrue(lone.warnings.single().startsWith("EDL event has invalid timecode"))
     }
 
     @Test

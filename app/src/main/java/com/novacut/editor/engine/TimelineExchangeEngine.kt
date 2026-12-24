@@ -1262,6 +1262,23 @@ class TimelineExchangeEngine @Inject constructor(
         val eventPattern = EDL_EVENT_LINE
         val speedPattern = Regex("^\\s*M2\\s+\\S+\\s+(-?[0-9]+(?:\\.[0-9]+)?)")
         val fcmPattern = Regex("^\\s*FCM:\\s*(NON[- ]?DROP|DROP)(?:\\s+FRAME)?\\s*$", RegexOption.IGNORE_CASE)
+        // A zero-length cut is the outgoing half of a dissolve when the next event line has
+        // the same number and is the dissolve itself; anything else makes it a bad event.
+        var pendingOutgoing: Pair<String, String>? = null
+        // In a dissolve pair, FROM CLIP NAME names the outgoing clip and TO CLIP NAME this one.
+        var currentIsDissolvePair = false
+        fun setCurrentClipName(rawName: String) {
+            val clips = currentClips ?: return
+            if (currentIndex < 0) return
+            val name = rawName.trim().ifBlank { "unknown" }
+            val uriText = if (name.contains("://")) name else "file:///$name"
+            val uri = uriParser(uriText)
+            if (uri == null) {
+                unresolved += uriText
+            } else {
+                clips[currentIndex] = clips[currentIndex].copy(sourceUri = uri)
+            }
+        }
         for (line in edl.lineSequence()) {
             val fcm = fcmPattern.matchEntire(line)
             if (fcm != null) {
@@ -1270,10 +1287,15 @@ class TimelineExchangeEngine @Inject constructor(
             }
             val event = eventPattern.matchEntire(line)
             if (event != null) {
-                val reel = event.groupValues[1]
-                val kind = event.groupValues[2]
-                val transition = event.groupValues[3]
-                val fields = (4..7).map { EdlTimecode.parse(event.groupValues[it]) }
+                val number = event.groupValues[1]
+                val reel = event.groupValues[2]
+                val kind = event.groupValues[3]
+                val transition = event.groupValues[4]
+                val outgoing = pendingOutgoing
+                pendingOutgoing = null
+                val closesPair = outgoing?.first == number && transition.first() in "DW"
+                if (outgoing != null && !closesPair) warnings.add("EDL event has invalid timecode: ${outgoing.second}")
+                val fields = (5..8).map { EdlTimecode.parse(event.groupValues[it]) }
                 // FCM governs colon-only timecode; `;` (or Sony's `,` and `.`) marks drop-frame on its own.
                 val dropFrame = fcmDropFrame || fields.any { it?.dropFrame == true }
                 currentTimebase = if (dropFrame) dropFrameTimebase else timebase
@@ -1281,6 +1303,13 @@ class TimelineExchangeEngine @Inject constructor(
                 val (sourceIn, sourceOut, recordIn, recordOut) = fields.map { field ->
                     field?.let { EdlTimecode.toFrame(it, eventTimebase.nominalFramesPerSecond, dropFrame) }
                         ?.let { framesToMs(it, eventTimebase) }
+                }
+                currentIsDissolvePair = closesPair
+                if (transition == "C" && sourceIn != null && sourceIn == sourceOut && recordIn != null && recordIn == recordOut) {
+                    pendingOutgoing = number to line.trim()
+                    currentClips = null
+                    currentIndex = -1
+                    continue
                 }
                 if (sourceIn == null || sourceOut == null || recordIn == null || recordOut == null ||
                     sourceOut <= sourceIn || recordOut <= recordIn
@@ -1312,18 +1341,13 @@ class TimelineExchangeEngine @Inject constructor(
                 currentIndex = currentClips.lastIndex
                 continue
             }
-            val fromClip = line.trim().removePrefix("* FROM CLIP NAME:").takeIf {
-                line.trim().startsWith("* FROM CLIP NAME:", ignoreCase = true)
+            val comment = line.trim()
+            if (comment.startsWith("* FROM CLIP NAME:", ignoreCase = true)) {
+                if (!currentIsDissolvePair) setCurrentClipName(comment.substring("* FROM CLIP NAME:".length))
+                continue
             }
-            if (fromClip != null && currentClips != null && currentIndex >= 0) {
-                val name = fromClip.trim().ifBlank { "unknown" }
-                val uriText = if (name.contains("://")) name else "file:///$name"
-                val uri = uriParser(uriText)
-                if (uri == null) {
-                    unresolved += uriText
-                } else {
-                    currentClips[currentIndex] = currentClips[currentIndex].copy(sourceUri = uri)
-                }
+            if (comment.startsWith("* TO CLIP NAME:", ignoreCase = true)) {
+                setCurrentClipName(comment.substring("* TO CLIP NAME:".length))
                 continue
             }
             val speed = speedPattern.find(line)
@@ -1342,6 +1366,7 @@ class TimelineExchangeEngine @Inject constructor(
                 droppedEffects[0]++
             }
         }
+        pendingOutgoing?.let { warnings.add("EDL event has invalid timecode: ${it.second}") }
         if (droppedEffects[0] > 0) {
             warnings.add("${droppedEffects[0]} EDL effect comment(s) require manual re-application")
         }
@@ -1463,7 +1488,7 @@ class TimelineExchangeEngine @Inject constructor(
         // Only event timecode counts: a TITLE or comment like `12.31.20.45` is not a frame field.
         val highestFrameField = edl.lineSequence()
             .mapNotNull { EDL_EVENT_LINE.matchEntire(it) }
-            .flatMap { event -> (4..7).asSequence().mapNotNull { EdlTimecode.parse(event.groupValues[it])?.frames } }
+            .flatMap { event -> (5..8).asSequence().mapNotNull { EdlTimecode.parse(event.groupValues[it])?.frames } }
             .maxOrNull() ?: 0
         return if (highestFrameField >= 30) TimelineTimebase.NTSC_59_94 else TimelineTimebase.NTSC_29_97
     }
@@ -1500,6 +1525,10 @@ class TimelineExchangeEngine @Inject constructor(
                 .thenBy { it.third != "V" }
         )
         val reels = edlReelNames(events.map { it.second })
+        fun clipName(clip: Clip): String =
+            edlSafeText(clip.sourceUri.lastPathSegment?.substringAfterLast('/') ?: "unknown", fallback = "unknown")
+        // The event that last played on each channel, which a dissolve on that channel leaves from.
+        val lastOnChannel = mutableMapOf<String, EdlPlayedEvent>()
 
         val sb = StringBuilder()
         sb.appendLine("TITLE: ${edlSafeText(projectName, fallback = "ClearCut Project")}")
@@ -1537,6 +1566,25 @@ class TimelineExchangeEngine @Inject constructor(
             val transition = clip.headTransition?.let {
                 String.format(Locale.US, "D    %03d ", msToFrames(it.durationMs, timebase).coerceIn(1L, 999L))
             } ?: "C        "
+            // CMX 3600 writes a dissolve as two lines under one event number: the outgoing
+            // source as a zero-length cut where the dissolve starts, then the incoming one.
+            // With nothing playing right up to it on the channel, the dissolve is from black.
+            val outgoing = lastOnChannel[channel]
+                ?.takeIf { msToFrames(it.recordOutMs, timebase) >= msToFrames(recordInMs, timebase) }
+            if (clip.headTransition != null) {
+                val outgoingReel = outgoing?.reel ?: "BL"
+                val outgoingSource = outgoing
+                    ?.let { timecode(it.clip.timelineOffsetToSourceMs(recordInMs - it.timelineStartMs)) }
+                    ?: EdlTimecode.format(0L, fps, dropFrame)
+                sb.appendLine(
+                    String.format(
+                        Locale.US,
+                        "%03d  %-8s %-5s C        %s %s %s %s",
+                        index + 1, outgoingReel, channel, outgoingSource, outgoingSource,
+                        timecode(recordInMs), timecode(recordInMs),
+                    )
+                )
+            }
             sb.appendLine(
                 String.format(
                     Locale.US,
@@ -1565,15 +1613,27 @@ class TimelineExchangeEngine @Inject constructor(
                     )
                 )
             }
-            val fileName = clip.sourceUri.lastPathSegment?.substringAfterLast('/') ?: "unknown"
-            sb.appendLine("* FROM CLIP NAME: ${edlSafeText(fileName, fallback = "unknown")}")
+            if (clip.headTransition != null) {
+                outgoing?.let { sb.appendLine("* FROM CLIP NAME: ${clipName(it.clip)}") }
+                sb.appendLine("* TO CLIP NAME: ${clipName(clip)}")
+            } else {
+                sb.appendLine("* FROM CLIP NAME: ${clipName(clip)}")
+            }
             clip.effects.filter { it.enabled }.forEach { effect ->
                 sb.appendLine("* EFFECT NAME: ${edlSafeText(effect.type.displayName, fallback = "Effect")}")
             }
             sb.appendLine()
+            lastOnChannel[channel] = EdlPlayedEvent(reel, clip, timelineStartMs, recordOutMs)
         }
         return sb.toString()
     }
+
+    private data class EdlPlayedEvent(
+        val reel: String,
+        val clip: Clip,
+        val timelineStartMs: Long,
+        val recordOutMs: Long,
+    )
 
     /**
      * CMX 3600 reels are at most 8 characters. Phone footage shares long prefixes
@@ -1940,7 +2000,7 @@ class TimelineExchangeEngine @Inject constructor(
         val SUPPORTED_OTIO_SCHEMA_VERSIONS = setOf("0.15", "0.16")
         val PROBEABLE_URI_SCHEMES = setOf("content", "file", "asset", "http", "https")
         val EDL_EVENT_LINE = Regex(
-            "^\\s*\\d+\\s+(\\S+)\\s+([VA])\\s+([A-Z](?:\\s+\\d+)?)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s*$"
+            "^\\s*(\\d+)\\s+(\\S+)\\s+([VA])\\s+([A-Z](?:\\s+\\d+)?)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s+(\\S+)\\s*$"
         )
 
         /** `BL` is black and `AX` is the aux source in CMX 3600, so a file can't claim either. */
