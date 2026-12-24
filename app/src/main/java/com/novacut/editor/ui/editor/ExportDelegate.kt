@@ -99,6 +99,16 @@ internal class ExportSaveGate {
 }
 
 /**
+ * The clips the export audio conformance probe opens. Photos carry no audio, and opening
+ * one with MediaExtractor only logs "Failed to instantiate extractor" (seen on #54's
+ * photo export), so they're left out before any extractor is created.
+ */
+internal fun audioProbeClips(
+    tracks: List<com.novacut.editor.model.Track>,
+    isStill: (com.novacut.editor.model.Clip) -> Boolean,
+): List<com.novacut.editor.model.Clip> = tracks.flatMap { it.clips }.filterNot(isStill)
+
+/**
  * Delegate handling export, batch export, render preview, share, and save-to-gallery.
  * Extracted from EditorViewModel to reduce its size.
  */
@@ -195,11 +205,15 @@ class ExportDelegate(
 
     private suspend fun buildAudioConformance(state: EditorState): com.novacut.editor.engine.AudioConformanceReport? {
         val engine = audioEngine ?: return null
-        val allClips = state.tracks.flatMap { it.clips }
-        if (allClips.isEmpty()) return null
+        if (state.tracks.none { it.clips.isNotEmpty() }) return null
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val formats = mutableMapOf<String, com.novacut.editor.engine.AudioFormatInfo>()
-            for (clip in allClips) {
+            val probeClips = audioProbeClips(state.tracks) { clip ->
+                ColorRenderPlanner.looksLikeStill(clip) ||
+                    runCatching { appContext.contentResolver.getType(clip.sourceUri) }
+                        .getOrNull()?.startsWith("image/") == true
+            }
+            for (clip in probeClips) {
                 val extractor = android.media.MediaExtractor()
                 try {
                     extractor.setDataSource(appContext, clip.sourceUri, null)
