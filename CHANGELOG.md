@@ -56,6 +56,7 @@
 - FCPXML exports now use the project's frame size, so a vertical project opens in Final Cut Pro or Resolve as a vertical sequence instead of 1920 x 1080.
 - OTIO exports now record the ClearCut version that wrote them instead of a fixed 3.0.0.
 - An adjustment clip that covers only part of a clip now changes just that stretch. Before, its effects spread over the whole clip underneath, in the preview and in the export.
+- The video scopes now read the clip under the playhead. Before, they read the selected clip even when the playhead was somewhere else on the timeline, and the first clip in the project when nothing was selected.
 
 ## v3.82.0
 

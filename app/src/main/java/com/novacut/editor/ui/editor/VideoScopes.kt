@@ -46,6 +46,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.novacut.editor.R
+import com.novacut.editor.model.Clip
+import com.novacut.editor.model.Track
+import com.novacut.editor.model.TrackType
 import kotlin.math.min
 
 // RGB trace colors are signal semantics, not UI theme colors, so they stay fixed
@@ -53,6 +56,21 @@ import kotlin.math.min
 private val ScopeRed = Color(0xFFFF4444)
 private val ScopeGreen = Color(0xFF44FF44)
 private val ScopeBlue = Color(0xFF4488FF)
+
+/**
+ * The clip whose picture the scopes should read at [playheadMs]: the selected clip when the
+ * playhead is on it, otherwise the clip on the lowest visible video track under the playhead.
+ * Null over empty time, so the scopes never read some other clip's frame.
+ */
+internal fun scopeClipAt(tracks: List<Track>, selectedClipId: String?, playheadMs: Long): Clip? {
+    val visual = tracks
+        .filter { it.isVisible && (it.type == TrackType.VIDEO || it.type == TrackType.OVERLAY) }
+        .sortedWith(compareBy<Track> { it.type != TrackType.VIDEO }.thenBy { it.index })
+    val underPlayhead = visual.flatMap { track ->
+        track.clips.filter { playheadMs >= it.timelineStartMs && playheadMs < it.timelineEndMs }
+    }
+    return underPlayhead.firstOrNull { it.id == selectedClipId } ?: underPlayhead.firstOrNull()
+}
 
 enum class ScopeType(val label: String) {
     HISTOGRAM("Histogram"),

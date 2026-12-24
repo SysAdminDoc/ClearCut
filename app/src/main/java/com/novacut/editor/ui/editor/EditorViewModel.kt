@@ -5693,8 +5693,8 @@ class EditorViewModel @Inject constructor(
     }
 
     fun updateScopeFrame() {
-        val clip = getSelectedClip() ?: _state.value.tracks
-            .flatMap { it.clips }.firstOrNull() ?: return
+        val s = _state.value
+        val clip = scopeClipAt(s.tracks, s.selectedClipId, s.playheadMs) ?: run { _scopeFrame.value = null; return }
         val relativeOffset = _state.value.playheadMs - clip.timelineStartMs
         val playheadInClip = clip.timelineOffsetToSourceMs(relativeOffset)
         viewModelScope.launch(Dispatchers.IO) {
