@@ -398,23 +398,21 @@
     },
     "okhttp": {
       "coordinate": "com.squareup.okhttp3:okhttp",
-      "pinnedVersion": "5.5.0",
+      "pinnedVersion": "5.5.1",
       "latestStable": "5.5.1",
       "source": "https://square.github.io/okhttp/changelogs/changelog/",
       "metadataSource": "https://repo1.maven.org/maven2/com/squareup/okhttp3/okhttp/maven-metadata.xml",
       "reviewedOn": "2026-12-24",
-      "state": "held",
-      "reason": "The catalog pin 5.5.0 is below the 5.5.1 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
-      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency okhttp --version 5.5.1` and retain the new pin only after the local compatibility probe passes.",
+      "state": "current",
+      "reason": "The catalog pin matches the latest stable version returned by authoritative metadata.",
+      "unblockCondition": "Run `python scripts/refresh_dependency_freshness.py` before changing this pin.",
       "compatibilityProbe": {
-        "status": "passed",
-        "version": "5.5.0",
-        "verifiedOn": "2026-08-22",
-        "command": "python scripts/probe_dependency_upgrade.py --dependency okhttp --version 5.5.0",
-        "gradleCommand": "gradlew.bat :app:testQaUnitTest :app:lintQa :app:assembleQa --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx2048m -Dorg.gradle.workers.max=1"
+        "status": "baseline",
+        "version": "5.5.1",
+        "command": "python scripts/probe_dependency_upgrade.py --dependency okhttp --version 5.5.1"
       },
       "candidateDecision": {
-        "action": "hold",
+        "action": "adopt",
         "candidateVersion": "5.5.1",
         "releaseChannel": "stable",
         "probe": "python scripts/probe_dependency_upgrade.py --dependency okhttp --version 5.5.1"

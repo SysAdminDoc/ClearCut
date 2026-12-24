@@ -402,7 +402,7 @@ Key external dependencies currently in `build.gradle.kts`:
 | ONNX Runtime | 1.28.0 | Whisper ASR and LaMa inpainting |
 | MediaPipe | 1.0.0 | Selfie segmentation and smart reframe |
 | Lottie Compose | 6.7.1 | Animated title templates |
-| OkHttp | 5.5.0 | Model downloads and future opt-in provider calls |
+| OkHttp | 5.5.1 | Model downloads and future opt-in provider calls |
 | Media3 | 1.11.1 | Transformer, ExoPlayer, effects, and muxing |
 | Coil Compose | 3.5.0 | Image and video thumbnails |
 | Hilt / Dagger | 2.60.1 | Dependency injection |
