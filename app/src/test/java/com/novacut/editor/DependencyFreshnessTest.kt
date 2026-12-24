@@ -80,27 +80,15 @@ class DependencyFreshnessTest {
         )
 
         val asOf = LocalDate.now(ZoneOffset.UTC)
+        val reviewDates = linkedMapOf<String, LocalDate>()
         val facts = snapshot.getJSONObject("facts")
         facts.keys().forEach { factKey ->
             val fact = facts.getJSONObject(factKey)
             assertIsoDate(fact.getString("reviewedOn"), "$factKey review date")
-            val factReviewedOn = LocalDate.parse(fact.getString("reviewedOn"))
-            val factAgeDays = ChronoUnit.DAYS.between(factReviewedOn, asOf)
-            assertTrue(
-                "$factKey evidence is stale: reviewed $factReviewedOn, as of $asOf, " +
-                    "horizon ${reviewHorizonDays}d.",
-                factAgeDays in 0..reviewHorizonDays,
-            )
+            reviewDates["fact $factKey"] = LocalDate.parse(fact.getString("reviewedOn"))
             assertHttpUrl(fact.getString("source"), "$factKey source")
         }
-        val snapshotReviewedOn = LocalDate.parse(snapshot.getString("reviewedOn"))
-        val snapshotAgeDays = ChronoUnit.DAYS.between(snapshotReviewedOn, asOf)
-        assertTrue("Snapshot review date cannot be in the future.", snapshotAgeDays >= 0)
-        assertTrue(
-            "Dependency freshness evidence is stale: reviewed $snapshotReviewedOn, as of $asOf, " +
-                "horizon ${reviewHorizonDays}d. Run the offline report and refresh command.",
-            snapshotAgeDays <= reviewHorizonDays,
-        )
+        reviewDates["snapshot"] = LocalDate.parse(snapshot.getString("reviewedOn"))
 
         // The wrapper pin lives in gradle-wrapper.properties, not the catalog.
         val catalog = parseCatalogVersions(root) + ("gradleWrapper" to wrapperGradleVersion(root))
@@ -113,13 +101,7 @@ class DependencyFreshnessTest {
             assertHttpUrl(entry.getString("source"), "$key release source")
             assertHttpUrl(entry.getString("metadataSource"), "$key metadata source")
             assertIsoDate(entry.getString("reviewedOn"), "$key review date")
-            val entryReviewedOn = LocalDate.parse(entry.getString("reviewedOn"))
-            val entryAgeDays = ChronoUnit.DAYS.between(entryReviewedOn, asOf)
-            assertTrue(
-                "$key evidence is stale: reviewed $entryReviewedOn, as of $asOf, " +
-                    "horizon ${reviewHorizonDays}d.",
-                entryAgeDays in 0..reviewHorizonDays,
-            )
+            reviewDates[key] = LocalDate.parse(entry.getString("reviewedOn"))
 
             val probe = entry.getJSONObject("compatibilityProbe")
             if (entry.getString("state") == "probing" || probe.getString("status") == "running") {
@@ -182,6 +164,29 @@ class DependencyFreshnessTest {
                 assertEquals("Migration-required entries must remain held.", "hold", decision.getString("action"))
             }
         }
+        val stale = staleReviews(reviewDates, asOf, reviewHorizonDays)
+        assertTrue(staleReviewMessage(stale, asOf, reviewHorizonDays, snapshot.getString("refreshCommand")), stale.isEmpty())
+    }
+
+    @Test
+    fun theExpiryGateNamesEveryStaleEntryAndTheRefreshCommand() {
+        val asOf = LocalDate.of(2026, 12, 24)
+        val stale = staleReviews(
+            linkedMapOf(
+                "kotlin" to LocalDate.of(2026, 10, 5),
+                "okhttp" to LocalDate.of(2026, 11, 24),
+                "room" to LocalDate.of(2026, 11, 23),
+                "coil" to LocalDate.of(2026, 12, 25),
+            ),
+            asOf,
+            REVIEW_HORIZON_DAYS,
+        )
+
+        assertEquals(listOf("kotlin", "room", "coil"), stale.keys.toList())
+        val message = staleReviewMessage(stale, asOf, REVIEW_HORIZON_DAYS, "python scripts/refresh_dependency_freshness.py")
+        assertTrue(message, message.contains("kotlin (reviewed 2026-10-05)"))
+        assertTrue(message, message.contains("coil (reviewed 2026-12-25, in the future)"))
+        assertTrue(message, message.contains("python scripts/refresh_dependency_freshness.py"))
     }
 
     @Test
@@ -220,6 +225,25 @@ class DependencyFreshnessTest {
             missing.isEmpty(),
         )
     }
+
+    /** Review dates older than the horizon, or later than today. */
+    private fun staleReviews(
+        reviewDates: Map<String, LocalDate>,
+        asOf: LocalDate,
+        horizonDays: Int,
+    ): Map<String, LocalDate> = reviewDates.filterValues { reviewedOn ->
+        ChronoUnit.DAYS.between(reviewedOn, asOf) !in 0..horizonDays
+    }
+
+    private fun staleReviewMessage(
+        stale: Map<String, LocalDate>,
+        asOf: LocalDate,
+        horizonDays: Int,
+        refreshCommand: String,
+    ): String = "Dependency freshness evidence is past its ${horizonDays}-day horizon as of $asOf: " +
+        stale.entries.joinToString(", ") { (key, reviewedOn) ->
+            "$key (reviewed $reviewedOn${if (reviewedOn.isAfter(asOf)) ", in the future" else ""})"
+        } + ". Refresh it from the repository root with `$refreshCommand`, then rerun this test."
 
     private fun wrapperGradleVersion(root: File): String {
         val properties = File(root, "gradle/wrapper/gradle-wrapper.properties").readText()
