@@ -24,10 +24,16 @@ class SegmentationGlEffect(
     private val threshold: Float = 0.5f,
     private val degradationLedger: RenderDegradationLedger? = null,
     private val effectName: String = "Background removal",
+    /** Frames outside this span of presentation time pass through untouched; null applies to every frame. */
+    private val activeWindowUs: LongRange? = null,
 ) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
-        return SegmentationShaderProgram(engine, threshold, useHdr, degradationLedger, effectName)
+        return SegmentationShaderProgram(engine, threshold, useHdr, degradationLedger, effectName, activeWindowUs)
     }
+
+    /** The same effect, run only on frames whose presentation time falls in [window]. */
+    fun limitedTo(window: LongRange): SegmentationGlEffect =
+        SegmentationGlEffect(engine, threshold, degradationLedger, effectName, window)
 }
 
 @UnstableApi
@@ -37,6 +43,7 @@ private class SegmentationShaderProgram(
     useHdr: Boolean,
     private val degradationLedger: RenderDegradationLedger?,
     private val effectName: String,
+    private val activeWindowUs: LongRange?,
 ) : BaseGlShaderProgram(useHdr, 1) {
 
     private var glProgram = 0
@@ -69,6 +76,18 @@ private class SegmentationShaderProgram(
     }
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
+        if (activeWindowUs != null && presentationTimeUs !in activeWindowUs) {
+            // Outside the window the frame is copied as is, with no segmentation run.
+            GLES30.glUseProgram(copyProgram)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTexId)
+            val sampler = GLES30.glGetUniformLocation(copyProgram, "uTexSampler")
+            if (sampler >= 0) GLES30.glUniform1i(sampler, 0)
+            GLES30.glBindVertexArray(vao)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            GLES30.glBindVertexArray(0)
+            return
+        }
         // Save the current FBO (BaseGlShaderProgram's output FBO)
         val savedFbo = IntArray(1)
         GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, savedFbo, 0)

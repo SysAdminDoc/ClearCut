@@ -25,7 +25,7 @@ A few notes on specific effects:
 - **Film Grain** is heavier in shadows than in highlights and moves from frame to frame.
 - **Tracked Mosaic** pixelates a tracked object as it moves, for hiding a face or a license plate.
 
-Effects on an adjustment track apply to every clip under them. An adjustment clip that overlaps part of a clip currently affects that whole clip, not just the overlapping stretch.
+Effects on an adjustment track apply to every clip under them, for as long as the adjustment clip lasts. One that covers only part of a clip changes just that stretch, in the preview and the export.
 
 ## Transitions
 

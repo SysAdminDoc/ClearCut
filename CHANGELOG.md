@@ -55,6 +55,7 @@
 - Timeline exports now end on a report with a Share button, so you can send an OTIO, FCPXML, EDL or edit JSON file to Drive, email or another app instead of digging it out of the phone over USB. The report's titles and labels are now translated too.
 - FCPXML exports now use the project's frame size, so a vertical project opens in Final Cut Pro or Resolve as a vertical sequence instead of 1920 x 1080.
 - OTIO exports now record the ClearCut version that wrote them instead of a fixed 3.0.0.
+- An adjustment clip that covers only part of a clip now changes just that stretch. Before, its effects spread over the whole clip underneath, in the preview and in the export.
 
 ## v3.82.0
 

@@ -2247,12 +2247,21 @@ class VideoEngine @Inject constructor(
             for (adjTrack in adjustmentTracks) {
                 for (adjClip in adjTrack.clips) {
                     if (adjClip.timelineStartMs < clipEnd && adjClip.timelineEndMs > clipStart) {
+                        // An adjustment clip changes only the frames it covers.
+                        val window = adjustmentWindowUs(
+                            clipStartMs = clipStart,
+                            clipDurationMs = clip.durationMs,
+                            adjustmentStartMs = adjClip.timelineStartMs,
+                            adjustmentEndMs = adjClip.timelineEndMs,
+                        )
                         for (effect in adjClip.effects.filter { it.enabled }) {
                             EffectBuilder.buildVideoEffect(
                                 effect = effect,
                                 segmentationEngine = segmentationEngine,
                                 degradationLedger = degradationLedger,
-                            )?.let { add(it) }
+                            )?.let { built ->
+                                if (window == null) add(built) else limitEffectToWindow(built, window)?.let { add(it) }
+                            }
                         }
                     }
                 }

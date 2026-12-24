@@ -48,6 +48,8 @@ class ShaderEffect(
     private val transitionEasing: TransitionEasing = TransitionEasing.LINEAR,
     private val degradationLedger: RenderDegradationLedger? = null,
     private val effectName: String = "GPU effect",
+    /** Frames outside this span of presentation time pass through untouched; null applies to every frame. */
+    private val activeWindowUs: LongRange? = null,
 ) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
         return ShaderProgram(
@@ -58,15 +60,20 @@ class ShaderEffect(
             transitionEasing,
             degradationLedger,
             effectName,
+            activeWindowUs,
         )
     }
 
     fun withEasing(easing: TransitionEasing): ShaderEffect =
-        ShaderEffect(fragmentShader, uniforms, dynamicUniforms, easing, degradationLedger, effectName)
+        ShaderEffect(fragmentShader, uniforms, dynamicUniforms, easing, degradationLedger, effectName, activeWindowUs)
 
     fun withDegradationLedger(ledger: RenderDegradationLedger, name: String): ShaderEffect =
         if (degradationLedger != null) this
-        else ShaderEffect(fragmentShader, uniforms, dynamicUniforms, transitionEasing, ledger, name)
+        else ShaderEffect(fragmentShader, uniforms, dynamicUniforms, transitionEasing, ledger, name, activeWindowUs)
+
+    /** The same effect, drawn only on frames whose presentation time falls in [window]. */
+    fun limitedTo(window: LongRange): ShaderEffect =
+        ShaderEffect(fragmentShader, uniforms, dynamicUniforms, transitionEasing, degradationLedger, effectName, window)
 }
 
 @UnstableApi
@@ -78,9 +85,11 @@ private class ShaderProgram(
     private val transitionEasing: TransitionEasing = TransitionEasing.LINEAR,
     private val degradationLedger: RenderDegradationLedger? = null,
     private val effectName: String = "GPU effect",
+    private val activeWindowUs: LongRange? = null,
 ) : BaseGlShaderProgram(useHdr, 1) {
 
     private var glProgram = 0
+    private var passProgram = 0
     private var vao = 0
     private var vbo = 0
     private var width = 0
@@ -94,6 +103,17 @@ private class ShaderProgram(
     }
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
+        if (activeWindowUs != null && presentationTimeUs !in activeWindowUs && passProgram != 0) {
+            GLES30.glUseProgram(passProgram)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTexId)
+            val sampler = GLES30.glGetUniformLocation(passProgram, "uTexSampler")
+            if (sampler >= 0) GLES30.glUniform1i(sampler, 0)
+            GLES30.glBindVertexArray(vao)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            GLES30.glBindVertexArray(0)
+            return
+        }
         GLES30.glUseProgram(glProgram)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTexId)
@@ -131,6 +151,7 @@ private class ShaderProgram(
     override fun release() {
         super.release()
         if (glProgram != 0) { GLES30.glDeleteProgram(glProgram); glProgram = 0 }
+        if (passProgram != 0) { GLES30.glDeleteProgram(passProgram); passProgram = 0 }
         if (vao != 0) { GLES30.glDeleteVertexArrays(1, intArrayOf(vao), 0); vao = 0 }
         if (vbo != 0) { GLES30.glDeleteBuffers(1, intArrayOf(vbo), 0); vbo = 0 }
     }
@@ -177,6 +198,29 @@ private class ShaderProgram(
         }
         GLES30.glBindVertexArray(0)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        if (activeWindowUs != null) passProgram = linkPassThrough(p, t)
+    }
+
+    /** A plain copy program sharing this effect's quad, for frames outside the active window. */
+    private fun linkPassThrough(positionLocation: Int, texCoordLocation: Int): Int {
+        val program = GLES30.glCreateProgram()
+        val vs = compile(GLES30.GL_VERTEX_SHADER, VERT)
+        val fs = compile(GLES30.GL_FRAGMENT_SHADER, FRAG_PASSTHROUGH)
+        GLES30.glAttachShader(program, vs)
+        GLES30.glAttachShader(program, fs)
+        if (positionLocation >= 0) GLES30.glBindAttribLocation(program, positionLocation, "aPosition")
+        if (texCoordLocation >= 0) GLES30.glBindAttribLocation(program, texCoordLocation, "aTexCoord")
+        GLES30.glLinkProgram(program)
+        GLES30.glDeleteShader(vs)
+        GLES30.glDeleteShader(fs)
+        val status = IntArray(1)
+        GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
+        if (status[0] == 0) {
+            val log = GLES30.glGetProgramInfoLog(program)
+            GLES30.glDeleteProgram(program)
+            throw RuntimeException("GL pass-through link failed: $log")
+        }
+        return program
     }
 
     private fun compile(type: Int, src: String): Int {
