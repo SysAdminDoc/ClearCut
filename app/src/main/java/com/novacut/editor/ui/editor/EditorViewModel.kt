@@ -1242,6 +1242,8 @@ class EditorViewModel @Inject constructor(
                             proxySettings = state.proxySettings.copy(resolution = settings.proxyResolution)
                         )
                     }
+                    // Proxies already on use the old size; render them at the new one.
+                    if (_state.value.proxySettings.enabled) generateProxiesForAllClips()
                 }
                 if (settings.showWaveforms) {
                     preloadVisibleWaveforms(_state.value)
@@ -2907,7 +2909,7 @@ class EditorViewModel @Inject constructor(
                     ) {
                         continue
                     }
-                    if (!proxyEngine.hasProxy(request.sourceUri)) {
+                    if (!proxyEngine.hasProxy(request.sourceUri, request.resolution)) {
                         val plan = proxyEngine.planProxy(request.sourceUri, request.resolution)
                         if (plan is ProxyResolutionPolicy.Plan.UseSource) {
                             editedDirectly++
@@ -2931,7 +2933,7 @@ class EditorViewModel @Inject constructor(
                                 if (request != null &&
                                     shouldApplyMediaJobResult(request.identity, clip.timelineMediaJobIdentity())
                                 ) {
-                                    clip.copy(proxyUri = proxyEngine.getProxyUri(request.sourceUri))
+                                    clip.copy(proxyUri = proxyEngine.getProxyUri(request.sourceUri, request.resolution))
                                 } else {
                                     clip
                                 }

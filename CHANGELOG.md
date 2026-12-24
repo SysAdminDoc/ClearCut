@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changing the proxy resolution in Settings now takes effect. Proxies were cached by source alone, so media that already had a proxy kept the old size forever, and switching from 1/2 to 1/8 to help a slow phone did nothing. Each size now gets its own file. With proxies on, a new setting renders them again at the new size and removes the old ones.
 - ClearCut starts a little faster. Reading and saving the record of how the last run ended used to happen on the main thread before the first frame. It now runs in the background, and the crash notice waits for it, so a crash or memory-limit kill still shows on the next launch.
 - The crash notice on the projects screen no longer hides real crashes after a clock change. Setting a notice aside used to remember the latest time it covered, so a crash recorded while the phone's clock ran fast kept every later crash out of sight until the clock caught up. ClearCut now remembers exactly which crashes and exits you've seen. Crash records also keep the process id now, so a crash and the exit Android logs for it are matched as one event even when the app took a while to close.
 - Audio from decoders that hand back float samples now reads correctly in `Normalize`, beat detection, waveforms and multicam sync. ClearCut read every decoder's output as 16-bit, so float output would have come through as loud noise. Any other sample format now stops with an error that names it instead of producing garbage.

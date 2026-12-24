@@ -75,13 +75,24 @@ class ProxyEngine @Inject constructor(
         }
     }
 
-    private fun keyFor(sourceUri: Uri): String {
-        val bytes = sourceUri.toString().toByteArray()
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
-        return digest.joinToString("") { "%02x".format(it) }.take(32)
-    }
+    private fun keyFor(sourceUri: Uri, resolution: ProxyResolution): String =
+        cacheKey(sourceUri.toString(), resolution)
 
     private fun proxyFileForKey(key: String): File = File(proxyDir, "proxy_$key.mp4")
+
+    /** Removes this source's proxies at other resolutions, and the one an older build named by source alone. */
+    private fun deleteOtherResolutions(sourceUri: Uri, keep: ProxyResolution) {
+        val stale = staleSiblingKeys(
+            proxyDir.list()?.toList().orEmpty().map { it.removePrefix("proxy_").removeSuffix(".mp4") },
+            sourceUri.toString(),
+            keep,
+        )
+        val active = activeProxyKeys.toSet()
+        for (key in stale) {
+            if (key in active) continue
+            if (proxyFileForKey(key).delete()) proxyMap.remove(key)
+        }
+    }
 
     private fun canonicalManagedProxyFile(file: File): File? {
         val proxyRoot = runCatching { proxyDir.canonicalFile }.getOrNull() ?: return null
@@ -108,14 +119,15 @@ class ProxyEngine @Inject constructor(
         return managedFile.takeIf { it.isFile }?.length() ?: 0L
     }
 
-    fun getProxyUri(sourceUri: Uri): Uri? {
-        return proxyMap[keyFor(sourceUri)]
+    fun getProxyUri(sourceUri: Uri, resolution: ProxyResolution): Uri? {
+        return proxyMap[keyFor(sourceUri, resolution)]
     }
 
-    fun hasProxy(sourceUri: Uri): Boolean {
-        val key = keyFor(sourceUri)
+    /** True only for a proxy rendered at [resolution]; one from another setting never stands in. */
+    fun hasProxy(sourceUri: Uri, resolution: ProxyResolution): Boolean {
+        val key = keyFor(sourceUri, resolution)
         val file = proxyFileForKey(key)
-        return file.isFile.also { if (it) proxyMap[key] = Uri.fromFile(file) }
+        return (file.isFile && file.length() > 0L).also { if (it) proxyMap[key] = Uri.fromFile(file) }
     }
 
     /**
@@ -157,7 +169,7 @@ class ProxyEngine @Inject constructor(
         plan: ProxyResolutionPolicy.Plan? = null,
         onProgress: (Float) -> Unit = {}
     ): Uri? = withContext(Dispatchers.Main) {
-        val key = keyFor(sourceUri)
+        val key = keyFor(sourceUri, resolution)
         val outFile = proxyFileForKey(key)
 
         // Hold the per-key mutex across the existence check + transformer
@@ -172,6 +184,7 @@ class ProxyEngine @Inject constructor(
             // a broken URI — mirrors the check inside the onCompleted callback.
             if (outFile.isFile && outFile.length() > 0L) {
                 proxyMap[key] = Uri.fromFile(outFile)
+                withContext(Dispatchers.IO) { deleteOtherResolutions(sourceUri, resolution) }
                 return@withContext Uri.fromFile(outFile)
             }
 
@@ -191,7 +204,7 @@ class ProxyEngine @Inject constructor(
                 // proxy generation queues behind preview/retriever work instead
                 // of turning a codec-ceiling collision into a failed render.
                 pipelineLease = CodecInstanceBudget.acquirePipelineBlocking()
-                suspendCancellableCoroutine { cont ->
+                val rendered = suspendCancellableCoroutine { cont ->
                     val mediaItem = MediaItem.fromUri(sourceUri)
 
                     // Presentation sizes the displayed (rotated) frame, so the proxy keeps the
@@ -255,6 +268,8 @@ class ProxyEngine @Inject constructor(
                         }
                     }
                 }
+                if (rendered != null) withContext(Dispatchers.IO) { deleteOtherResolutions(sourceUri, resolution) }
+                rendered
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // Preserve structured cancellation — don't mask it as a null result.
                 proxyMap.remove(key)
@@ -300,5 +315,30 @@ class ProxyEngine @Inject constructor(
         proxyDir.listFiles()?.sumOf { file ->
             canonicalManagedProxyFile(file)?.takeIf { it.isFile }?.length() ?: 0L
         } ?: 0L
+    }
+
+    internal companion object {
+        private const val SOURCE_HASH_CHARS = 32
+
+        private fun sourceHash(sourceUri: String): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(sourceUri.toByteArray())
+            return digest.joinToString("") { "%02x".format(it) }.take(SOURCE_HASH_CHARS)
+        }
+
+        /** The proxy file is `proxy_<key>.mp4`; the key names the source and the resolution it was rendered at. */
+        fun cacheKey(sourceUri: String, resolution: ProxyResolution): String =
+            sourceHash(sourceUri) + "_" + resolution.name.lowercase(java.util.Locale.ROOT)
+
+        /**
+         * Keys in [existingKeys] for the same source at any other resolution, plus the key
+         * older builds used, which was the source hash alone.
+         */
+        fun staleSiblingKeys(existingKeys: List<String>, sourceUri: String, keep: ProxyResolution): List<String> {
+            val hash = sourceHash(sourceUri)
+            val kept = cacheKey(sourceUri, keep)
+            return existingKeys.filter { key ->
+                key != kept && (key == hash || ProxyResolution.entries.any { key == cacheKey(sourceUri, it) })
+            }
+        }
     }
 }

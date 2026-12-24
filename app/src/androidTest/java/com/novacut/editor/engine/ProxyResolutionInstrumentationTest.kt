@@ -77,7 +77,7 @@ class ProxyResolutionInstrumentationTest {
 
         assertTrue("$plan", plan is Plan.UseSource)
         assertNull(engine.generateProxy(source, ProxyResolution.HALF, plan))
-        assertNull(engine.getProxyUri(source))
+        assertNull(engine.getProxyUri(source, ProxyResolution.HALF))
     }
 
     private fun copyAsset(name: String): File {
