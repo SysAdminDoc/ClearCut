@@ -58,6 +58,7 @@ import com.novacut.editor.model.Resolution
 import com.novacut.editor.model.ProjectFilterMode
 import com.novacut.editor.model.SortMode
 import com.novacut.editor.model.SourceColorMetadata
+import com.novacut.editor.model.TimelineTimebase
 import com.novacut.editor.model.Track
 import com.novacut.editor.model.TrackType
 import com.novacut.editor.ui.settings.DiagnosticBundleBuilder
@@ -617,7 +618,11 @@ class ProjectListViewModel @Inject constructor(
         )
     }
 
-    fun previewIncomingDocuments(items: List<IncomingDocumentItem>) {
+    /**
+     * Preview the first recognized document. An EDL is read at [edlFrameRate], or at the
+     * frame rate new projects start with, since the Projects screen has no open timeline.
+     */
+    fun previewIncomingDocuments(items: List<IncomingDocumentItem>, edlFrameRate: TimelineTimebase? = null) {
         val documents = items.ifEmpty { return }
         viewModelScope.launch {
             val operation = beginOperation(
@@ -626,7 +631,9 @@ class ProjectListViewModel @Inject constructor(
             )
             try {
                 val preview = withContext(Dispatchers.IO) {
-                    incomingDocumentImportRouter.preview(documents.first())
+                    // Settings keep the default rate within 1..120, which a timebase always accepts.
+                    val rate = edlFrameRate ?: TimelineTimebase(settingsRepo.settings.first().defaultFrameRate)
+                    incomingDocumentImportRouter.preview(documents.first(), edlTimebase = rate)
                 }.let { result ->
                     if (documents.size > 1) {
                         result.copy(
@@ -645,6 +652,13 @@ class ProjectListViewModel @Inject constructor(
                 endOperation(operation)
             }
         }
+    }
+
+    /** Read the previewed EDL again at another frame rate; nothing is imported. */
+    fun changeEdlFrameRate(rate: TimelineTimebase) {
+        val preview = _documentImportPreview.value ?: return
+        if (preview.edlFrameRate == null || preview.edlFrameRate == rate) return
+        previewIncomingDocuments(listOf(preview.item), edlFrameRate = rate)
     }
 
     fun importPreviewedDocument() {

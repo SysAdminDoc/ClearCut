@@ -59,6 +59,38 @@ class TimelineImportEngineTest {
     }
 
     @Test
+    fun aNonDrop25FpsEdlReadAt25FpsKeepsEveryEventOnItsFrame() = runBlocking {
+        // Every time sits on a 25 fps frame (40 ms), and 01:01:12 is 61.48 s only at 25 fps.
+        val clips = listOf(
+            Clip(id = "a", sourceUri = testUri("file:///media/Beach.mp4"), sourceDurationMs = 10_000L,
+                timelineStartMs = 0L, trimStartMs = 0L, trimEndMs = 2_040L),
+            Clip(id = "b", sourceUri = testUri("file:///media/Waves.mp4"), sourceDurationMs = 90_000L,
+                timelineStartMs = 61_480L, trimStartMs = 1_000L, trimEndMs = 3_480L),
+        )
+        val edl = exchange.exportToEdl(
+            listOf(Track(type = TrackType.VIDEO, index = 0, clips = clips)),
+            "PAL",
+            TimelineTimebase(25),
+        )
+        fun timing(result: TimelineImportEngine.ImportResult) =
+            result.exchangeResult!!.tracks.single().clips.map { listOf(it.timelineStartMs, it.trimStartMs, it.trimEndMs) }
+
+        val at25 = importer.importText(
+            raw = edl,
+            format = TimelineImportEngine.Format.EDL,
+            uriParser = ::testUri,
+            edlTimebase = TimelineTimebase(25),
+        )
+        assertEquals(clips.map { listOf(it.timelineStartMs, it.trimStartMs, it.trimEndMs) }, timing(at25))
+        assertEquals(TimelineTimebase(25), at25.exchangeResult?.timebase)
+
+        // Read at the old fixed 30 fps the same timecode lands on other times.
+        val at30 = importer.importText(raw = edl, format = TimelineImportEngine.Format.EDL, uriParser = ::testUri)
+        assertEquals(TimelineTimebase(30), at30.exchangeResult?.timebase)
+        assertEquals(61_400L, timing(at30)[1][0])
+    }
+
+    @Test
     fun unresolvedMediaBlocksCommitUntilRelinked() = runBlocking {
         val hostileSource = testUri("javascript:alert('x')")
         val clip = Clip(

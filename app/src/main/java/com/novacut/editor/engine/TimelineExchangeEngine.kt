@@ -123,6 +123,8 @@ class TimelineExchangeEngine @Inject constructor(
         val timelineMarkers: List<TimelineMarker> = emptyList(),
         val schemaVersion: Int? = null,
         val schemaTooNew: Boolean = false,
+        /** The rate an EDL's timecode was read at; null for formats that carry their own. */
+        val timebase: TimelineTimebase? = null,
     ) {
         /** Convert the parsed interchange result into the canonical save boundary. */
         fun toProjectDocument(project: Project, playheadMs: Long = 0L): ProjectDocument =
@@ -1257,6 +1259,7 @@ class TimelineExchangeEngine @Inject constructor(
         var currentClips: MutableList<Clip>? = null
         var currentIndex = -1
         var currentTimebase = timebase
+        var readDropFrame = false
         var fcmDropFrame = false
         val dropFrameTimebase = edlDropFrameTimebase(edl, timebase)
         val eventPattern = EDL_EVENT_LINE
@@ -1299,6 +1302,7 @@ class TimelineExchangeEngine @Inject constructor(
                 // FCM governs colon-only timecode; `;` (or Sony's `,` and `.`) marks drop-frame on its own.
                 val dropFrame = fcmDropFrame || fields.any { it?.dropFrame == true }
                 currentTimebase = if (dropFrame) dropFrameTimebase else timebase
+                readDropFrame = readDropFrame || dropFrame
                 val eventTimebase = currentTimebase
                 val (sourceIn, sourceOut, recordIn, recordOut) = fields.map { field ->
                     field?.let { EdlTimecode.toFrame(it, eventTimebase.nominalFramesPerSecond, dropFrame) }
@@ -1380,6 +1384,7 @@ class TimelineExchangeEngine @Inject constructor(
             warnings = warnings,
             unresolvedMediaUris = unresolved.distinct(),
             droppedEffects = droppedEffects[0],
+            timebase = if (readDropFrame) dropFrameTimebase else timebase,
         )
     }
 

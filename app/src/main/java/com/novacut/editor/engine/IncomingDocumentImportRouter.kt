@@ -3,6 +3,7 @@ package com.novacut.editor.engine
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import com.novacut.editor.model.TimelineTimebase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +28,8 @@ data class IncomingDocumentImportPreview(
     val warnings: List<String> = emptyList(),
     val canImportNow: Boolean = false,
     val captionImport: CaptionImportEngine.Preview? = null,
+    /** For an EDL, the rate its timecode was read at, which the user can change and preview again. */
+    val edlFrameRate: TimelineTimebase? = null,
 )
 
 @Singleton
@@ -38,7 +41,10 @@ class IncomingDocumentImportRouter @Inject constructor(
     private val stylePackManager: StylePackManager,
     private val stabilizationProfileManager: StabilizationProfileManager,
 ) {
-    suspend fun preview(item: IncomingDocumentItem): IncomingDocumentImportPreview = withContext(Dispatchers.IO) {
+    suspend fun preview(
+        item: IncomingDocumentItem,
+        edlTimebase: TimelineTimebase = TimelineTimebase(30),
+    ): IncomingDocumentImportPreview = withContext(Dispatchers.IO) {
         // A picked bundle folder is a tree grant with no bytes of its own; its reader
         // applies the bundle's own listing and size limits instead.
         val isBundleFolder = item.kind == IncomingDocumentKind.TIMELINE_FCPXMLD &&
@@ -60,7 +66,7 @@ class IncomingDocumentImportRouter @Inject constructor(
             IncomingDocumentKind.TIMELINE_FCPXML,
             IncomingDocumentKind.TIMELINE_FCPXMLD,
             IncomingDocumentKind.TIMELINE_EDL,
-            IncomingDocumentKind.EDIT_DECISION_JSON -> previewTimelineImport(item)
+            IncomingDocumentKind.EDIT_DECISION_JSON -> previewTimelineImport(item, edlTimebase)
             IncomingDocumentKind.CAPTION_SRT,
             IncomingDocumentKind.CAPTION_WEBVTT -> previewCaptionImport(item)
         }
@@ -375,7 +381,10 @@ class IncomingDocumentImportRouter @Inject constructor(
         )
     }
 
-    private suspend fun previewTimelineImport(item: IncomingDocumentItem): IncomingDocumentImportPreview {
+    private suspend fun previewTimelineImport(
+        item: IncomingDocumentItem,
+        edlTimebase: TimelineTimebase,
+    ): IncomingDocumentImportPreview {
         val format = when (item.kind) {
             IncomingDocumentKind.TIMELINE_OTIO -> TimelineImportEngine.Format.OTIO
             IncomingDocumentKind.TIMELINE_FCPXML,
@@ -388,7 +397,14 @@ class IncomingDocumentImportRouter @Inject constructor(
         val result = if (item.kind == IncomingDocumentKind.TIMELINE_FCPXMLD) {
             timelineImportEngine.importFcpxmlBundle(item.uri)
         } else {
-            timelineImportEngine.import(item.uri, format = format)
+            timelineImportEngine.import(item.uri, format = format, edlTimebase = edlTimebase)
+        }
+        val isEdl = format == TimelineImportEngine.Format.EDL
+        val readRate = result.exchangeResult?.timebase
+        val rateDetail = when {
+            !isEdl || readRate == null -> null
+            readRate != edlTimebase -> "Frame rate: ${readRate.frameRateLabel}, from the EDL's drop-frame timecode"
+            else -> "Frame rate: ${readRate.frameRateLabel}, assumed because an EDL doesn't record one; pick another rate below if it was cut at a different one"
         }
         val label = if (item.kind == IncomingDocumentKind.TIMELINE_FCPXMLD) item.kind.displayName else format.displayName
         val report = result.fidelityReport
@@ -430,14 +446,16 @@ class IncomingDocumentImportRouter @Inject constructor(
                 result.exchangeResult?.schemaVersion?.let { "Schema version: v$it" }
                     ?: "Schema version: unavailable",
                 "Fidelity report: ${report?.summary ?: "unavailable"}",
+                rateDetail,
                 if (result.unresolvedMediaUris.isEmpty()) {
                     "Unresolved media: none"
                 } else {
                     "Unresolved media: ${result.unresolvedMediaUris.size} — use Relink media before commit"
                 },
-            ),
+            ).filterNotNull(),
             warnings = (result.warnings + reportIssues).distinct(),
             canImportNow = false,
+            edlFrameRate = edlTimebase.takeIf { isEdl },
         )
     }
 

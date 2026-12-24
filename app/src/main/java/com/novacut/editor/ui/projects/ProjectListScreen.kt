@@ -55,10 +55,12 @@ import com.novacut.editor.engine.IncomingDocumentImportPreview
 import com.novacut.editor.engine.IncomingDocumentImportStatus
 import com.novacut.editor.engine.IncomingDocumentItem
 import com.novacut.editor.engine.IncomingMediaItem
+import com.novacut.editor.engine.TimelineImportEngine
 import com.novacut.editor.model.ExportConfig
 import com.novacut.editor.model.Project
 import com.novacut.editor.model.ProjectFilterMode
 import com.novacut.editor.model.SortMode
+import com.novacut.editor.model.TimelineTimebase
 import com.novacut.editor.ui.ClearCutTestTags
 import com.novacut.editor.ui.editor.PremiumSnackbarHost
 import com.novacut.editor.ui.editor.ToastSeverity
@@ -553,7 +555,9 @@ fun ProjectListScreen(
             IncomingDocumentImportDialog(
                 preview = preview,
                 onConfirm = viewModel::importPreviewedDocument,
-                onDismiss = viewModel::dismissDocumentImportPreview
+                onDismiss = viewModel::dismissDocumentImportPreview,
+                onEdlFrameRateSelected = viewModel::changeEdlFrameRate,
+                frameRateChangeEnabled = actionsEnabled
             )
         }
 
@@ -578,10 +582,13 @@ fun ProjectListScreen(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun IncomingDocumentImportDialog(
     preview: IncomingDocumentImportPreview,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    onEdlFrameRateSelected: (TimelineTimebase) -> Unit,
+    frameRateChangeEnabled: Boolean,
 ) {
     val accent = when (preview.status) {
         IncomingDocumentImportStatus.READY,
@@ -618,6 +625,28 @@ private fun IncomingDocumentImportDialog(
                 )
                 preview.details.forEach { detail ->
                     DocumentReportLine(text = detail, color = LocalClearCutColors.current.text)
+                }
+                // An EDL doesn't say what rate it was cut at, so the rate it was read at can
+                // be changed here and the preview reads it again before anything is imported.
+                preview.edlFrameRate?.let { selected ->
+                    Text(
+                        text = stringResource(R.string.project_document_edl_frame_rate),
+                        color = LocalClearCutColors.current.text,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TimelineImportEngine.EDL_FRAME_RATE_CHOICES.forEach { rate ->
+                            ClearCutFilterChip(
+                                text = rate.frameRateLabel,
+                                selected = rate == selected,
+                                onClick = { onEdlFrameRateSelected(rate) },
+                                enabled = frameRateChangeEnabled
+                            )
+                        }
+                    }
                 }
                 preview.warnings.forEach { warning ->
                     DocumentReportLine(text = warning, color = ClearCutAccents.Yellow)

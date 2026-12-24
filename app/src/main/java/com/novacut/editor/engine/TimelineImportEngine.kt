@@ -88,11 +88,16 @@ class TimelineImportEngine @Inject constructor(
         LIMITED("Limited", "Cut decisions only. Effects, transitions, and overlays may not be imported."),
     }
 
-    /** Read, parse, probe media, and produce a non-mutating import preview. */
+    /**
+     * Read, parse, probe media, and produce a non-mutating import preview. An EDL doesn't
+     * record its frame rate, so its colon timecode is counted at [edlTimebase]; drop-frame
+     * timecode names 29.97 or 59.94 on its own.
+     */
     suspend fun import(
         uri: Uri,
         format: Format? = null,
         mediaRelocation: Map<String, Uri> = emptyMap(),
+        edlTimebase: TimelineTimebase = TimelineTimebase(30),
     ): ImportResult = withContext(Dispatchers.IO) {
         val detected = format ?: detectFormat(uri) ?: return@withContext ImportResult(
             warnings = listOf("Unknown file format"),
@@ -106,6 +111,7 @@ class TimelineImportEngine @Inject constructor(
             format = detected,
             mediaRelocation = mediaRelocation,
             probeMedia = true,
+            edlTimebase = edlTimebase,
         )
     }
 
@@ -116,11 +122,12 @@ class TimelineImportEngine @Inject constructor(
         mediaRelocation: Map<String, Uri> = emptyMap(),
         probeMedia: Boolean = false,
         uriParser: (String) -> Uri? = Uri::parse,
+        edlTimebase: TimelineTimebase = TimelineTimebase(30),
     ): ImportResult {
         val parsed = when (format) {
             Format.OTIO -> timelineExchangeEngine.importFromOtio(raw, uriParser)
             Format.FCPXML -> timelineExchangeEngine.importFromFcpxml(raw, uriParser)
-            Format.EDL -> timelineExchangeEngine.importFromEdl(raw, TimelineTimebase(30), uriParser)
+            Format.EDL -> timelineExchangeEngine.importFromEdl(raw, edlTimebase, uriParser)
             Format.EDIT_DECISION_JSON -> timelineExchangeEngine.importFromEditDecisionJson(raw, uriParser)
         }
         return preview(parsed, format, mediaRelocation, probeMedia)
@@ -330,8 +337,20 @@ class TimelineImportEngine @Inject constructor(
             Format.EDIT_DECISION_JSON -> 25_000_000L
         }
 
-    private companion object {
-        val BUNDLE_TREE_COLUMNS = arrayOf(
+    companion object {
+        /** Rates offered for reading an EDL, whose file never says which one it was cut at. */
+        val EDL_FRAME_RATE_CHOICES: List<TimelineTimebase> = listOf(
+            TimelineTimebase.NTSC_23_976,
+            TimelineTimebase(24),
+            TimelineTimebase(25),
+            TimelineTimebase.NTSC_29_97,
+            TimelineTimebase(30),
+            TimelineTimebase(50),
+            TimelineTimebase.NTSC_59_94,
+            TimelineTimebase(60),
+        )
+
+        private val BUNDLE_TREE_COLUMNS = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
