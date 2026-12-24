@@ -17,6 +17,7 @@ LOCK_PATH = ROOT / "third_party" / "ffmpeg-kit-next" / "native-lock.json"
 REPORT_DIR = ROOT / "app" / "build" / "reports" / "native-sbom"
 BLOCKING_SEVERITIES = {"HIGH", "CRITICAL"}
 RESOLVED_STATUSES = {"not_affected", "fixed"}
+COMPONENT_REVIEW_RESULTS = {"advisories_recorded", "none_known"}
 REQUIRED_REACHABLE_CVES = {
     "CVE-2026-64830",
     "CVE-2026-65703",
@@ -127,6 +128,7 @@ def validate(lock: dict, root: Path = ROOT, today: dt.date | None = None) -> Non
     if not components or any(not item.get("name") or not item.get("version") for item in components):
         raise ValueError("native component inventory is incomplete")
     current = today or dt.date.today()
+    validate_component_reviews(lock, current)
     source_review_until = dt.date.fromisoformat(source["reviewUntil"])
     security_review_until = dt.date.fromisoformat(security["reviewUntil"])
     if source_review_until < current or security_review_until < current:
@@ -200,6 +202,35 @@ def validate(lock: dict, root: Path = ROOT, today: dt.date | None = None) -> Non
             )
 
 
+def validate_component_reviews(lock: dict, current: dt.date) -> None:
+    """Every bundled component carries a dated advisory review.
+
+    A review either says advisories are recorded for the component (and at least one
+    advisory names it) or that none were known on the review date. Either way it lapses
+    at its reviewUntil, so a library can't fall behind a published fix unnoticed.
+    """
+    advisories = lock.get("advisories", [])
+    names = {item.get("name") for item in lock.get("components", [])}
+    recorded = {advisory.get("component") for advisory in advisories}
+    unknown = sorted(str(name) for name in recorded - names)
+    if unknown:
+        raise ValueError(f"native advisories name components the lock does not list: {', '.join(unknown)}")
+    for item in lock.get("components", []):
+        name = item["name"]
+        review = item.get("advisoryReview") or {}
+        result = review.get("result")
+        if result not in COMPONENT_REVIEW_RESULTS or not review.get("reviewedOn") or not review.get("reviewUntil"):
+            raise ValueError(f"native component has no advisory review: {name}")
+        reviewed_on = dt.date.fromisoformat(review["reviewedOn"])
+        review_until = dt.date.fromisoformat(review["reviewUntil"])
+        if reviewed_on > current or review_until < current:
+            raise ValueError(f"native component advisory review expired: {name}")
+        if result == "advisories_recorded" and name not in recorded:
+            raise ValueError(f"native component review cites advisories the lock does not record: {name}")
+        if result == "none_known" and name in recorded:
+            raise ValueError(f"native component review says none known but advisories are recorded: {name}")
+
+
 def cyclonedx(lock: dict) -> dict:
     components = []
     for item in lock["components"]:
@@ -270,13 +301,43 @@ def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def self_test(lock: dict) -> None:
-    validate(lock)
+def passing_copy(lock: dict, today: dt.date) -> dict:
+    """The lock with every review window open on [today] and every advisory resolved."""
+    clean = copy.deepcopy(lock)
+    horizon = (today + dt.timedelta(days=30)).isoformat()
+    clean["source"]["reviewUntil"] = horizon
+    clean["security"]["reviewUntil"] = horizon
+    for advisory in clean["advisories"]:
+        advisory["reviewUntil"] = horizon
+        if advisory["status"].lower() not in RESOLVED_STATUSES:
+            advisory["status"] = "fixed"
+    for item in clean["components"]:
+        review = item.get("advisoryReview")
+        if review:
+            review["reviewedOn"] = today.isoformat()
+            review["reviewUntil"] = horizon
+    return clean
+
+
+def expect_rejected(lock: dict, today: dt.date, message: str, label: str) -> None:
+    try:
+        validate(lock, today=today)
+    except ValueError as error:
+        if message not in str(error):
+            raise
+        return
+    raise AssertionError(f"{label} was accepted")
+
+
+def self_test(lock: dict, today: dt.date | None = None) -> None:
+    today = today or dt.date.today()
+    lock = passing_copy(lock, today)
+    validate(lock, today=today)
     affected = copy.deepcopy(lock)
     affected_id = sorted(REQUIRED_REACHABLE_CVES)[0]
     next(item for item in affected["advisories"] if item["id"] == affected_id)["status"] = "affected"
     try:
-        validate(affected)
+        validate(affected, today=today)
         raise AssertionError("affected HIGH advisory was accepted")
     except ValueError as error:
         if "unresolved HIGH" not in str(error):
@@ -285,7 +346,7 @@ def self_test(lock: dict) -> None:
     stale["source"]["reviewUntil"] = "2000-01-01"
     stale["security"]["reviewUntil"] = "2000-01-01"
     try:
-        validate(stale)
+        validate(stale, today=today)
         raise AssertionError("expired advisory review was accepted")
     except ValueError as error:
         if "review expired" not in str(error):
@@ -293,7 +354,7 @@ def self_test(lock: dict) -> None:
     missing_reachability = copy.deepcopy(lock)
     missing_reachability["security"]["reachability"].pop("CVE-2026-64832")
     try:
-        validate(missing_reachability)
+        validate(missing_reachability, today=today)
         raise AssertionError("missing native reachability decision was accepted")
     except ValueError as error:
         if "reachability decision missing" not in str(error):
@@ -301,7 +362,7 @@ def self_test(lock: dict) -> None:
     contradictory_reachability = copy.deepcopy(lock)
     contradictory_reachability["build"]["command"] += " --enable-nvdec"
     try:
-        validate(contradictory_reachability)
+        validate(contradictory_reachability, today=today)
         raise AssertionError("contradictory native reachability was accepted")
     except ValueError as error:
         if "contradicts build flags" not in str(error):
@@ -311,11 +372,23 @@ def self_test(lock: dict) -> None:
         item for item in missing["advisories"] if item["id"] != affected_id
     ]
     try:
-        validate(missing)
+        validate(missing, today=today)
         raise AssertionError("missing required advisory was accepted")
     except ValueError as error:
         if "required native advisory missing" not in str(error):
             raise
+    unreviewed = copy.deepcopy(lock)
+    unreviewed_name = next(item for item in unreviewed["components"] if item["name"] == "cpu-features")
+    unreviewed_name.pop("advisoryReview", None)
+    expect_rejected(unreviewed, today, "has no advisory review", "component with no advisory review")
+    lapsed = copy.deepcopy(lock)
+    next(item for item in lapsed["components"] if item["name"] == "libpng")["advisoryReview"]["reviewUntil"] = (
+        today - dt.timedelta(days=1)
+    ).isoformat()
+    expect_rejected(lapsed, today, "advisory review expired", "lapsed component review")
+    silent = copy.deepcopy(lock)
+    silent["advisories"] = [item for item in silent["advisories"] if item["component"] != "OpenH264"]
+    expect_rejected(silent, today, "cites advisories the lock does not record", "review citing missing advisories")
     with tempfile.TemporaryDirectory() as directory:
         first = Path(directory) / "first.json"
         second = Path(directory) / "second.json"

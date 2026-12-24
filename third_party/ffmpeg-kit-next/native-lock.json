@@ -31,105 +31,188 @@
       "version": "8.1.0",
       "commit": "3e223118e6e8fb6208693ecf3952e77cd096f587",
       "purl": "pkg:github/arthenica/ffmpeg-kit-next@3e223118e6e8fb6208693ecf3952e77cd096f587",
-      "license": "LGPL-3.0-or-later"
+      "license": "LGPL-3.0-or-later",
+      "advisoryReview": {
+        "result": "none_known",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24",
+        "notes": "No advisory found for the wrapper (NVD keyword search, 2026)."
+      }
     },
     {
       "name": "FFmpeg",
       "version": "8.1.2",
       "commit": "38b88335f99e76ed89ff3c93f877fdefce736c13",
       "purl": "pkg:generic/ffmpeg@8.1.2",
-      "license": "LGPL-3.0-or-later"
+      "license": "LGPL-3.0-or-later",
+      "advisoryReview": {
+        "result": "advisories_recorded",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24"
+      }
     },
     {
       "name": "OpenH264",
       "version": "2.3.1",
       "commit": "0a48f4d2e9be2abb4fb01b4c3be83cf44ce91a6e",
       "purl": "pkg:github/cisco/openh264@0a48f4d2e9be2abb4fb01b4c3be83cf44ce91a6e",
-      "license": "BSD-2-Clause"
+      "license": "BSD-2-Clause",
+      "advisoryReview": {
+        "result": "advisories_recorded",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24"
+      }
     },
     {
       "name": "libass",
       "version": "0.17.4",
       "commit": "bbb3c7f1570a4a021e52683f3fbdf74fe492ae84",
       "purl": "pkg:generic/libass@0.17.4",
-      "license": "ISC"
+      "license": "ISC",
+      "advisoryReview": {
+        "result": "advisories_recorded",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24"
+      }
     },
     {
       "name": "cpu-features",
       "version": "0.11.0",
       "commit": "81d13c49649f0714dd41fb56bb246398b6584085",
       "purl": "pkg:github/google/cpu_features@81d13c49649f0714dd41fb56bb246398b6584085",
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "advisoryReview": {
+        "result": "none_known",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24",
+        "notes": "No advisory found (NVD keyword search, 2026)."
+      }
     },
     {
       "name": "expat",
       "version": "2.8.1",
       "commit": "c7ffbf3879f6aef7a7b020ef84ddb4ee00222b19",
       "purl": "pkg:github/libexpat/libexpat@c7ffbf3879f6aef7a7b020ef84ddb4ee00222b19",
-      "license": "MIT"
+      "license": "MIT",
+      "advisoryReview": {
+        "result": "advisories_recorded",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24"
+      }
     },
     {
       "name": "fontconfig",
       "version": "2.18.1",
       "commit": "d87ec67db56518e9e9c36ff38f151dfc9b728b2e",
       "purl": "pkg:github/arthenica/fontconfig@d87ec67db56518e9e9c36ff38f151dfc9b728b2e",
-      "license": "MIT"
+      "license": "MIT",
+      "advisoryReview": {
+        "result": "none_known",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24",
+        "notes": "CVE-2026-34085 was fixed in 2.17.1, before the pinned 2.18.1. Nothing newer found on NVD."
+      }
     },
     {
       "name": "freetype",
       "version": "2.14.3",
       "commit": "0a0221a1347e2f1e07c395263540026e9a0aa7c7",
       "purl": "pkg:github/freetype/freetype@0a0221a1347e2f1e07c395263540026e9a0aa7c7",
-      "license": "FTL"
+      "license": "FTL",
+      "advisoryReview": {
+        "result": "advisories_recorded",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24"
+      }
     },
     {
       "name": "fribidi",
       "version": "1.0.16",
       "commit": "68162babff4f39c4e2dc164a5e825af93bda9983",
       "purl": "pkg:github/fribidi/fribidi@68162babff4f39c4e2dc164a5e825af93bda9983",
-      "license": "LGPL-2.1-or-later"
+      "license": "LGPL-2.1-or-later",
+      "advisoryReview": {
+        "result": "none_known",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24",
+        "notes": "No advisory found (NVD keyword search, 2026)."
+      }
     },
     {
       "name": "harfbuzz",
       "version": "14.2.1",
       "commit": "56feae4035bdd48f62ba2b8d8c16232d4d89b3a4",
       "purl": "pkg:github/harfbuzz/harfbuzz@56feae4035bdd48f62ba2b8d8c16232d4d89b3a4",
-      "license": "MIT"
+      "license": "MIT",
+      "advisoryReview": {
+        "result": "advisories_recorded",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24"
+      }
     },
     {
       "name": "libiconv",
       "version": "1.17",
       "commit": "4b9c27bec873392533dd3ef309cd62962a644e18",
       "purl": "pkg:github/arthenica/libiconv@4b9c27bec873392533dd3ef309cd62962a644e18",
-      "license": "LGPL-2.1-or-later"
+      "license": "LGPL-2.1-or-later",
+      "advisoryReview": {
+        "result": "none_known",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24",
+        "notes": "No advisory found (NVD keyword search, 2026)."
+      }
     },
     {
       "name": "libjxl",
       "version": "0.11.2",
       "commit": "332feb17d17311c748445f7ee75c4fb55cc38530",
       "purl": "pkg:github/libjxl/libjxl@332feb17d17311c748445f7ee75c4fb55cc38530",
-      "license": "BSD-3-Clause"
+      "license": "BSD-3-Clause",
+      "advisoryReview": {
+        "result": "advisories_recorded",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24"
+      }
     },
     {
       "name": "libpng",
       "version": "1.6.58",
       "commit": "3061454d980de7d53608f594194cfac722721d2a",
       "purl": "pkg:github/glennrp/libpng@3061454d980de7d53608f594194cfac722721d2a",
-      "license": "Libpng"
+      "license": "Libpng",
+      "advisoryReview": {
+        "result": "none_known",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24",
+        "notes": "Every 2026 libpng advisory on NVD was fixed by 1.6.57 or concerns another project or the 1.8 branch."
+      }
     },
     {
       "name": "libuuid",
       "version": "1.0.3",
       "commit": "16cb58d558844045f217d4ee416f931fc1b03794",
       "purl": "pkg:github/arthenica/libuuid@16cb58d558844045f217d4ee416f931fc1b03794",
-      "license": "BSD-3-Clause"
+      "license": "BSD-3-Clause",
+      "advisoryReview": {
+        "result": "none_known",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24",
+        "notes": "No advisory found (NVD keyword search, 2026)."
+      }
     },
     {
       "name": "Android NDK libc++",
       "version": "27.3.13750724",
       "commit": "NOASSERTION",
       "purl": "pkg:generic/android-ndk-libcxx@27.3.13750724",
-      "license": "Apache-2.0-with-LLVM-exception"
+      "license": "Apache-2.0-with-LLVM-exception",
+      "advisoryReview": {
+        "result": "none_known",
+        "reviewedOn": "2026-12-24",
+        "reviewUntil": "2027-03-24",
+        "notes": "No libc++ advisory found on NVD for 2026."
+      }
     }
   ],
   "security": {
@@ -170,6 +253,14 @@
         ],
         "reviewedOn": "2026-08-12",
         "evidence": "The shipped Android recipe enables MediaCodec decoding but contains no CUDA or NVDEC configure flag; the advisory's libavcodec/nvdec.c path is not built into this artifact."
+      },
+      "CVE-2026-113679": {
+        "status": "not_reachable",
+        "requiredAbsentBuildFlags": [
+          "-Dwasm=enabled"
+        ],
+        "reviewedOn": "2026-12-24",
+        "evidence": "scripts/android/harfbuzz.sh at ffmpeg-kit-next 3e223118e6e8fb6208693ecf3952e77cd096f587 configures HarfBuzz with -Dwasm=disabled, so the experimental WebAssembly shaper is not compiled."
       }
     }
   },
@@ -305,6 +396,391 @@
       "rationale": "The shipped Android artifact does not build the NVIDIA NVDEC hardware-decoder path; the exact absent configure flags and review evidence are recorded under security.reachability.",
       "reviewUntil": "2026-10-31",
       "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-64832",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-61626",
+      "component": "libass",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "0.17.5",
+      "rationale": "libass 0.17.4 is in the affected range (out-of-bounds bit clears for negative Matroska ReadOrder values). It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://github.com/libass/libass/security/advisories/GHSA-5gf7-wjfm-vmvm",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-61627",
+      "component": "libass",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "0.17.5",
+      "rationale": "libass 0.17.4 is in the affected range (out-of-bounds read and write in wrap_lines_measure). It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://github.com/libass/libass/security/advisories/GHSA-pjjp-65r7-ppgm",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2025-27091",
+      "component": "OpenH264",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.6.0",
+      "rationale": "OpenH264 2.3.1 is in the affected range (heap overflow in the decoding functions). FFmpeg's built-in H.264 decoder takes precedence and the app never selects libopenh264, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://github.com/cisco/openh264/security/advisories/GHSA-m99q-5j7x-7m9x",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-50811",
+      "component": "freetype",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "upstream commit 5a280ecde6f324de0d226261036e736e0cb49a71",
+      "rationale": "FreeType 2.14.3 is named by the advisory (out-of-bounds read in TT_Get_Var_Design). The fix is an upstream commit with no release yet. FreeType is only used by libass. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-50811",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-158231",
+      "component": "libjxl",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "0.13.0",
+      "rationale": "libjxl 0.11.2 is in the affected range (0.7.0 through 0.12.0; decoder state not reset across frames). FFmpeg's libjxl decoder is built in. The app decodes images through Media3, not FFmpeg, so no known path hands it a JPEG XL file, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-158231",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-113679",
+      "component": "harfbuzz",
+      "severity": "HIGH",
+      "status": "not_affected",
+      "fixedVersion": "14.6.1",
+      "rationale": "The flaw is in HarfBuzz's experimental WebAssembly shaper. ffmpeg-kit-next's Android recipe builds HarfBuzz with -Dwasm=disabled, so that code is not in the artifact.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-113679",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-113680",
+      "component": "harfbuzz",
+      "severity": "MEDIUM",
+      "status": "not_affected",
+      "fixedVersion": "14.6.1",
+      "rationale": "The flaw is in HarfBuzz's experimental WebAssembly shaper host imports. ffmpeg-kit-next's Android recipe builds HarfBuzz with -Dwasm=disabled, so that code is not in the artifact.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-113680",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-124317",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.11.0",
+      "rationale": "Expat 2.8.1 predates the fix in 2.11.0. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-124317",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-128241",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.11.0",
+      "rationale": "Expat 2.8.1 predates the fix in 2.11.0. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-128241",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-134703",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.11.0",
+      "rationale": "Expat 2.8.1 predates the fix in 2.11.0. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-134703",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-113351",
+      "component": "expat",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.10.0",
+      "rationale": "Expat 2.8.1 predates the fix in 2.10.0. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-113351",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-115506",
+      "component": "expat",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.10.0",
+      "rationale": "Expat 2.8.1 predates the fix in 2.10.0. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-115506",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-117610",
+      "component": "expat",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.10.0",
+      "rationale": "Expat 2.8.1 predates the fix in 2.10.0. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-117610",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-118370",
+      "component": "expat",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.10.0",
+      "rationale": "Expat 2.8.1 predates the fix in 2.10.0. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-118370",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-102633",
+      "component": "expat",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.9.0",
+      "rationale": "Expat 2.8.1 predates the fix in 2.9.0. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-102633",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-77214",
+      "component": "expat",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.9.0",
+      "rationale": "Expat 2.8.1 predates the fix in 2.9.0. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-77214",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-93990",
+      "component": "expat",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.8.5",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.5. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-93990",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-66046",
+      "component": "expat",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.8.4",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.4. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-66046",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-76641",
+      "component": "expat",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.8.4",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.4. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-76641",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-76957",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.4",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.4. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-76957",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-76956",
+      "component": "expat",
+      "severity": "HIGH",
+      "status": "affected",
+      "fixedVersion": "2.8.4",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.4. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-76956",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-72522",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.3",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.3. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-72522",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-50219",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-50219",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56131",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56131",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56132",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56132",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56403",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56403",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56404",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56404",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56405",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56405",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56406",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56406",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56407",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56407",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56408",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56408",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56409",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56409",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56410",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56410",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56411",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56411",
+      "disabledComponents": []
+    },
+    {
+      "id": "CVE-2026-56412",
+      "component": "expat",
+      "severity": "MEDIUM",
+      "status": "affected",
+      "fixedVersion": "2.8.2",
+      "rationale": "Expat 2.8.1 predates the fix in 2.8.2. fontconfig uses Expat to read its configuration when libass starts. It is only reached through FFmpeg's subtitles filter, and no app code path builds one, but the library ships in the AAR until the AAR is rebuilt without it.",
+      "reviewUntil": "2027-03-24",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-56412",
       "disabledComponents": []
     }
   ]
