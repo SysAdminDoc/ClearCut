@@ -347,7 +347,6 @@ fun Timeline(
     waveforms: Map<String, List<Float>> = emptyMap(),
     onClipSelected: (String?, String?) -> Unit,
     onTextOverlaySelected: (String) -> Unit = {},
-    onAddTextOverlay: () -> Unit = {},
     onPlayheadMoved: (Long) -> Unit,
     selectedTimelineRange: TimelineRange? = null,
     isRangeSelectionMode: Boolean = false,
@@ -544,7 +543,8 @@ fun Timeline(
     val currentTextOverlays by rememberUpdatedState(textOverlays)
     val currentOnClipSelected by rememberUpdatedState(onClipSelected)
     val currentOnTextOverlaySelected by rememberUpdatedState(onTextOverlaySelected)
-    val currentOnAddTextOverlay by rememberUpdatedState(onAddTextOverlay)
+    // The caption a first tap picked; a second tap on it opens the editor.
+    var selectedTextOverlayId by remember { mutableStateOf<String?>(null) }
     val currentOnPlayheadMoved by rememberUpdatedState(onPlayheadMoved)
     val currentSelectedTimelineRange by rememberUpdatedState(selectedTimelineRange)
     val currentIsRangeSelectionMode by rememberUpdatedState(isRangeSelectionMode)
@@ -1623,18 +1623,17 @@ fun Timeline(
                                             if (ppm < 0.001f) return@detectTapGestures
                                             val tappedMs = currentScrollOffsetMs + (offset.x / ppm).toLong()
                                             if (track.type == TrackType.TEXT) {
-                                                val overlay = currentTextOverlays.lastOrNull {
-                                                    tappedMs >= it.startTimeMs && tappedMs < it.endTimeMs
-                                                }
                                                 currentOnClipSelected(null, null)
-                                                if (overlay == null) {
-                                                    currentOnAddTextOverlay()
-                                                } else {
-                                                    currentOnTextOverlaySelected(overlay.id)
+                                                val textTrackLocked = currentTracks.firstOrNull { it.id == track.id }?.isLocked ?: track.isLocked
+                                                when (val tap = textLaneTap(tappedMs, currentTextOverlays, selectedTextOverlayId, textTrackLocked)) {
+                                                    TextLaneTap.MovePlayhead -> selectedTextOverlayId = null
+                                                    is TextLaneTap.Select -> selectedTextOverlayId = tap.overlayId
+                                                    is TextLaneTap.Edit -> currentOnTextOverlaySelected(tap.overlayId)
                                                 }
                                                 currentOnPlayheadMoved(tappedMs.coerceIn(0L, currentTotalDurationMs))
                                                 return@detectTapGestures
                                             }
+                                            selectedTextOverlayId = null
                                             val trackClips = currentTracks.firstOrNull { it.id == track.id }?.clips ?: return@detectTapGestures
                                             val clip = trackClips.firstOrNull {
                                                 it.containsTimelinePosition(tappedMs, track.effectiveTimelineOffsetMs(it))
@@ -1672,13 +1671,21 @@ fun Timeline(
                                         val startPx = (overlay.startTimeMs - scrollOffsetMs) * pixelsPerMs
                                         val widthPx = ((overlay.endTimeMs - overlay.startTimeMs) * pixelsPerMs).coerceAtLeast(1f)
                                         if (startPx + widthPx >= 0f && startPx <= timelineWidthPx) {
+                                            val isSelectedText = overlay.id == selectedTextOverlayId
                                             Box(
                                                 modifier = Modifier
                                                     .offset(x = with(density) { startPx.toDp() })
                                                     .size(width = with(density) { widthPx.toDp() }, height = 16.dp)
+                                                    .testTag(ClearCutTestTags.TIMELINE_TEXT_PREFIX + overlay.id)
+                                                    .semantics { selected = isSelectedText }
                                                     .padding(vertical = 3.dp)
                                                     .clip(RoundedCornerShape(2.dp))
-                                                    .background(trackColor.copy(alpha = 0.78f))
+                                                    .background(trackColor.copy(alpha = if (isSelectedText) 1f else 0.78f))
+                                                    .border(
+                                                        if (isSelectedText) 1.5.dp else 0.dp,
+                                                        if (isSelectedText) semanticColors.text else Color.Transparent,
+                                                        RoundedCornerShape(2.dp),
+                                                    )
                                             )
                                         }
                                     }
@@ -1708,13 +1715,14 @@ fun Timeline(
                             } else {
                                 track.clips.isEmpty()
                             }
-                            if (trackIsEmpty && track.type != TrackType.TEXT) {
+                            if (trackIsEmpty) {
                                 Text(
                                     text = stringResource(
-                                        if (isCompactTimeline) {
-                                            R.string.timeline_track_empty_compact
-                                        } else {
-                                            R.string.timeline_track_empty
+                                        when {
+                                            track.type == TrackType.TEXT && isCompactTimeline -> R.string.timeline_text_track_empty_compact
+                                            track.type == TrackType.TEXT -> R.string.timeline_text_track_empty
+                                            isCompactTimeline -> R.string.timeline_track_empty_compact
+                                            else -> R.string.timeline_track_empty
                                         }
                                     ),
                                     color = semanticColors.subtext,
@@ -1732,15 +1740,22 @@ fun Timeline(
                                     val startPx = (overlay.startTimeMs - scrollOffsetMs) * pixelsPerMs
                                     val widthPx = ((overlay.endTimeMs - overlay.startTimeMs) * pixelsPerMs).coerceAtLeast(1f)
                                     if (startPx + widthPx >= 0f && startPx <= timelineWidthPx) {
+                                        val isSelectedText = overlay.id == selectedTextOverlayId
                                         Box(
                                             modifier = Modifier
                                                 .offset(x = with(density) { startPx.toDp() })
                                                 .width(with(density) { widthPx.toDp() })
                                                 .fillMaxHeight()
+                                                .testTag(ClearCutTestTags.TIMELINE_TEXT_PREFIX + overlay.id)
+                                                .semantics { selected = isSelectedText }
                                                 .padding(vertical = 4.dp)
                                                 .clip(RoundedCornerShape(Radius.xs))
-                                                .background(trackColor.copy(alpha = 0.24f))
-                                                .border(1.dp, trackColor.copy(alpha = 0.62f), RoundedCornerShape(Radius.xs))
+                                                .background(trackColor.copy(alpha = if (isSelectedText) 0.42f else 0.24f))
+                                                .border(
+                                                    if (isSelectedText) 2.dp else 1.dp,
+                                                    trackColor.copy(alpha = if (isSelectedText) 1f else 0.62f),
+                                                    RoundedCornerShape(Radius.xs),
+                                                )
                                                 .padding(horizontal = 6.dp, vertical = 3.dp),
                                             contentAlignment = Alignment.CenterStart
                                         ) {

@@ -1142,7 +1142,6 @@ fun EditorScreen(
                         waveforms = if (viewModel.showWaveforms) state.waveforms else emptyMap(),
                         onClipSelected = viewModel::selectClip,
                         onTextOverlaySelected = viewModel::editTextOverlay,
-                        onAddTextOverlay = viewModel::showTextEditor,
                         onPlayheadMoved = viewModel::seekTo,
                         onZoomChanged = viewModel::setZoomLevel,
                         onScrollChanged = viewModel::setScrollOffset,

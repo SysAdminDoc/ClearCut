@@ -1,6 +1,7 @@
 package com.novacut.editor.ui.editor
 
 import com.novacut.editor.model.Clip
+import com.novacut.editor.model.TextOverlay
 import kotlin.math.abs
 
 internal const val ACCESSIBILITY_NUDGE_MS = 100L
@@ -21,6 +22,31 @@ internal fun dispatchTimelineClipLongPress(
     }
     onToggleMultiSelect(clipId)
     return TimelineClipLongPressResult.TOGGLED_MULTI_SELECT
+}
+
+internal sealed interface TextLaneTap {
+    data object MovePlayhead : TextLaneTap
+    data class Select(val overlayId: String) : TextLaneTap
+    data class Edit(val overlayId: String) : TextLaneTap
+}
+
+/**
+ * What a tap on the text lane does. Subtitles sit edge to edge, so a stray touch used
+ * to open an editor over the timeline, and a tap on empty lane started a new title:
+ * now the first tap on a caption only selects it, a second tap on the selected one
+ * opens it, and anywhere else only moves the playhead. New titles come from Text >
+ * Add Text. A locked text track only moves the playhead.
+ */
+internal fun textLaneTap(
+    tappedMs: Long,
+    overlays: List<TextOverlay>,
+    selectedOverlayId: String?,
+    trackLocked: Boolean = false,
+): TextLaneTap {
+    if (trackLocked) return TextLaneTap.MovePlayhead
+    val hit = overlays.lastOrNull { tappedMs >= it.startTimeMs && tappedMs < it.endTimeMs }
+        ?: return TextLaneTap.MovePlayhead
+    return if (hit.id == selectedOverlayId) TextLaneTap.Edit(hit.id) else TextLaneTap.Select(hit.id)
 }
 
 internal fun findSnapTarget(positionMs: Long, targets: List<Long>, thresholdMs: Long): Long? {

@@ -42,6 +42,7 @@ object ClearCutTestTags {
     const val TRACK_OFFSET_INPUT = "timeline.track.offset.input"
     const val CLIP_AUDIO_SYNC_OFFSET_INPUT = "timeline.clip.audio-sync-offset.input"
     const val TIMELINE_CLIP_PREFIX = "timeline.clip."
+    const val TIMELINE_TEXT_PREFIX = "timeline.text."
 
     const val MEDIA_PICKER_SHEET = "mediaPicker.sheet"
     const val MEDIA_PICKER_CLOSE = "mediaPicker.close"

@@ -16,6 +16,7 @@
 - Whisper and the other on-device models no longer close the app on phones whose chip has SME without SME2 (Snapdragon 8 Gen 5 and 8 Elite Gen 5). ONNX Runtime's fastest math kernels run instructions those chips don't have, so ClearCut spots them and turns those kernels off. A phone where ONNX Runtime has crashed natively before gets the same safe path on its next start.
 - The crash notice after a native crash now says which signal and library it was ("SIGILL in libonnxruntime.so") and the issue text it copies carries the top frames of the crashing thread, without install paths.
 - 25 and 50 fps are now offered for new projects in Settings and in the export sheet. Opening a project starts its export at the project's own frame rate, so a 25 fps edit doesn't render at 30 because of the Settings default.
+- Tapping the subtitle track no longer opens an editor by accident. The first tap on a caption selects it, a second tap opens it, and a tap anywhere else only moves the playhead. New text comes from Text, then Add Text, and an empty text track says so. The selected caption shows up even on a collapsed text track, and a locked text track leaves its captions alone.
 
 ## v3.82.0
 

@@ -2877,6 +2877,8 @@
     <string name="timeline_hidden_short">Hidden</string>
     <string name="timeline_track_empty">No clips on this track yet</string>
     <string name="timeline_track_empty_compact">No clips yet</string>
+    <string name="timeline_text_track_empty">No text yet. Add some from Text, then Add Text</string>
+    <string name="timeline_text_track_empty_compact">No text yet</string>
     <string name="timeline_toggle_visibility">Toggle track visibility</string>
     <string name="timeline_toggle_mute">Toggle track mute</string>
     <string name="timeline_toggle_lock">Toggle track lock</string>

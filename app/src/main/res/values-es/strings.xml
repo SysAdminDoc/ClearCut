@@ -2670,6 +2670,8 @@
     <string name="timeline_hidden_short">Oculto</string>
     <string name="timeline_track_empty">Aún no hay clips en esta pista</string>
     <string name="timeline_track_empty_compact">Aún no hay clips</string>
+    <string name="timeline_text_track_empty">Aún no hay texto. Añádelo desde Texto y luego Agregar texto</string>
+    <string name="timeline_text_track_empty_compact">Aún no hay texto</string>
     <string name="timeline_toggle_visibility">Alternar visibilidad de la pista</string>
     <string name="timeline_toggle_mute">Alternar silenciar pista</string>
     <string name="timeline_toggle_lock">Alternar bloqueo de pista</string>
