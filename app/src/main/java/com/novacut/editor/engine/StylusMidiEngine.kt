@@ -110,23 +110,28 @@ class StylusMidiEngine @Inject constructor(
             val cc = msg[offset + 1].toInt() and 0x7F
             val value = msg[offset + 2].toInt() and 0x7F
             val l = listener ?: return
-            handler.post {
-                when (cc) {
-                    1 -> {
-                        // Absolute shuttle: 64 = center, 0 = full reverse, 127 = full forward.
-                        val speed = ((value - 64) / 63f).coerceIn(-1f, 1f)
-                        if (abs(speed) < 0.02f) l.onShuttle(0f) else l.onShuttle(speed)
-                    }
-                    2 -> l.onJog(if (value < 64) 1 else -1)
-                    64 -> if (value >= 64) l.onTransport(Transport.PLAY)
-                    65 -> if (value >= 64) l.onTransport(Transport.STOP)
-                    66 -> if (value >= 64) l.onTransport(Transport.PREV)
-                    67 -> if (value >= 64) l.onTransport(Transport.NEXT)
-                    68 -> if (value >= 64) l.onMark()
-                }
-            }
+            handler.post { dispatchControlChange(cc, value, l) }
         }
     }
 
-    companion object { private const val TAG = "StylusMidiEngine" }
+    companion object {
+        private const val TAG = "StylusMidiEngine"
+
+        /** Delivers one MIDI control change ([cc], [value] 0..127) to [l]. */
+        internal fun dispatchControlChange(cc: Int, value: Int, l: Listener) {
+            when (cc) {
+                1 -> {
+                    // Absolute shuttle: 64 = center, 0 = full reverse, 127 = full forward.
+                    val speed = ((value - 64) / 63f).coerceIn(-1f, 1f)
+                    if (abs(speed) < 0.02f) l.onShuttle(0f) else l.onShuttle(speed)
+                }
+                2 -> l.onJog(if (value < 64) 1 else -1)
+                64 -> if (value >= 64) l.onTransport(Transport.PLAY)
+                65 -> if (value >= 64) l.onTransport(Transport.STOP)
+                66 -> if (value >= 64) l.onTransport(Transport.PREV)
+                67 -> if (value >= 64) l.onTransport(Transport.NEXT)
+                68 -> if (value >= 64) l.onMark()
+            }
+        }
+    }
 }

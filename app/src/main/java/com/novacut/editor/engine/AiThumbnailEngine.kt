@@ -148,7 +148,11 @@ class AiThumbnailEngine @Inject constructor(
         val px = IntArray(w * h)
         scaled.getPixels(px, 0, w, 0, 0, w, h)
         if (scaled !== bmp) scaled.recycleSafely()
+        return scorePixels(px, w, h)
+    }
 
+    /** Weighted 0..1 cover score of a [w] x [h] ARGB frame; the class comment lists the weights. */
+    internal fun scorePixels(px: IntArray, w: Int, h: Int): Float {
         // Single pass: grayscale, skin-tone fraction, edge centroid.
         val gray = FloatArray(px.size)
         var skin = 0
