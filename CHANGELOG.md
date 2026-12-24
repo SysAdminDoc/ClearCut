@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Auto Captions now keep what Whisper already worked out for each 30-second stretch, so every new word costs one pass of the decoder instead of a pass over the whole caption so far. In a test on a PC it wrote exactly the same words in about a quarter of the time with the English model and a third with the multilingual one. New downloads get the faster decoder. If you downloaded a captions model before this, remove it in Settings and download it again to switch. The old one keeps working until you do.
 - ClearCut now speaks Simplified Chinese. Pick it for ClearCut under Android 13+ per-app language settings. Most of the translation comes from zhaoyang7617-eng's fork, and the strings added since then were filled in to match.
 - If Android can't list the phone's video encoders, the export sheet now opens with every codec available and says the choice couldn't be confirmed, instead of crashing.
 - Exports now report their pace to Android's performance hint API on Android 12 and later, so the scheduler can see when an export falls behind the speed it started at. While ClearCut is in the background on Android 15 and later, the export asks for power-efficient scheduling instead. Phones without the API export exactly as before, and the diagnostic bundle says whether the hint was used and why not.

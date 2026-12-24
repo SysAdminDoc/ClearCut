@@ -9,6 +9,8 @@ import android.net.Uri
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import ai.onnxruntime.TensorInfo
+import androidx.annotation.VisibleForTesting
 import com.novacut.editor.engine.AudioDecodeBudget
 import com.novacut.editor.engine.CodecInstanceBudget
 import com.novacut.editor.engine.ModelDownloadManager
@@ -57,7 +59,10 @@ class WhisperEngine @Inject constructor(
     private inner class Installation(val model: WhisperModel) {
         val dir = File(context.filesDir, model.dirName)
         val encoderFile = File(dir, "encoder_model.onnx")
+        /** The plain decoder installs made before the merged one still have. */
         val decoderFile = File(dir, "decoder_model.onnx")
+        /** The merged decoder with an attention cache, which new downloads fetch. */
+        val cachedDecoderFile = File(dir, "decoder_model_merged.onnx")
         val vocabFile = File(dir, "vocab.json")
         val state = MutableStateFlow(
             if (hasMinimumFiles()) WhisperModelState.READY else WhisperModelState.NOT_DOWNLOADED
@@ -69,25 +74,45 @@ class WhisperEngine @Inject constructor(
 
         fun hasMinimumFiles(): Boolean =
             encoderFile.exists() && encoderFile.length() >= model.minEncoderBytes &&
-                decoderFile.exists() && decoderFile.length() >= model.minDecoderBytes &&
+                (hasMinimumBytes(cachedDecoderFile) || hasMinimumBytes(decoderFile)) &&
                 vocabFile.exists() && vocabFile.length() >= model.minVocabBytes
 
-        fun hasVerifiedFiles(): Boolean =
-            ModelDownloadManager.verifyChecksumOrDelete(
+        private fun hasMinimumBytes(decoder: File): Boolean =
+            decoder.exists() && decoder.length() >= model.minDecoderBytes
+
+        private fun verifiedCachedDecoder(): File? = cachedDecoderFile.takeIf {
+            ModelDownloadManager.verifyChecksumOrDelete(it, model.minDecoderBytes, model.cachedDecoderSha256)
+        }
+
+        private fun verifiedPlainDecoder(): File? = decoderFile.takeIf {
+            ModelDownloadManager.verifyChecksumOrDelete(it, model.minDecoderBytes, model.decoderSha256)
+        }
+
+        /**
+         * The decoder to load when the encoder and vocabulary verify too, else null. The
+         * merged decoder wins; [preferPlain] lets the device test run the old path beside it.
+         */
+        fun verifiedDecoder(preferPlain: Boolean = false): File? {
+            val encoderOk = ModelDownloadManager.verifyChecksumOrDelete(
                 file = encoderFile,
                 minimumBytes = model.minEncoderBytes,
                 expectedSha256 = model.encoderSha256,
-            ) &&
-                ModelDownloadManager.verifyChecksumOrDelete(
-                    file = decoderFile,
-                    minimumBytes = model.minDecoderBytes,
-                    expectedSha256 = model.decoderSha256,
-                ) &&
-                ModelDownloadManager.verifyChecksumOrDelete(
-                    file = vocabFile,
-                    minimumBytes = model.minVocabBytes,
-                    expectedSha256 = model.vocabSha256,
-                )
+            )
+            if (!encoderOk) return null
+            val decoder = if (preferPlain) {
+                verifiedPlainDecoder() ?: verifiedCachedDecoder()
+            } else {
+                verifiedCachedDecoder() ?: verifiedPlainDecoder()
+            } ?: return null
+            val vocabOk = ModelDownloadManager.verifyChecksumOrDelete(
+                file = vocabFile,
+                minimumBytes = model.minVocabBytes,
+                expectedSha256 = model.vocabSha256,
+            )
+            return decoder.takeIf { vocabOk }
+        }
+
+        fun hasVerifiedFiles(): Boolean = verifiedDecoder() != null
 
         /** READY when verified files are on disk, otherwise [fallback]. */
         fun settle(fallback: WhisperModelState) {
@@ -112,6 +137,10 @@ class WhisperEngine @Inject constructor(
         installation(WhisperModel.MULTILINGUAL_BASE).readOnlyProgress
 
     @Volatile private var ortEnv: OrtEnvironment? = null
+
+    /** Loads the plain decoder when both are installed, so a device test can compare the two paths. */
+    @VisibleForTesting
+    @Volatile internal var preferPlainDecoder = false
 
     companion object {
         private const val MAX_DECODE_TOKENS = 224
@@ -176,13 +205,13 @@ class WhisperEngine @Inject constructor(
                     checksumRequired = true
                 ),
                 ModelDownloadManager.ModelFile(
-                    url = "${model.baseUrl}/${model.decoderPath}",
-                    targetFile = install.decoderFile,
+                    url = "${model.baseUrl}/${model.cachedDecoderPath}",
+                    targetFile = install.cachedDecoderFile,
                     minimumBytes = model.minDecoderBytes,
-                    estimatedBytes = model.decoderBytes,
-                    maxBytes = model.decoderBytes,
+                    estimatedBytes = model.cachedDecoderBytes,
+                    maxBytes = model.cachedDecoderBytes,
                     displayName = "$name decoder",
-                    sha256 = model.decoderSha256,
+                    sha256 = model.cachedDecoderSha256,
                     checksumRequired = true
                 ),
                 ModelDownloadManager.ModelFile(
@@ -212,6 +241,8 @@ class WhisperEngine @Inject constructor(
             onProgress(1f)
             install.vocab = null
             if (install.hasVerifiedFiles()) {
+                // The merged decoder replaces the plain one, so an older install's copy goes.
+                if (install.cachedDecoderFile.isFile) install.decoderFile.delete()
                 install.state.value = WhisperModelState.READY
                 true
             } else {
@@ -247,7 +278,8 @@ class WhisperEngine @Inject constructor(
         val model = modelFor(language) ?: return@withContext emptyList()
         val prompt = model.tokens.prompt(language) ?: return@withContext emptyList()
         val install = installation(model)
-        if (!install.hasVerifiedFiles()) {
+        val decoderFile = install.verifiedDecoder(preferPlainDecoder)
+        if (decoderFile == null) {
             install.state.value = WhisperModelState.ERROR
             return@withContext emptyList()
         }
@@ -281,13 +313,14 @@ class WhisperEngine @Inject constructor(
         try {
             try {
                 encoderHandle = OnnxSessionFactory.createSession(env, install.encoderFile.absolutePath)
-                decoderHandle = OnnxSessionFactory.createSession(env, install.decoderFile.absolutePath)
+                decoderHandle = OnnxSessionFactory.createSession(env, decoderFile.absolutePath)
             } catch (e: Exception) {
                 AppLog.e("WhisperEngine", "Failed to create ONNX sessions (model may be corrupt)", e)
                 return@withContext emptyList()
             }
             val encoderSession = requireNotNull(encoderHandle).session
             val decoderSession = requireNotNull(decoderHandle).session
+            val cacheLayout = WhisperCacheLayout.of(decoderSession.inputNames)
 
             for (chunk in 0 until numChunks) {
                 // Long inputs mean many 30s chunks — honor cancellation per chunk.
@@ -319,7 +352,7 @@ class WhisperEngine @Inject constructor(
                 // Run decoder (greedy with timestamps). Always close encoderOutput, even on exception.
                 try {
                     val segments = runDecoder(
-                        env, decoderSession, encoderOutput, v, chunkOffsetMs, chunkDurationMs,
+                        env, decoderSession, cacheLayout, encoderOutput, v, chunkOffsetMs, chunkDurationMs,
                         model.tokens, prompt,
                     )
                     allSegments.addAll(segments)
@@ -375,6 +408,7 @@ class WhisperEngine @Inject constructor(
     private suspend fun runDecoder(
         env: OrtEnvironment,
         session: OrtSession,
+        cacheLayout: WhisperCacheLayout?,
         encoderOutput: OnnxTensor,
         vocab: Map<Int, String>,
         chunkOffsetMs: Long,
@@ -389,7 +423,18 @@ class WhisperEngine @Inject constructor(
             // Seeded per chunk and rung, so the same audio always gives the same captions.
             val random = Random(chunkOffsetMs * 31L + (temperature * 10).toLong())
             val decode = WhisperDecoding.ChunkDecode(special, temperature, random)
-            val generated = decodeChunk(env, session, encoderOutput, special, prompt, decode)
+            val startedNs = System.nanoTime()
+            val generated = if (cacheLayout != null) {
+                decodeChunkCached(env, session, cacheLayout, encoderOutput, special, prompt, decode)
+            } else {
+                decodeChunk(env, session, encoderOutput, special, prompt, decode)
+            }
+            AppLog.i(
+                "WhisperEngine",
+                "Decoded the chunk at ${chunkOffsetMs}ms: ${generated.size} tokens in " +
+                    "${(System.nanoTime() - startedNs) / 1_000_000}ms " +
+                    "(${if (cacheLayout != null) "cached" else "uncached"} decoder, temperature $temperature)",
+            )
             // Silence is skipped, never retried.
             if (decode.isSilence(generated.size)) return emptyList()
             val text = decodeTokens(generated.filter { it < special.eot }, vocab)
@@ -444,35 +489,7 @@ class WhisperEngine @Inject constructor(
 
                 val logits = results.firstOrNull()?.value as? OnnxTensor
                 if (logits == null) break
-
-                // Validate shape before indexing — a malformed model output
-                // with fewer than 3 dims (rank < 3) would throw
-                // IndexOutOfBoundsException reading shape[2], leaking every
-                // tensor accumulated in this decode loop and aborting
-                // transcription silently. Bail cleanly instead.
-                val shape = logits.info.shape
-                if (shape.size < 3) {
-                    com.novacut.editor.engine.AppLog.e("WhisperEngine", "Decoder logits have unexpected rank ${shape.size}; aborting")
-                    break
-                }
-                val logitsData = logits.floatBuffer
-                val vocabSize = shape[2].toInt()
-                val seqLen = shape[1].toInt()
-                if (vocabSize <= 0 || seqLen <= 0) {
-                    com.novacut.editor.engine.AppLog.e("WhisperEngine", "Decoder logits have non-positive dims: shape=${shape.toList()}")
-                    break
-                }
-
-                // Logits for the last token position
-                val lastOffset = (seqLen - 1) * vocabSize
-                val scores = FloatArray(vocabSize) { logitsData.get(lastOffset + it) }
-                // No-speech is read where the start token sits, position 0.
-                val noSpeechScores = if (generated.isEmpty() && seqLen > 1) {
-                    FloatArray(vocabSize) { logitsData.get(it) }
-                } else {
-                    scores
-                }
-                nextToken = decode.next(scores, generated, noSpeechScores)
+                nextToken = nextTokenFrom(logits, generated, decode) ?: break
             } catch (e: Exception) {
                 AppLog.w("WhisperEngine", "Decoder step $step failed; keeping the text decoded so far", e)
                 break
@@ -487,6 +504,123 @@ class WhisperEngine @Inject constructor(
             generated.add(nextToken)
         }
         return generated
+    }
+
+    /**
+     * The same greedy loop over a merged decoder, keeping each step's attention cache
+     * (see [WhisperCacheLayout]). The first step runs the whole prompt, every later one
+     * only the newest token, so a chunk costs one pass per token instead of one pass over
+     * the whole prefix per token.
+     */
+    private suspend fun decodeChunkCached(
+        env: OrtEnvironment,
+        session: OrtSession,
+        layout: WhisperCacheLayout,
+        encoderOutput: OnnxTensor,
+        special: WhisperTokens,
+        prompt: IntArray,
+        decode: WhisperDecoding.ChunkDecode,
+    ): List<Int> {
+        val generated = mutableListOf<Int>()
+        val cacheShape = (session.inputInfo[layout.decoderPast.first()]?.info as? TensorInfo)?.shape
+        val heads = cacheShape?.getOrNull(1) ?: -1L
+        val headDim = cacheShape?.getOrNull(3) ?: -1L
+        if (heads <= 0L || headDim <= 0L) {
+            AppLog.e("WhisperEngine", "Merged decoder cache has no fixed head size: ${cacheShape?.toList()}")
+            return generated
+        }
+        val owned = mutableListOf<OnnxTensor>()
+        var first: OrtSession.Result? = null
+        var previous: OrtSession.Result? = null
+        try {
+            // The first step's branch never reads the cache, but every input still needs a
+            // tensor, so one zero row stands in for all of them.
+            val placeholder = OnnxTensor.createTensor(
+                env,
+                FloatBuffer.allocate((heads * headDim).toInt()),
+                longArrayOf(1, heads, 1, headDim),
+            ).also(owned::add)
+            val noCache = OnnxTensor.createTensor(env, booleanArrayOf(false)).also(owned::add)
+            val useCache = OnnxTensor.createTensor(env, booleanArrayOf(true)).also(owned::add)
+            var input = LongArray(prompt.size) { prompt[it].toLong() }
+
+            for (step in 0 until MAX_DECODE_TOKENS) {
+                currentCoroutineContext().ensureActive()
+                val idTensor = OnnxTensor.createTensor(env, LongBuffer.wrap(input), longArrayOf(1, input.size.toLong()))
+                val nextToken: Int
+                try {
+                    val feed = HashMap<String, OnnxTensor>(layout.pastNames.size + 3)
+                    feed["input_ids"] = idTensor
+                    feed["encoder_hidden_states"] = encoderOutput
+                    val firstStep = first
+                    val lastStep = previous
+                    if (firstStep == null || lastStep == null) {
+                        feed[WhisperCacheLayout.USE_CACHE_BRANCH] = noCache
+                        layout.pastNames.forEach { feed[it] = placeholder }
+                    } else {
+                        feed[WhisperCacheLayout.USE_CACHE_BRANCH] = useCache
+                        layout.decoderPast.forEach { feed[it] = lastStep.tensor(layout.presentFor(it)) }
+                        layout.encoderPast.forEach { feed[it] = firstStep.tensor(layout.presentFor(it)) }
+                    }
+                    val result = session.run(feed)
+                    // The first step's encoder cache feeds every step, so it stays open to the end.
+                    if (first == null) first = result else if (previous !== first) previous?.close()
+                    previous = result
+                    val logits = result.get("logits").orElse(null) as? OnnxTensor ?: break
+                    nextToken = nextTokenFrom(logits, generated, decode) ?: break
+                } catch (e: Exception) {
+                    AppLog.w("WhisperEngine", "Cached decoder step $step failed; keeping the text decoded so far", e)
+                    break
+                } finally {
+                    idTensor.close()
+                }
+
+                if (nextToken == special.eot) break
+                generated.add(nextToken)
+                input = longArrayOf(nextToken.toLong())
+            }
+        } finally {
+            if (previous !== first) previous?.close()
+            first?.close()
+            owned.forEach { it.close() }
+        }
+        return generated
+    }
+
+    private fun OrtSession.Result.tensor(name: String): OnnxTensor =
+        get(name).orElse(null) as? OnnxTensor ?: error("The merged decoder returned no $name")
+
+    /**
+     * The next token from one step's logits, or null when the output is malformed (a rank
+     * under 3 or an empty dimension), which ends the chunk with the text decoded so far.
+     */
+    private fun nextTokenFrom(
+        logits: OnnxTensor,
+        generated: List<Int>,
+        decode: WhisperDecoding.ChunkDecode,
+    ): Int? {
+        val shape = logits.info.shape
+        if (shape.size < 3) {
+            AppLog.e("WhisperEngine", "Decoder logits have unexpected rank ${shape.size}; aborting")
+            return null
+        }
+        val logitsData = logits.floatBuffer
+        val vocabSize = shape[2].toInt()
+        val seqLen = shape[1].toInt()
+        if (vocabSize <= 0 || seqLen <= 0) {
+            AppLog.e("WhisperEngine", "Decoder logits have non-positive dims: shape=${shape.toList()}")
+            return null
+        }
+        // Logits for the last token position
+        val lastOffset = (seqLen - 1) * vocabSize
+        val scores = FloatArray(vocabSize) { logitsData.get(lastOffset + it) }
+        // No-speech is read where the start token sits, position 0.
+        val noSpeechScores = if (generated.isEmpty() && seqLen > 1) {
+            FloatArray(vocabSize) { logitsData.get(it) }
+        } else {
+            scores
+        }
+        return decode.next(scores, generated, noSpeechScores)
     }
 
     private fun decodeTokens(tokenIds: List<Int>, vocab: Map<Int, String>): String {

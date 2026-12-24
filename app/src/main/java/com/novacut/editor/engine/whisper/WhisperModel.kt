@@ -10,6 +10,11 @@ import java.util.Locale
  * [ENGLISH_TINY] keeps the folder and pins it has always used, so existing
  * installs stay valid. [MULTILINGUAL_BASE] is onnx-community's int8 export of
  * whisper-base, which covers the 99 languages Whisper was trained on.
+ *
+ * New downloads fetch the merged decoder ([cachedDecoderPath]), which keeps each
+ * step's attention keys and values so a token costs one decoder pass over itself.
+ * The plain decoder ([decoderPath]) reruns the whole prefix every token. It's still
+ * pinned so installs made before the merged decoder keep transcribing.
  */
 enum class WhisperModel(
     internal val dirName: String,
@@ -21,6 +26,9 @@ enum class WhisperModel(
     internal val vocabSha256: String,
     internal val encoderBytes: Long,
     internal val decoderBytes: Long,
+    internal val cachedDecoderPath: String,
+    internal val cachedDecoderSha256: String,
+    internal val cachedDecoderBytes: Long,
     internal val vocabBytes: Long,
     internal val minEncoderBytes: Long,
     internal val minDecoderBytes: Long,
@@ -35,6 +43,9 @@ enum class WhisperModel(
         vocabSha256 = "f6bd25a65e4e63ca31360e9fb11c7e4f9a391a78385d640acd814092dd6eee4f",
         encoderBytes = 32_904_992L,
         decoderBytes = 118_395_947L,
+        cachedDecoderPath = "onnx/decoder_model_merged.onnx",
+        cachedDecoderSha256 = "33581ce4a48f9a59dad036a3939a24f290e0756e05387b977fe6f613460b495e",
+        cachedDecoderBytes = 118_552_291L,
         vocabBytes = 999_186L,
         minEncoderBytes = 5L * 1024L * 1024L,
         minDecoderBytes = 5L * 1024L * 1024L,
@@ -49,13 +60,17 @@ enum class WhisperModel(
         vocabSha256 = "50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a",
         encoderBytes = 23_201_297L,
         decoderBytes = 53_310_178L,
+        cachedDecoderPath = "onnx/decoder_model_merged_int8.onnx",
+        cachedDecoderSha256 = "fa3ef9902734ce5ae6f9ef2bdb2ba9a6c4b5785b09f4f420ce036573dc9d090b",
+        cachedDecoderBytes = 53_693_315L,
         vocabBytes = 1_036_584L,
         minEncoderBytes = 5L * 1024L * 1024L,
         minDecoderBytes = 5L * 1024L * 1024L,
     );
 
     internal val minVocabBytes: Long get() = 4L * 1024L
-    internal val totalBytes: Long get() = encoderBytes + decoderBytes + vocabBytes
+    /** What a new download fetches: the encoder, the merged decoder and the vocabulary. */
+    internal val totalBytes: Long get() = encoderBytes + cachedDecoderBytes + vocabBytes
 
     internal val tokens: WhisperTokens
         get() = when (this) {

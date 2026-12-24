@@ -4,12 +4,14 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.novacut.editor.engine.whisper.WhisperEngine
 import com.novacut.editor.engine.whisper.WhisperModelState
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -140,6 +142,49 @@ class WhisperDeviceAcceptanceTest {
 
             assertTrue("Whisper captioned silence: $segments", segments.isEmpty())
         } finally {
+            clip.delete()
+        }
+    }
+
+    /**
+     * The merged decoder's attention cache must not change what Whisper writes. New
+     * downloads only fetch the merged decoder, so seed the plain `decoder_model.onnx`
+     * beside `decoder_model_merged.onnx` in `files/whisper` to run this. The logcat line
+     * gives both decode times for the record.
+     */
+    @Test
+    fun theCachedDecoderWritesTheSameCaptionsAsThePlainOne() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val dir = File(context.filesDir, "whisper")
+        assumeTrue(
+            "Seed decoder_model.onnx beside decoder_model_merged.onnx to compare the two decoders.",
+            File(dir, "decoder_model.onnx").isFile && File(dir, "decoder_model_merged.onnx").isFile,
+        )
+        val engine = WhisperEngine(context, ModelDownloadManager(context))
+        assumeTrue(engine.refreshModelState() == WhisperModelState.READY)
+        val clip = File(context.cacheDir, "whisper-speech-cache-${System.nanoTime()}.m4a")
+        instrumentation.context.assets.open("speech-quick-brown-fox.m4a").use { input ->
+            clip.outputStream().use(input::copyTo)
+        }
+        try {
+            engine.preferPlainDecoder = true
+            val plainStart = SystemClock.elapsedRealtime()
+            val plain = engine.transcribe(Uri.fromFile(clip))
+            val plainMs = SystemClock.elapsedRealtime() - plainStart
+            engine.preferPlainDecoder = false
+            val cachedStart = SystemClock.elapsedRealtime()
+            val cached = engine.transcribe(Uri.fromFile(clip))
+            val cachedMs = SystemClock.elapsedRealtime() - cachedStart
+            Log.i("WhisperDeviceTest", "Transcribed with the plain decoder in ${plainMs}ms, cached in ${cachedMs}ms")
+
+            assertTrue("The plain decoder wrote nothing", plain.isNotEmpty())
+            assertEquals(
+                plain.map { Triple(it.startMs, it.endMs, it.text) },
+                cached.map { Triple(it.startMs, it.endMs, it.text) },
+            )
+        } finally {
+            engine.preferPlainDecoder = false
             clip.delete()
         }
     }
