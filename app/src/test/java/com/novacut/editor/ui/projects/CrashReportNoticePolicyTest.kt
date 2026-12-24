@@ -192,6 +192,42 @@ class CrashReportNoticePolicyTest {
         )
     }
 
+    @Test
+    fun aNativeCrashNamesItsSignalAndLibraryAndCarriesItsFrames() {
+        // What issue #55 got was only "(CRASH_NATIVE)"; the tombstone said where.
+        val stack = "signal: SIGILL (ILL_ILLOPC), fault addr 0x7b1c2d3e40\n" +
+            "thread: pool-3-thread-1\n" +
+            "#00 libonnxruntime.so (MlasSgemmOperation+412) rel_pc 0x5a1b2c\n" +
+            "#01 libonnxruntime.so rel_pc 0x4f0010"
+        val exits = exitHistory(
+            exit(at = now - hour, reason = ProcessExitRecorder.REASON_CRASH_NATIVE, importance = 100, trace = stack)
+        )
+
+        val notice = latest(crashStore(), exits)!!
+
+        assertEquals("CRASH_NATIVE: SIGILL in libonnxruntime.so", notice.detail)
+        val body = CrashReportNoticePolicy.issueBody(
+            notice, CrashReportDevice("v3.83.0", "nubia", "NX809J", "16", 36, "arm64-v8a")
+        )
+        assertTrue(body, body.contains("ClearCut closed unexpectedly (CRASH_NATIVE: SIGILL in libonnxruntime.so)"))
+        assertTrue(body, body.contains("### Native crash\n```\nsignal: SIGILL (ILL_ILLOPC)"))
+        assertTrue(body, body.contains("#00 libonnxruntime.so (MlasSgemmOperation+412) rel_pc 0x5a1b2c\n"))
+    }
+
+    @Test
+    fun aNativeCrashWithoutATombstoneStaysPlain() {
+        val exits = exitHistory(exit(at = now - hour, reason = ProcessExitRecorder.REASON_CRASH_NATIVE, importance = 100))
+
+        val notice = latest(crashStore(), exits)!!
+
+        assertEquals("CRASH_NATIVE", notice.detail)
+        assertNull(notice.nativeStack)
+        assertFalse(
+            CrashReportNoticePolicy.issueBody(notice, CrashReportDevice("v3.83.0", "nubia", "NX809J", "16", 36, "arm64-v8a"))
+                .contains("Native crash")
+        )
+    }
+
     private val crashDir: File get() = File(temp.root, "crashes")
 
     private fun crashStore() = CrashRecordStore.forDirectory(crashDir.apply { mkdirs() })
@@ -217,7 +253,13 @@ class CrashReportNoticePolicyTest {
         nowEpochMs = now,
     )
 
-    private fun exit(at: Long, reason: Int, importance: Int, description: String? = null) = ProcessExitSnapshot(
+    private fun exit(
+        at: Long,
+        reason: Int,
+        importance: Int,
+        description: String? = null,
+        trace: String? = null,
+    ) = ProcessExitSnapshot(
         timestampEpochMs = at,
         reasonCode = reason,
         status = 0,
@@ -227,5 +269,6 @@ class CrashReportNoticePolicyTest {
         pssKb = 0,
         rssKb = 0,
         description = description,
+        traceExcerpt = trace,
     )
 }

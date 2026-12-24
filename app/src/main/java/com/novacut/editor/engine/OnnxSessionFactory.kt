@@ -13,6 +13,10 @@ import java.io.File
  * default CPU provider remains the correctness fallback: a missing native
  * provider, an unsupported ABI, or a model/provider construction failure must
  * never make an otherwise runnable model unavailable.
+ *
+ * Phones whose CPU has SME without SME2, or where ONNX Runtime already crashed
+ * natively, get plain CPU with KleidiAI turned off (see [RuntimePolicy]): those
+ * kernels raise SIGILL there, which no Kotlin fallback can catch.
  */
 object OnnxSessionFactory {
 
@@ -49,7 +53,54 @@ object OnnxSessionFactory {
         val failureClass: String? = null,
     )
 
+    /** How sessions are built on this device. */
+    data class RuntimePolicy(
+        val tryXnnpack: Boolean,
+        val disableKleidiAi: Boolean,
+        /** Why the safe path was picked, for the log; null on the normal path. */
+        val reason: String?,
+    )
+
     private const val TAG = "OnnxSessionFactory"
+    private const val DISABLE_KLEIDIAI = "mlas.disable_kleidiai"
+    const val SAFE_MODE_FILE = "onnx-safe-mode"
+
+    @Volatile
+    private var safeModeMarker: File? = null
+
+    /**
+     * Called once at startup with the exits Android reported since the last run. A
+     * native crash inside ONNX Runtime turns on the safe path for this install: the
+     * next model run on the same phone would crash the same way.
+     */
+    fun noteStartup(markerFile: File, freshExits: List<ProcessExitSnapshot>) {
+        safeModeMarker = markerFile
+        if (markerFile.exists() || freshExits.none(::isOnnxNativeCrash)) return
+        runCatching {
+            markerFile.parentFile?.mkdirs()
+            markerFile.writeText("native crash in libonnxruntime.so\n", Charsets.UTF_8)
+        }.onFailure { AppLog.w(TAG, "Could not save the ONNX safe-mode marker", it) }
+    }
+
+    internal fun isOnnxNativeCrash(exit: ProcessExitSnapshot): Boolean =
+        exit.reasonCode == ProcessExitRecorder.REASON_CRASH_NATIVE &&
+            NativeCrashSummary.framesMention(exit.traceExcerpt, "libonnxruntime")
+
+    /**
+     * Plain CPU with KleidiAI off where KleidiAI's kernels are known to crash (SME
+     * without SME2) or already crashed here; XNNPACK first everywhere else.
+     */
+    internal fun policyFor(cpuFeatures: Set<String>, nativeCrashSeen: Boolean): RuntimePolicy = when {
+        ArmCpuFeatures.hasSmeWithoutSme2(cpuFeatures) ->
+            RuntimePolicy(tryXnnpack = false, disableKleidiAi = true, reason = "CPU has SME without SME2")
+        nativeCrashSeen ->
+            RuntimePolicy(tryXnnpack = false, disableKleidiAi = true, reason = "ONNX Runtime crashed natively before")
+        else -> RuntimePolicy(tryXnnpack = true, disableKleidiAi = false, reason = null)
+    }
+
+    fun currentPolicy(): RuntimePolicy =
+        policyFor(ArmCpuFeatures.current, nativeCrashSeen = safeModeMarker?.exists() == true)
+
     private const val XNNPACK_THREADS_OPTION = "intra_op_num_threads"
     private const val ALLOW_INTRA_OP_SPINNING = "session.intra_op.allow_spinning"
     private const val DEFAULT_CPU_THREADS = 4
@@ -109,31 +160,34 @@ object OnnxSessionFactory {
         environment: OrtEnvironment,
         modelPath: String,
         cpuThreads: Int = DEFAULT_CPU_THREADS,
+        policy: RuntimePolicy = currentPolicy(),
     ): SessionHandle {
-        var xnnpackOptions: OrtSession.SessionOptions? = null
-        val selection = selectProvider {
-            xnnpackOptions = buildXnnpackOptions()
-        }
-        if (selection.provider == ExecutionProvider.XNNPACK) {
-            val options = requireNotNull(xnnpackOptions)
-            try {
-                val session = environment.createSession(modelPath, options)
-                AppLog.d(TAG, "Using XNNPACK for ${modelPath.substringAfterLast('/')}")
-                MemoryBudgetLedger.modelLoaded(modelName(modelPath), File(modelPath).length())
-                return SessionHandle(session, ExecutionProvider.XNNPACK, options, modelName(modelPath))
-            } catch (failure: Throwable) {
-                if (!isRecoverableProviderFailure(failure)) throw failure
-                closeQuietly(options)
-                AppLog.w(TAG, "XNNPACK session creation failed; retrying on CPU", failure)
+        if (policy.tryXnnpack) {
+            var xnnpackOptions: OrtSession.SessionOptions? = null
+            val selection = selectProvider {
+                xnnpackOptions = buildXnnpackOptions()
+            }
+            if (selection.provider == ExecutionProvider.XNNPACK) {
+                val options = requireNotNull(xnnpackOptions)
+                try {
+                    val session = environment.createSession(modelPath, options)
+                    AppLog.d(TAG, "Using XNNPACK for ${modelPath.substringAfterLast('/')}")
+                    MemoryBudgetLedger.modelLoaded(modelName(modelPath), File(modelPath).length())
+                    return SessionHandle(session, ExecutionProvider.XNNPACK, options, modelName(modelPath))
+                } catch (failure: Throwable) {
+                    if (!isRecoverableProviderFailure(failure)) throw failure
+                    closeQuietly(options)
+                    AppLog.w(TAG, "XNNPACK session creation failed; retrying on CPU", failure)
+                }
+            } else {
+                closeQuietly(xnnpackOptions)
+                AppLog.w(TAG, "XNNPACK unavailable; using CPU for ${modelPath.substringAfterLast('/')}")
             }
         } else {
-            closeQuietly(xnnpackOptions)
-            AppLog.w(TAG, "XNNPACK unavailable; using CPU for ${modelPath.substringAfterLast('/')}")
+            AppLog.w(TAG, "Using CPU without KleidiAI for ${modelPath.substringAfterLast('/')}: ${policy.reason}")
         }
 
-        val cpuOptions = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(cpuThreads.coerceAtLeast(1))
-        }
+        val cpuOptions = buildCpuOptions(cpuThreads, policy)
         return try {
             val session = environment.createSession(modelPath, cpuOptions)
             AppLog.d(TAG, "Using CPU for ${modelPath.substringAfterLast('/')}")
@@ -147,6 +201,19 @@ object OnnxSessionFactory {
 
     internal fun xnnpackThreadCount(availableProcessors: Int): Int =
         availableProcessors.coerceIn(1, MAX_XNNPACK_THREADS)
+
+    private fun buildCpuOptions(cpuThreads: Int, policy: RuntimePolicy): OrtSession.SessionOptions {
+        val options = OrtSession.SessionOptions()
+        return try {
+            options.setIntraOpNumThreads(cpuThreads.coerceAtLeast(1))
+            // ONNX Runtime 1.25+ session key: MLAS keeps to its own NEON kernels.
+            if (policy.disableKleidiAi) options.addConfigEntry(DISABLE_KLEIDIAI, "1")
+            options
+        } catch (failure: Throwable) {
+            closeQuietly(options)
+            throw failure
+        }
+    }
 
     private fun buildXnnpackOptions(): OrtSession.SessionOptions {
         val options = OrtSession.SessionOptions()

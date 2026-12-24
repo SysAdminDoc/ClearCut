@@ -14,6 +14,7 @@ import com.novacut.editor.engine.HdrDeviceSupport
 import com.novacut.editor.engine.HealthEvent
 import com.novacut.editor.engine.MemoryTrimDispatcher
 import com.novacut.editor.engine.MediaStorePendingRowSweeper
+import com.novacut.editor.engine.OnnxSessionFactory
 import com.novacut.editor.engine.ProcessExitRecorder
 import com.novacut.editor.engine.ProductHealthLedger
 import dagger.hilt.android.HiltAndroidApp
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -77,7 +79,9 @@ class ClearCutApp : Application(), Configuration.Provider {
         DebugRuntimePolicy.install()
         registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
         CrashRecordStore(this).installGlobalHandler(VERSION)
-        processExitRecorder.recordStartupExitReasons()
+        val freshExits = processExitRecorder.recordStartupExitReasons()
+        // Not backed up: a restore onto another phone shouldn't carry this phone's crash.
+        OnnxSessionFactory.noteStartup(File(noBackupFilesDir, OnnxSessionFactory.SAFE_MODE_FILE), freshExits)
         processExitRecorder.startMemoryCapture()
         createNotificationChannels()
         applicationScope.launch {

@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.novacut.editor.R
 import com.novacut.editor.engine.CrashRecordSummary
+import com.novacut.editor.engine.NativeCrashSummary
 import com.novacut.editor.engine.ProcessExitRecorder
 import com.novacut.editor.engine.ProcessExitSnapshot
 import com.novacut.editor.ui.ClearCutTestTags
@@ -57,6 +58,8 @@ data class CrashReportNotice(
     val detail: String,
     /** The version that crashed, when the crash record says. */
     val appVersion: String? = null,
+    /** Signal, thread and top frames of a native crash, when Android kept its tombstone. */
+    val nativeStack: String? = null,
 )
 
 data class CrashReportDevice(
@@ -120,11 +123,16 @@ object CrashReportNoticePolicy {
                 exit.timestampEpochMs - it.recordedAtEpochMs in 0..CRASH_EXIT_MATCH_MS
             }
             if (recorded) continue
+            val nativeStack = exit.traceExcerpt
+                ?.takeIf { exit.reasonCode == ProcessExitRecorder.REASON_CRASH_NATIVE }
+                ?.takeIf { NativeCrashSummary.headline(it) != null }
+            val reason = if (kind == CrashReportKind.MEMORY_LIMIT) "MEMORY_LIMITER" else ProcessExitRecorder.reasonName(exit.reasonCode)
             notices += CrashReportNotice(
                 kind = kind,
                 occurredAtEpochMs = exit.timestampEpochMs,
                 coversThroughEpochMs = exit.timestampEpochMs,
-                detail = if (kind == CrashReportKind.MEMORY_LIMIT) "MEMORY_LIMITER" else ProcessExitRecorder.reasonName(exit.reasonCode),
+                detail = NativeCrashSummary.headline(nativeStack)?.let { "$reason: $it" } ?: reason,
+                nativeStack = nativeStack,
             )
         }
         return notices.maxByOrNull { it.occurredAtEpochMs }?.copy(coversThroughEpochMs = coversThrough)
@@ -178,6 +186,13 @@ object CrashReportNoticePolicy {
             appendLine("- Device: ${device.manufacturer} ${device.model}".trimEnd())
             appendLine("- Android: ${device.androidRelease} (API ${device.sdkInt})")
             appendLine("- ABI: ${device.abi}")
+            notice.nativeStack?.let { stack ->
+                appendLine()
+                appendLine("### Native crash")
+                appendLine("```")
+                appendLine(stack)
+                appendLine("```")
+            }
         }
     }
 

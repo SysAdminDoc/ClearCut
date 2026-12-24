@@ -44,6 +44,64 @@ class OnnxSessionFactoryTest {
     }
 
     @Test
+    fun smeWithoutSme2SkipsXnnpackAndTurnsKleidiAiOff() {
+        // Issue #55: Whisper closed the app on a Snapdragon 8 Elite Gen 5 phone.
+        val policy = OnnxSessionFactory.policyFor(setOf("fp", "asimd", "i8mm", "sme", "smef64f64"), nativeCrashSeen = false)
+        assertFalse(policy.tryXnnpack)
+        assertTrue(policy.disableKleidiAi)
+
+        val normal = OnnxSessionFactory.policyFor(setOf("fp", "asimd", "i8mm", "sme", "sme2"), nativeCrashSeen = false)
+        assertTrue(normal.tryXnnpack)
+        assertFalse(normal.disableKleidiAi)
+        assertEquals(null, normal.reason)
+    }
+
+    @Test
+    fun anEarlierNativeCrashInOnnxRuntimeTurnsOnTheSafePath() {
+        val policy = OnnxSessionFactory.policyFor(setOf("fp", "asimd"), nativeCrashSeen = true)
+        assertFalse(policy.tryXnnpack)
+        assertTrue(policy.disableKleidiAi)
+    }
+
+    @Test
+    fun onlyANativeCrashInsideOnnxRuntimeLeavesTheMarker() {
+        val dir = java.nio.file.Files.createTempDirectory("onnx-safe").toFile()
+        try {
+            val marker = File(dir, OnnxSessionFactory.SAFE_MODE_FILE)
+            val ortStack = "signal: SIGILL (ILL_ILLOPC)\n#00 libonnxruntime.so (MlasSgemmOperation+412) rel_pc 0x5a1b2c"
+            val libcStack = "signal: SIGSEGV (SEGV_MAPERR)\n#00 libc.so (memcpy+20) rel_pc 0x1000"
+
+            OnnxSessionFactory.noteStartup(marker, listOf(exit(ProcessExitRecorder.REASON_CRASH_NATIVE, libcStack)))
+            assertFalse(marker.exists())
+            OnnxSessionFactory.noteStartup(marker, listOf(exit(ProcessExitRecorder.REASON_CRASH, ortStack)))
+            assertFalse(marker.exists())
+            assertTrue(OnnxSessionFactory.currentPolicy().tryXnnpack || ArmCpuFeatures.hasSmeWithoutSme2(ArmCpuFeatures.current))
+
+            OnnxSessionFactory.noteStartup(marker, listOf(exit(ProcessExitRecorder.REASON_CRASH_NATIVE, ortStack)))
+            assertTrue(marker.exists())
+            assertTrue(OnnxSessionFactory.currentPolicy().disableKleidiAi)
+            // A later clean start keeps it: the phone hasn't changed.
+            OnnxSessionFactory.noteStartup(marker, emptyList())
+            assertTrue(OnnxSessionFactory.currentPolicy().disableKleidiAi)
+        } finally {
+            OnnxSessionFactory.noteStartup(File(dir, "absent"), emptyList())
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun exit(reason: Int, trace: String) = ProcessExitSnapshot(
+        timestampEpochMs = 1_800_000_000_000L,
+        reasonCode = reason,
+        status = 0,
+        pid = 4000,
+        processName = "com.novacut.editor",
+        importance = 100,
+        pssKb = 0,
+        rssKb = 0,
+        traceExcerpt = trace,
+    )
+
+    @Test
     fun whisperAndInpaintingUseTheSharedSessionFactory() {
         val root = locateRepoRoot()
         val whisper = File(

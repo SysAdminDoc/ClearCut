@@ -78,11 +78,12 @@ class ProcessExitRecorder private constructor(
     private val budgetFile: File get() = File(diagnosticsDir, BUDGET_FILE)
     private val heapDumpIndexFile: File get() = File(diagnosticsDir, HEAP_DUMP_INDEX_FILE)
 
+    /** Saves the exits Android reports and returns the ones this history hadn't seen yet. */
     fun recordStartupExitReasons(
         nowEpochMs: Long = System.currentTimeMillis(),
         maxSourceRecords: Int = DEFAULT_SOURCE_RECORDS,
         retainCount: Int = DEFAULT_RETAIN_COUNT,
-    ) {
+    ): List<ProcessExitSnapshot> {
         val existing = readHistoryRecords()
         val incoming = if (source.supported) {
             runCatching { source.recentExitRecords(maxSourceRecords.coerceAtLeast(0)) }
@@ -112,6 +113,7 @@ class ProcessExitRecorder private constructor(
             capturedAtEpochMs = nowEpochMs.coerceAtLeast(0L),
             unsupportedReason = if (source.supported) null else "ApplicationExitInfo requires Android 11 / API 30 or newer."
         )
+        return annotated
     }
 
     fun buildDiagnosticJson(): String {
@@ -343,7 +345,12 @@ class ProcessExitRecorder private constructor(
         private fun readTraceExcerpt(info: ApplicationExitInfo): String? {
             return runCatching {
                 info.traceInputStream?.use { stream ->
-                    readTraceWithLimit(stream)
+                    // A native crash's trace is a tombstone protobuf, not text.
+                    if (info.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                        NativeCrashSummary.read(stream)
+                    } else {
+                        readTraceWithLimit(stream)
+                    }
                 }
             }.getOrNull()
         }
