@@ -809,6 +809,9 @@
     <string name="preview_pause">Pause</string>
     <string name="preview_play">Play</string>
     <string name="preview_next_frame">Next frame</string>
+    <string name="mini_player_back_5">Back 5 seconds</string>
+    <string name="mini_player_forward_5">Forward 5 seconds</string>
+    <string name="mini_player_position">%1$s of %2$s</string>
     <string name="preview_forward_5s">Forward 5s</string>
     <string name="preview_accessibility_state">Preview transform: position %1$.2f, %2$.2f; scale %3$.2f by %4$.2f; rotation %5$.1f degrees.</string>
     <string name="preview_accessibility_unavailable">Preview transform unavailable; select a clip to pan, zoom, or rotate.</string>

@@ -782,8 +782,11 @@
     <string name="preview_back_5s">Atrás 5</string>
     <string name="preview_previous_frame">Fotograma anterior</string>
     <string name="preview_pause">Pausa</string>
-    <string name="preview_play">Jugar</string>
+    <string name="preview_play">Reproducir</string>
     <string name="preview_next_frame">Siguiente fotograma</string>
+    <string name="mini_player_back_5">Atrás 5 segundos</string>
+    <string name="mini_player_forward_5">Adelante 5 segundos</string>
+    <string name="mini_player_position">%1$s de %2$s</string>
     <string name="preview_forward_5s">5 adelante</string>
     <string name="preview_accessibility_state">Transformación de vista previa: posición %1$.2f, %2$.2f; escala %3$.2f por %4$.2f; rotación %5$.1f grados.</string>
     <string name="preview_accessibility_unavailable">Transformación de vista previa no disponible; seleccione un clip para desplazar, ampliar o rotar.</string>
