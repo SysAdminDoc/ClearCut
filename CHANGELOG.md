@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- ClearCut now speaks Simplified Chinese. Pick it for ClearCut under Android 13+ per-app language settings. Most of the translation comes from zhaoyang7617-eng's fork, and the strings added since then were filled in to match.
 - If Android can't list the phone's video encoders, the export sheet now opens with every codec available and says the choice couldn't be confirmed, instead of crashing.
 - Exports now report their pace to Android's performance hint API on Android 12 and later, so the scheduler can see when an export falls behind the speed it started at. While ClearCut is in the background on Android 15 and later, the export asks for power-efficient scheduling instead. Phones without the API export exactly as before, and the diagnostic bundle says whether the hint was used and why not.
 - Timeline filmstrips are now decoded by one Media3 frame extractor per clip that stays open between frames and scales each frame on the GPU. Before, every thumbnail reopened the file and decoded a full-size frame. If the extractor can't read a file, the old path fills in the missing frames.

@@ -9,3 +9,7 @@ The Android package includes the upstream license resources under res/raw/licens
 DeepFilterNet
 
 ClearCut may bundle io.github.kaleyravideo:android-deepfilternet:0.0.8 for on-device audio noise reduction. The Kaleyra Android AAR is licensed under Apache License 2.0 and is built on the upstream DeepFilterNet project, whose code and model weights are available under MIT or Apache License 2.0 at the user's option. Keep the relevant Apache/MIT notices with redistributed builds that include the DeepFilterNet native library and bundled model.
+
+Simplified Chinese translation
+
+app/src/main/res/values-zh-rCN/strings.xml starts from the translation zhaoyang7617-eng made in their MIT-licensed fork, https://github.com/zhaoyang7617-eng/ClearCut (commit 0349805bd0, 2026-09-18). Strings added to ClearCut after that commit were translated separately.

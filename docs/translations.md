@@ -1,6 +1,6 @@
 # Translation contribution guide
 
-ClearCut keeps the English resource file as the source of truth. Spanish is the first shipped translation. A new locale can be contributed without changing Kotlin UI code.
+ClearCut keeps the English resource file as the source of truth. It ships Spanish and Simplified Chinese (`values-zh-rCN`, translated by [zhaoyang7617-eng](https://github.com/zhaoyang7617-eng)). Every string added to English needs a twin in each of those files before the locale test passes. A new locale can be contributed without changing Kotlin UI code.
 
 ## Add a locale
 
