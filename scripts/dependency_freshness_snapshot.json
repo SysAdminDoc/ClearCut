@@ -92,18 +92,18 @@
     },
     "kotlin": {
       "coordinate": "org.jetbrains.kotlin:kotlin-gradle-plugin",
-      "pinnedVersion": "2.4.10",
+      "pinnedVersion": "2.4.21",
       "latestStable": "2.5.0",
       "source": "https://kotlinlang.org/docs/releases.html",
       "metadataSource": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml",
       "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "The catalog pin 2.4.10 is below the 2.5.0 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "reason": "The catalog pin 2.4.21 is the newest 2.4 patch and carries the CVE-2026-53914 fix (2.4.20); 2.5.0 is a minor release that no compatibility probe has approved yet.",
       "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency kotlin --version 2.5.0` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "baseline",
-        "version": "2.4.10",
-        "command": "python scripts/probe_dependency_upgrade.py --dependency kotlin --version 2.4.10"
+        "version": "2.4.21",
+        "command": "python scripts/probe_dependency_upgrade.py --dependency kotlin --version 2.4.21"
       },
       "candidateDecision": {
         "action": "hold",

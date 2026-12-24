@@ -1,6 +1,6 @@
 [versions]
 agp = "9.4.1"
-kotlin = "2.4.10"
+kotlin = "2.4.21"
 ksp = "2.3.11"
 composeBom = "2026.08.00"
 media3 = "1.11.1"

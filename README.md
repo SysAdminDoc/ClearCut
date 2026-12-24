@@ -320,7 +320,7 @@ If a future legal, ownership or distribution decision requires a different appli
 
 | Component | Technology |
 |-----------|-----------|
-| Language | Kotlin 2.4.10 |
+| Language | Kotlin 2.4.21 |
 | UI | Jetpack Compose + Material 3 (Catppuccin Mocha theme) |
 | Video | Media3 1.11.1 (Transformer + ExoPlayer) |
 | Effects | OpenGL ES 3.0 (37 GLSL transitions plus the effect shaders) |

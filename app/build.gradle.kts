@@ -4,6 +4,7 @@ import java.util.Properties
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.util.Locale
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.gradle.api.tasks.testing.Test
 
@@ -552,6 +553,20 @@ val advisoryFloors = mapOf(
     "com.google.protobuf:protobuf-java" to "4.27.5",
 )
 
+/**
+ * Floors for build plugins, which never show up in the release runtime graph.
+ * GHSA-r937-wjx7-w2jp (CVE-2026-53914): build-cache deserialization in the
+ * Kotlin Gradle plugin, fixed in 2.4.20. The version is read while the build is
+ * configured, so the check below sees the plugin that actually loaded, whatever
+ * pulled it in (the catalog, AGP or the Compose compiler plugin).
+ */
+val pluginAdvisoryFloors = mapOf(
+    "org.jetbrains.kotlin:kotlin-gradle-plugin" to "2.4.20",
+)
+val loadedPluginVersions = mapOf(
+    "org.jetbrains.kotlin:kotlin-gradle-plugin" to getKotlinPluginVersion(),
+)
+
 fun compareVersions(a: String, b: String): Int {
     val left = a.split('.', '-').mapNotNull { it.toIntOrNull() }
     val right = b.split('.', '-').mapNotNull { it.toIntOrNull() }
@@ -569,7 +584,7 @@ fun compareVersions(a: String, b: String): Int {
  * version, and that drift has to be a deliberate, recorded decision.
  */
 val resolvedVersionPolicy = mapOf(
-    "org.jetbrains.kotlin:kotlin-stdlib" to "2.4.10",
+    "org.jetbrains.kotlin:kotlin-stdlib" to "2.4.21",
 )
 
 val verifyResolvedAdvisoryFloors by tasks.registering {
@@ -599,6 +614,15 @@ val verifyResolvedAdvisoryFloors by tasks.registering {
                     problems += "$coordinate resolved to ${module.version} but policy pins $expected; " +
                         "update resolvedVersionPolicy deliberately or fix the drift"
                 }
+            }
+        }
+
+        pluginAdvisoryFloors.forEach { (coordinate, floor) ->
+            val loaded = loadedPluginVersions[coordinate]
+            if (loaded == null) {
+                problems += "$coordinate has an advisory floor but no loaded version to check"
+            } else if (compareVersions(loaded, floor) < 0) {
+                problems += "$coordinate:$loaded is below the advisory floor $floor"
             }
         }
 
