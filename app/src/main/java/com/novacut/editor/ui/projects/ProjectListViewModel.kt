@@ -39,7 +39,7 @@ import com.novacut.editor.engine.VideoEngine
 import com.novacut.editor.engine.attachMediaAssetIdsToTracks
 import com.novacut.editor.engine.buildProjectMediaAssets
 import com.novacut.editor.engine.deleteManagedMediaUri
-import com.novacut.editor.engine.importUriToManagedMedia
+import com.novacut.editor.engine.IncomingMediaCopies
 import com.novacut.editor.engine.resolveMediaDisplayName
 import com.novacut.editor.engine.sanitizeFileName
 import com.novacut.editor.engine.sweepUnreferencedArchiveImports
@@ -890,19 +890,16 @@ class ProjectListViewModel @Inject constructor(
     ): List<ImportedIncomingMedia> {
         var nextVisualStartMs = 0L
         var nextAudioStartMs = 0L
+        val copies = IncomingMediaCopies(appContext, copiedManagedUris)
         return incomingItems.mapNotNull { item ->
-            val managedUri = importUriToManagedMedia(appContext, item.uri, item.kind.mediaType)
+            val managedUri = copies.take(item.uri, item.kind.mediaType)
                 ?: return@mapNotNull null
-            if (managedUri.toString() != item.uri.toString()) {
-                copiedManagedUris += managedUri
-            }
 
             val readable = runCatching {
                 appContext.contentResolver.openAssetFileDescriptor(managedUri, "r")?.use { true } ?: false
             }.getOrDefault(managedUri.scheme == "file")
             if (!readable) {
-                deleteManagedMediaUri(appContext, managedUri)
-                copiedManagedUris.remove(managedUri)
+                copies.discard(managedUri)
                 return@mapNotNull null
             }
 
@@ -911,14 +908,12 @@ class ProjectListViewModel @Inject constructor(
                 IncomingMediaKind.AUDIO -> videoEngine.hasAudioTrack(managedUri)
             }
             if (!hasRequiredTrack) {
-                deleteManagedMediaUri(appContext, managedUri)
-                copiedManagedUris.remove(managedUri)
+                copies.discard(managedUri)
                 return@mapNotNull null
             }
 
             val durationMs = videoEngine.getMediaDuration(managedUri).takeIf { it > 0L } ?: run {
-                deleteManagedMediaUri(appContext, managedUri)
-                copiedManagedUris.remove(managedUri)
+                copies.discard(managedUri)
                 return@mapNotNull null
             }
             val trackType = if (item.kind == IncomingMediaKind.AUDIO) TrackType.AUDIO else TrackType.VIDEO

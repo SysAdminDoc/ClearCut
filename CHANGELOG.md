@@ -23,6 +23,7 @@
 - On phones whose graphics can't render photos (older budget and Android Go GPUs without OpenGL ES 3), adding a photo now shows a one-time heads-up, and a failed preview or export says it's the device rather than telling you to relink a photo that's fine.
 - Smart Reframe can now reframe the whole timeline in one pass. The panel shows which clip it's on and has a Cancel button, one undo puts everything back, and the result says how many clips had no face to follow and were cropped around the busiest part of the shot.
 - Smart Reframe no longer says the face model didn't download when the model is there and the shot just has no face in it.
+- Making a new project from shared media no longer deletes a file another project still uses. When an item that was already in ClearCut's media library failed to open, the import used to delete it along with its copy.
 
 ## v3.82.0
 

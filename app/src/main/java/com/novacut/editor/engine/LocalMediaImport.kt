@@ -21,28 +21,52 @@ internal fun managedMediaDir(context: Context): File = File(context.filesDir, "m
 
 internal fun pendingCameraCaptureDir(context: Context): File = File(context.cacheDir, "camera-captures")
 
+/**
+ * The managed file [uri] already points at, reused as is (its sidecar written if it's
+ * missing), or null when [uri] needs a fresh copy.
+ */
+internal fun reusableManagedMedia(context: Context, uri: Uri, mediaType: String): Uri? {
+    if (uri.scheme != "file") return null
+    val sourceFile = uri.path?.let(::File)?.takeIf { it.exists() } ?: return null
+    val sourceCanonical = runCatching { sourceFile.canonicalFile }.getOrNull() ?: return null
+    if (!sourceCanonical.isFile ||
+        sourceCanonical.length() <= 0L ||
+        !isInsideDirectory(sourceCanonical, managedMediaDir(context))
+    ) {
+        return null
+    }
+    val managedUri = Uri.fromFile(sourceCanonical)
+    if (!mediaAssetSidecarFileFor(sourceCanonical).isFile) {
+        writeManagedMediaAssetSidecar(context, managedUri, uri, mediaType)
+    }
+    return managedUri
+}
+
+/**
+ * Brings incoming items into managed media for a new project. [discard] deletes only the
+ * copies made here: an item that was already managed media may belong to another project,
+ * so a failed probe on it must leave the file and its sidecar alone.
+ */
+internal class IncomingMediaCopies(
+    private val context: Context,
+    private val copied: MutableList<Uri>,
+) {
+    fun take(uri: Uri, mediaType: String): Uri? {
+        reusableManagedMedia(context, uri, mediaType)?.let { return it }
+        return importUriToManagedMedia(context, uri, mediaType)?.also { copied += it }
+    }
+
+    fun discard(managedUri: Uri) {
+        if (copied.remove(managedUri)) deleteManagedMediaUri(context, managedUri)
+    }
+}
+
 internal fun importUriToManagedMedia(
     context: Context,
     uri: Uri,
     mediaType: String
 ): Uri? {
-    if (uri.scheme == "file") {
-        val sourceFile = uri.path?.let(::File)
-        if (sourceFile != null && sourceFile.exists()) {
-            val sourceCanonical = runCatching { sourceFile.canonicalFile }.getOrNull()
-            if (sourceCanonical != null &&
-                sourceCanonical.isFile &&
-                sourceCanonical.length() > 0L &&
-                isInsideDirectory(sourceCanonical, managedMediaDir(context))
-            ) {
-                val managedUri = Uri.fromFile(sourceCanonical)
-                if (!mediaAssetSidecarFileFor(sourceCanonical).isFile) {
-                    writeManagedMediaAssetSidecar(context, managedUri, uri, mediaType)
-                }
-                return managedUri
-            }
-        }
-    }
+    reusableManagedMedia(context, uri, mediaType)?.let { return it }
 
     val destinationDir = managedMediaDir(context)
     if (!destinationDir.exists() && !destinationDir.mkdirs() && !destinationDir.exists()) {
@@ -445,23 +469,9 @@ internal fun importUriToManagedMediaWithProgress(
     onProgress: (Float) -> Unit = {},
     isCancelled: () -> Boolean = { false }
 ): IngestResult {
-    if (uri.scheme == "file") {
-        val sourceFile = uri.path?.let(::File)
-        if (sourceFile != null && sourceFile.exists()) {
-            val sourceCanonical = runCatching { sourceFile.canonicalFile }.getOrNull()
-            if (sourceCanonical != null &&
-                sourceCanonical.isFile &&
-                sourceCanonical.length() > 0L &&
-                isInsideDirectory(sourceCanonical, managedMediaDir(context))
-            ) {
-                val managedUri = Uri.fromFile(sourceCanonical)
-                if (!mediaAssetSidecarFileFor(sourceCanonical).isFile) {
-                    writeManagedMediaAssetSidecar(context, managedUri, uri, mediaType)
-                }
-                onProgress(1f)
-                return IngestResult.Success(managedUri, createdNewCopy = false)
-            }
-        }
+    reusableManagedMedia(context, uri, mediaType)?.let { managedUri ->
+        onProgress(1f)
+        return IngestResult.Success(managedUri, createdNewCopy = false)
     }
 
     val sourceSize = querySourceSize(context, uri)
