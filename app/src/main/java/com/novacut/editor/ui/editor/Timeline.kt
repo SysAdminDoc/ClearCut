@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import com.novacut.editor.R
+import com.novacut.editor.engine.SyncFrameDirection
 import com.novacut.editor.engine.ThumbnailStripPolicy
 import com.novacut.editor.engine.VideoEngine
 import com.novacut.editor.model.*
@@ -322,6 +323,7 @@ fun Timeline(
     onTrimDragStarted: () -> Unit = {},
     onTrimDragEnded: () -> Unit = {},
     onTrimDragCanceled: () -> Unit = {},
+    onJumpToSyncFrame: ((String, SyncFrameDirection) -> Unit)? = null,
     onTimelineWidthChanged: (Float) -> Unit = {},
     onToggleTrackMute: (String) -> Unit = {},
     onToggleTrackVisible: (String) -> Unit = {},
@@ -860,6 +862,7 @@ fun Timeline(
                             .fillMaxWidth()
                             .padding(horizontal = chromePadding)
                     )
+                    onJumpToSyncFrame?.let { SyncFrameJumpButtons(selectedClip.id, it, Modifier.padding(horizontal = chromePadding)) }
                 }
             }
 

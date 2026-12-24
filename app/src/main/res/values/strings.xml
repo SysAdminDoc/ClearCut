@@ -3779,4 +3779,19 @@
     <string name="timeline_report_blocking">Blocking</string>
     <string name="timeline_report_lossy">Lossy</string>
     <string name="timeline_report_notes">Notes</string>
+    <string name="trim_edges_title">Cut edges</string>
+    <string name="trim_edges_first_frame">First frame at %1$s</string>
+    <string name="trim_edges_last_frame">Last frame at %1$s</string>
+    <string name="trim_edges_fast_exact">Fast Trim copies the original frames, and both cuts land on your trim points.</string>
+    <string name="trim_edges_fast_early">Fast Trim has to start on a keyframe, so this export starts at %1$s, %2$s before your In point at %3$s.</string>
+    <plurals name="trim_edges_fast_early_joins">
+        <item quantity="one">%d later cut also starts early and repeats a moment of footage.</item>
+        <item quantity="other">%d later cuts also start early and repeat a moment of footage.</item>
+        <item quantity="many">%d later cuts also start early and repeat a moment of footage.</item>
+    </plurals>
+    <string name="trim_edges_smart_exact">Smart trim re-encodes only the frames around each cut, so the export starts and ends exactly on your trim points.</string>
+    <string name="trim_edges_render_exact">This export renders every frame, so it starts and ends exactly on your trim points.</string>
+    <string name="trim_edges_exact_action">Cut exactly</string>
+    <string name="trim_edges_exact_hint">Turns off Fast Trim for this export. Your trim stays as it is.</string>
+    <string name="trim_edges_seconds">%1$s s</string>
 </resources>

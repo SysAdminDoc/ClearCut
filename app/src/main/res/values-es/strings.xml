@@ -3506,4 +3506,19 @@
     <string name="timeline_report_blocking">Bloqueantes</string>
     <string name="timeline_report_lossy">Con pérdida</string>
     <string name="timeline_report_notes">Notas</string>
+    <string name="trim_edges_title">Bordes del corte</string>
+    <string name="trim_edges_first_frame">Primer fotograma en %1$s</string>
+    <string name="trim_edges_last_frame">Último fotograma en %1$s</string>
+    <string name="trim_edges_fast_exact">El recorte rápido copia los fotogramas originales, y los dos cortes caen en tus puntos de recorte.</string>
+    <string name="trim_edges_fast_early">El recorte rápido tiene que empezar en un fotograma clave, así que esta exportación empieza en %1$s, %2$s antes de tu punto de entrada en %3$s.</string>
+    <plurals name="trim_edges_fast_early_joins">
+        <item quantity="one">%d corte posterior también empieza antes y repite un momento del video.</item>
+        <item quantity="other">%d cortes posteriores también empiezan antes y repiten un momento del video.</item>
+        <item quantity="many">%d cortes posteriores también empiezan antes y repiten un momento del video.</item>
+    </plurals>
+    <string name="trim_edges_smart_exact">El recorte inteligente solo vuelve a codificar los fotogramas alrededor de cada corte, así que la exportación empieza y termina justo en tus puntos de recorte.</string>
+    <string name="trim_edges_render_exact">Esta exportación renderiza cada fotograma, así que empieza y termina justo en tus puntos de recorte.</string>
+    <string name="trim_edges_exact_action">Cortar con precisión</string>
+    <string name="trim_edges_exact_hint">Desactiva el recorte rápido para esta exportación. Tu recorte no cambia.</string>
+    <string name="trim_edges_seconds">%1$s s</string>
 </resources>

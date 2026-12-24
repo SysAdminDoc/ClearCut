@@ -93,6 +93,7 @@ import com.novacut.editor.engine.CodecInstanceBudget
 import com.novacut.editor.engine.ColorRenderPlanner
 import com.novacut.editor.engine.messageRes
 import com.novacut.editor.engine.Media3TrimOptimizationPolicy
+import com.novacut.editor.engine.TrimEdgePreviewer
 import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.LocalContext
@@ -219,6 +220,7 @@ fun ExportSheet(
     errorMessage: String? = null,
     exportWarning: String? = null,
     trimOptimizationDisclosure: Media3TrimOptimizationPolicy.Disclosure? = null,
+    trimEdgePreview: TrimEdgePreviewer.Preview? = null,
     exportStartTime: Long = 0L,
     totalDurationMs: Long = 0L,
     playheadMs: Long = 0L,
@@ -1383,6 +1385,7 @@ fun ExportSheet(
                     onCheckedChange = { onConfigChanged(config.copy(allowStreamCopy = it)) },
                     accent = ClearCutAccents.Green
                 )
+                trimEdgePreview?.let { TrimEdgePreviewCard(it) { onConfigChanged(config.copy(allowStreamCopy = false)) } }
 
                 ExportToggleRow(
                     icon = Icons.Default.PrivacyTip,

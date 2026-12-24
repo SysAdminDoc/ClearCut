@@ -91,6 +91,7 @@ import com.novacut.editor.engine.MetadataSidecarExportResult
 import com.novacut.editor.engine.MetadataSidecarFormat
 import com.novacut.editor.engine.MetadataSidecarTrack
 import com.novacut.editor.engine.SyncFrameDirection
+import com.novacut.editor.engine.TrimEdgePreviewer
 import com.novacut.editor.engine.TimelineMediaJobIdentity
 import com.novacut.editor.engine.shouldApplyMediaJobResult
 import com.novacut.editor.engine.timelineMediaJobIdentity
@@ -5052,6 +5053,15 @@ class EditorViewModel @Inject constructor(
         seekTo(clip.timelineStartMs)
         selectClip(clipId, trackId)
         hideMediaManager()
+    }
+
+    private val trimEdgePreviewer by lazy { TrimEdgePreviewer(appContext, mediaDiagnosticsProbe, streamCopyEngine) }
+
+    suspend fun previewTrimEdges(): TrimEdgePreviewer.Preview? = _state.value.let { s ->
+        trimEdgePreviewer.preview(
+            s.tracks, s.exportConfig, s.textOverlays.size, s.imageOverlays.size,
+            s.trackedObjects.count { it.isEnabled }, s.globalTransitions.size, s.timelineMarkers.size, s.project.frameRate,
+        )
     }
 
     fun jumpToSyncFrame(clipId: String, direction: SyncFrameDirection) {

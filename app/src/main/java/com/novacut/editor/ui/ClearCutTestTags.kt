@@ -39,6 +39,8 @@ object ClearCutTestTags {
     const val TIMELINE_DELETE = "timeline.delete"
     const val TIMELINE_TRIM_START = "timeline.trimStart"
     const val TIMELINE_TRIM_END = "timeline.trimEnd"
+    const val TIMELINE_TRIM_PREVIOUS_SYNC = "timeline.trimPreviousSync"
+    const val TIMELINE_TRIM_NEXT_SYNC = "timeline.trimNextSync"
     const val TRACK_OFFSET_INPUT = "timeline.track.offset.input"
     const val CLIP_AUDIO_SYNC_OFFSET_INPUT = "timeline.clip.audio-sync-offset.input"
     const val TIMELINE_CLIP_PREFIX = "timeline.clip."
@@ -50,6 +52,7 @@ object ClearCutTestTags {
     const val EXPORT_SHEET = "export.sheet"
     const val EXPORT_CLOSE = "export.close"
     const val EXPORT_PRIMARY_ACTION = "export.primaryAction"
+    const val EXPORT_TRIM_EDGE_PREVIEW = "export.trimEdgePreview"
 
     const val MEDIA_MANAGER_PANEL = "mediaManager.panel"
     const val MEDIA_MANAGER_CLOSE = "mediaManager.close"

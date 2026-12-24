@@ -62,6 +62,7 @@
 - Auto Captions can transcribe languages other than English. Settings, AI Models has a new Caption language picker that follows the app's language until you choose one, and a separate Whisper Multilingual download (about 74 MB, size shown before you start) that covers 99 languages. English keeps using the smaller English model, so nothing changes for people who only caption English. If no downloaded model knows the language, Auto Captions says so and points you to the download instead of writing English-sounding text over Spanish audio.
 - The Spanish UI calls the speech model Whisper everywhere. It used to translate the name as "Susurro", and two removal messages read "libera a" where they meant "frees".
 - Fast Trim exports keep the sound on the picture. A copied trim has to start on a keyframe, and the video started there while the audio started at your trim point, so on phone footage the voice could run up to a second ahead of the lips. Both now start on the same keyframe. Clips you rearranged on the timeline also stay in your order instead of being put back in recording order.
+- The export sheet shows where a trim really starts and ends. A `Cut edges` card under `Fast Trim When Possible` shows the first and last frame the export will write. When a fast copy has to start on an earlier keyframe, the card says how early, and `Cut exactly` switches that export to an exact cut without moving your trim. The trim fields on the timeline also get `Previous sync frame` and `Next sync frame` buttons.
 
 ## v3.82.0
 

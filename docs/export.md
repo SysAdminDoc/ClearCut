@@ -70,9 +70,15 @@ Video exports are MP4. Turn on **Transparent Background** to get a WebM file wit
 - **Batch export**: queue several presets or source-file trims and run them in order. You can reorder, pause or cancel the queue, and it can resume after an interruption without redoing finished files.
 - **Timeline files**: OTIO, FCPXML, EDL and ClearCut's edit-decision JSON. See [Timeline interchange](interchange.md).
 
-## Smart trim
+## Fast Trim and smart trim
 
-When the timeline is a single trimmed piece of one MP4 file with no edits that need a render, ClearCut re-encodes only the frames around the cut and copies the rest of the stream untouched. It's faster than a full render and keeps the original quality for the copied part. The sheet says whether it used a smart trim or a full render, and why.
+When the timeline is untouched footage from one file, cut into one or more pieces with no effects or overlays, **Fast Trim** copies the original frames without re-encoding anything. A copy can only start on a keyframe. Each piece starts at the keyframe at or before your trim point, which on phone footage can be a second or more early.
+
+The **Cut edges** card under the Fast Trim switch shows the first and last frame the export will write and where each cut really lands. If a copied cut would start early, the card says by how much, and **Cut exactly** turns Fast Trim off for that export. Your trim doesn't change.
+
+With Fast Trim off, a single trimmed piece of an MP4 file gets a smart trim instead. ClearCut re-encodes only the frames around each cut and copies the rest, so the cuts land exactly and the copied part keeps its original quality. The sheet says whether it used a smart trim or a full render, and why.
+
+Under the trim fields on the timeline, **Previous sync frame** and **Next sync frame** move the playhead to the clip's keyframes, so you can trim where a copy starts exactly.
 
 ## HDR
 

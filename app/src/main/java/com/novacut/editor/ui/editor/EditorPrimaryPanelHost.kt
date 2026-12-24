@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,6 +19,7 @@ import androidx.compose.ui.zIndex
 import com.novacut.editor.R
 import com.novacut.editor.engine.ExportColorConfidenceEngine
 import com.novacut.editor.engine.SmartRenderEngine
+import com.novacut.editor.engine.TrimEdgePreviewer
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.Resolution
 import com.novacut.editor.model.Effect
@@ -209,6 +212,15 @@ fun BoxScope.EditorPrimaryPanelHost(
         val sourceHdrSummary = remember(state.tracks) {
             ExportColorConfidenceEngine.summarizeSources(state.tracks)
         }
+        val trimEdgePreview by produceState<TrimEdgePreviewer.Preview?>(
+            null,
+            state.tracks,
+            state.exportConfig,
+            state.textOverlays.size,
+            state.imageOverlays.size,
+            state.timelineMarkers.size,
+            state.project.frameRate,
+        ) { value = viewModel.previewTrimEdges() }
         ExportSheet(
             config = state.exportConfig,
             projectName = state.project.name,
@@ -218,6 +230,7 @@ fun BoxScope.EditorPrimaryPanelHost(
             errorMessage = state.exportErrorMessage,
             exportWarning = state.exportWarningMessage,
             trimOptimizationDisclosure = state.export.trimOptimizationDisclosure,
+            trimEdgePreview = trimEdgePreview,
             exportStartTime = state.exportStartTime,
             totalDurationMs = state.totalDurationMs,
             playheadMs = playheadMs,

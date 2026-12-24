@@ -1153,6 +1153,7 @@ fun EditorScreen(
                             viewModel.cancelTrim()
                             isTimelineEditGestureActive = false
                         },
+                        onJumpToSyncFrame = viewModel::jumpToSyncFrame,
                         onTimelineWidthChanged = viewModel::setTimelineWidth,
                         onToggleTrackMute = viewModel::toggleTrackMute,
                         onToggleTrackVisible = viewModel::toggleTrackVisibility,

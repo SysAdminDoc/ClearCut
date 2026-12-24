@@ -46,6 +46,7 @@ import com.novacut.editor.engine.MixedRenderExportPlanner
 import com.novacut.editor.engine.ProjectDependencyManifest
 import com.novacut.editor.engine.SmartRenderEngine
 import com.novacut.editor.engine.StreamCopyExportEngine
+import com.novacut.editor.engine.TrimEdgePlanner
 import com.novacut.editor.engine.TimelineRangeExportEngine
 import com.novacut.editor.engine.TrackBlendModeCapability
 import com.novacut.editor.engine.VideoEngine
@@ -549,31 +550,15 @@ class ExportDelegate(
         resumeFromFile: File? = null,
     ): Boolean {
         val engine = streamCopyEngine ?: return false
-        if (!config.allowStreamCopy) return false
-        // A copied packet stream preserves the source cadence. CFR requests
-        // must take the rendered/pre-normalized path so the selected target is
-        // actually present in the output samples.
-        if (config.forceConstantFrameRate) return false
-        if (resumeFromFile != null) return false
-        // Stream-copy retains source metadata verbatim and cannot honor the
-        // explicit scrub or opt-in metadata policy. Force the Transformer so
-        // the same filtered muxer contract applies to every requested field.
-        if (config.scrubMetadata) return false
-        if (config.preserveSourceLocationMetadata || config.preserveSourceStreamMetadata) return false
-        // A selected range must flow through the Transformer so every track,
-        // overlay, caption, and effect is rebased consistently. Stream-copy
-        // only understands the untouched single-source trim contract.
-        if (config.timelineRange != null) return false
-        // Any overlay / chapter / subtitle / transparent-output / GIF mode
-        // disqualifies — the muxer can only copy sample packets.
-        if (textOverlays.isNotEmpty()) return false
-        if (state.imageOverlays.isNotEmpty()) return false
-        if (config.chapters.isNotEmpty()) return false
-        if (config.subtitleFormat != null) return false
-        if (config.transparentBackground) return false
-        if (config.exportAsGif || config.captureFrameOnly || config.exportAsContactSheet) return false
-        if (config.exportAudioOnly || config.exportStemsOnly) return false
-        if (config.watermark != null) return false
+        // Same settings check as the export sheet's cut preview, so what it shows is what runs.
+        // `config` already carries the chapters made from markers, so none are pending here.
+        if (!TrimEdgePlanner.fastCopyAllowed(
+                config = config,
+                textOverlayCount = textOverlays.size,
+                imageOverlayCount = state.imageOverlays.size,
+                resumeRequested = resumeFromFile != null,
+            )
+        ) return false
         val hasOverlays = textOverlays.isNotEmpty() || state.imageOverlays.isNotEmpty()
         val eligibility = engine.analyze(tracks, hasOverlays, config.colorPolicy)
         if (!eligibility.eligible) return false
