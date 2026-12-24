@@ -919,6 +919,7 @@ class TimelineExchangeEngine @Inject constructor(
         val warnings = mutableListOf<String>()
         val unresolved = mutableListOf<String>()
         val clips = mutableListOf<Clip>()
+        val overlays = mutableListOf<TextOverlay>()
         try {
             val document = secureXmlDocument(xml)
             val formatElement = document.getElementsByTagName("format")
@@ -954,69 +955,154 @@ class TimelineExchangeEngine @Inject constructor(
                 warnings.add("FCPXML contains more than $MAX_FCPXML_ASSETS assets; remaining assets were ignored")
             }
 
-            val spine = document.getElementsByTagName("spine").item(0) as? Element
+            val spine = fcpxmlPrimarySpine(document)
             if (spine == null) {
                 warnings.add("FCPXML document has no primary storyline")
             } else {
+                // Spine offsets count from the sequence's timecode origin, often 01:00:00:00.
+                val originMs = (spine.parentNode as? Element)
+                    ?.takeIf { it.tagName == "sequence" }
+                    ?.let { fcpxmlMs(it, "tcStart") } ?: 0L
+                val skipped = LinkedHashMap<String, Int>()
+                fun skip(label: String) {
+                    skipped[label] = (skipped[label] ?: 0) + 1
+                }
+
+                fun addMediaClip(
+                    tag: String,
+                    element: Element,
+                    ref: String,
+                    name: String,
+                    timelineStartMs: Long,
+                    trimStartMs: Long,
+                    durationMs: Long,
+                ) {
+                    val asset = assets[ref]
+                    val rawUri = asset?.sourceUri.orEmpty()
+                    if (rawUri.isBlank()) {
+                        unresolved += ref.ifBlank { "<missing-ref>" }
+                        warnings.add("FCPXML $tag has no resolvable media reference: $ref")
+                        return
+                    }
+                    val uri = uriParser(rawUri)
+                    if (uri == null) {
+                        unresolved += rawUri
+                        warnings.add("FCPXML $tag has an invalid media URI")
+                        return
+                    }
+                    if (!isProbeableUri(uri)) unresolved += rawUri
+                    if (durationMs <= 0L) {
+                        warnings.add("FCPXML $tag '$name' has non-positive duration")
+                        return
+                    }
+                    val sourceDurationMs = (asset?.sourceDurationMs ?: 0L)
+                        .coerceAtLeast(safeAdd(trimStartMs, durationMs))
+                    clips += Clip(
+                        id = element.getAttribute("id").trim().ifBlank {
+                            java.util.UUID.randomUUID().toString()
+                        },
+                        sourceUri = uri,
+                        sourceDurationMs = sourceDurationMs,
+                        timelineStartMs = timelineStartMs,
+                        trimStartMs = trimStartMs,
+                        trimEndMs = safeAdd(trimStartMs, durationMs)
+                            .coerceAtMost(sourceDurationMs),
+                        name = name.trim().takeIf { it.isNotBlank() },
+                    )
+                }
+
+                fun addTitle(title: Element, timelineStartMs: Long) {
+                    val name = title.getAttribute("name").trim()
+                    val texts = title.getElementsByTagName("text")
+                    val text = (0 until texts.length)
+                        .mapNotNull { (texts.item(it) as? Element)?.textContent?.trim() }
+                        .filter { it.isNotEmpty() }
+                        .joinToString("\n")
+                        .take(MAX_FCPXML_TITLE_CHARS)
+                    val durationMs = fcpxmlMs(title, "duration") ?: 0L
+                    when {
+                        text.isBlank() -> warnings.add("FCPXML title '$name' has no text and was skipped")
+                        durationMs <= 0L -> warnings.add("FCPXML title '$name' has non-positive duration and was skipped")
+                        else -> overlays += TextOverlay(
+                            text = text,
+                            startTimeMs = timelineStartMs,
+                            endTimeMs = safeAdd(timelineStartMs, durationMs),
+                        )
+                    }
+                }
+
+                // An item anchored to a storyline element counts from that element's own
+                // timeline, so its local time T lands at baseMs + T on ClearCut's timeline.
+                fun readAnchored(parent: Element, baseMs: Long, parentRef: String?) {
+                    for (child in fcpxmlChildElements(parent)) {
+                        val tag = child.tagName
+                        if (tag !in FCPXML_STORY_ELEMENTS) continue
+                        val startMs = (baseMs + (fcpxmlMs(child, "offset") ?: 0L)).coerceAtLeast(0L)
+                        when {
+                            tag == "title" -> addTitle(child, startMs)
+                            // The clip's own sound or picture, split out under it, isn't another item.
+                            (tag == "audio" || tag == "video") && parentRef != null &&
+                                child.getAttribute("ref").trim() == parentRef -> Unit
+                            else -> skip("connected $tag")
+                        }
+                    }
+                }
+
                 var cursorMs = 0L
                 val children = spine.childNodes
                 for (index in 0 until children.length.coerceAtMost(MAX_FCPXML_CHILDREN)) {
                     val element = children.item(index) as? Element ?: continue
-                    when (element.tagName) {
-                        "gap" -> {
-                            val duration = parseFcpxmlSeconds(element.getAttribute("duration"))
-                                ?.let(::secondsToMs) ?: 0L
-                            cursorMs = safeAdd(cursorMs, duration)
+                    val tag = element.tagName
+                    val startMs = fcpxmlMs(element, "offset")
+                        ?.let { (it - originMs).coerceAtLeast(0L) } ?: cursorMs
+                    val durationMs = fcpxmlMs(element, "duration") ?: 0L
+                    val localStartMs = fcpxmlMs(element, "start") ?: 0L
+                    val baseMs = startMs - localStartMs
+                    when (tag) {
+                        "gap" -> readAnchored(element, baseMs, parentRef = null)
+                        "transition" -> skip(tag)
+                        "asset-clip", "video" -> {
+                            val ref = element.getAttribute("ref").trim()
+                            addMediaClip(tag, element, ref, element.getAttribute("name"), startMs, localStartMs, durationMs)
+                            readAnchored(element, baseMs, ref)
                         }
-                        "transition" -> {
-                            warnings.add("FCPXML transition was not mapped to a named ClearCut transition")
+                        "clip" -> {
+                            val primary = fcpxmlClipPrimary(element)
+                            if (primary == null) {
+                                skip(tag)
+                            } else {
+                                // The wrapped item sits at its own offset in the clip's timeline,
+                                // so the clip's start maps to that item's start plus the difference.
+                                val innerOffsetMs = fcpxmlMs(primary, "offset") ?: 0L
+                                val innerStartMs = fcpxmlMs(primary, "start") ?: 0L
+                                val ref = primary.getAttribute("ref").trim()
+                                addMediaClip(
+                                    tag = tag,
+                                    element = element,
+                                    ref = ref,
+                                    name = element.getAttribute("name").ifBlank { primary.getAttribute("name") },
+                                    timelineStartMs = startMs,
+                                    trimStartMs = (innerStartMs + localStartMs - innerOffsetMs).coerceAtLeast(0L),
+                                    durationMs = durationMs.takeIf { it > 0L } ?: (fcpxmlMs(primary, "duration") ?: 0L),
+                                )
+                                readAnchored(element, baseMs, ref)
+                                readAnchored(primary, baseMs + innerOffsetMs - innerStartMs, ref)
+                            }
                         }
-                        "asset-clip" -> {
-                            val assetId = element.getAttribute("ref").trim()
-                            val asset = assets[assetId]
-                            val rawUri = asset?.sourceUri.orEmpty()
-                            if (rawUri.isBlank()) {
-                                unresolved += assetId.ifBlank { "<missing-ref>" }
-                                warnings.add("FCPXML asset-clip has no resolvable media reference: $assetId")
-                                continue
-                            }
-                            val uri = uriParser(rawUri)
-                            if (uri == null) {
-                                unresolved += rawUri
-                                warnings.add("FCPXML asset-clip has an invalid media URI")
-                                continue
-                            }
-                            if (!isProbeableUri(uri)) unresolved += rawUri
-                            val timelineStartMs = parseFcpxmlSeconds(element.getAttribute("offset"))
-                                ?.let(::secondsToMs) ?: cursorMs
-                            val trimStartMs = parseFcpxmlSeconds(element.getAttribute("start"))
-                                ?.let(::secondsToMs) ?: 0L
-                            val durationMs = parseFcpxmlSeconds(element.getAttribute("duration"))
-                                ?.let(::secondsToMs) ?: 0L
-                            if (durationMs <= 0L) {
-                                warnings.add("FCPXML asset-clip '${element.getAttribute("name")}' has non-positive duration")
-                                continue
-                            }
-                            val sourceDurationMs = (asset?.sourceDurationMs ?: 0L)
-                                .coerceAtLeast(safeAdd(trimStartMs, durationMs))
-                            clips += Clip(
-                                id = element.getAttribute("id").trim().ifBlank {
-                                    java.util.UUID.randomUUID().toString()
-                                },
-                                sourceUri = uri,
-                                sourceDurationMs = sourceDurationMs,
-                                timelineStartMs = timelineStartMs,
-                                trimStartMs = trimStartMs,
-                                trimEndMs = safeAdd(trimStartMs, durationMs)
-                                    .coerceAtMost(sourceDurationMs),
-                                name = element.getAttribute("name").trim().takeIf { it.isNotBlank() },
-                            )
-                            cursorMs = maxOf(cursorMs, safeAdd(timelineStartMs, durationMs))
+                        "title" -> {
+                            addTitle(element, startMs)
+                            readAnchored(element, baseMs, parentRef = null)
                         }
+                        else -> skip(tag)
                     }
+                    // A transition overlaps its neighbors instead of taking time of its own.
+                    if (tag != "transition") cursorMs = maxOf(cursorMs, safeAdd(startMs, durationMs))
                 }
                 if (children.length > MAX_FCPXML_CHILDREN) {
                     warnings.add("FCPXML storyline contains more than $MAX_FCPXML_CHILDREN children; remaining items were ignored")
+                }
+                skipped.forEach { (label, count) ->
+                    warnings.add("FCPXML import skipped $count $label element(s): ${fcpxmlSkipReason(label)}")
                 }
             }
         } catch (e: Exception) {
@@ -1026,10 +1112,54 @@ class TimelineExchangeEngine @Inject constructor(
             tracks = clips.takeIf { it.isNotEmpty() }
                 ?.let { listOf(Track(type = TrackType.VIDEO, index = 0, clips = it)) }
                 ?: emptyList(),
-            textOverlays = emptyList(),
+            textOverlays = overlays,
             warnings = warnings,
             unresolvedMediaUris = unresolved.distinct(),
         )
+    }
+
+    /**
+     * The project's own storyline. A compound clip carries its spine inside a media
+     * resource, which comes earlier in the file, so the first spine isn't always the edit.
+     */
+    private fun fcpxmlPrimarySpine(document: org.w3c.dom.Document): Element? {
+        val project = document.getElementsByTagName("project").item(0) as? Element
+        val projectSpine = project
+            ?.let { fcpxmlChildElements(it).firstOrNull { child -> child.tagName == "sequence" } }
+            ?.let { fcpxmlChildElements(it).firstOrNull { child -> child.tagName == "spine" } }
+        return projectSpine ?: document.getElementsByTagName("spine").item(0) as? Element
+    }
+
+    /** The single lane-0 video or asset-clip a clip wraps, or null when it holds anything else. */
+    private fun fcpxmlClipPrimary(clip: Element): Element? {
+        val primaries = fcpxmlChildElements(clip).filter {
+            it.tagName in FCPXML_STORY_ELEMENTS && (it.getAttribute("lane").trim().toIntOrNull() ?: 0) == 0
+        }
+        return primaries.singleOrNull()?.takeIf { it.tagName == "video" || it.tagName == "asset-clip" }
+    }
+
+    private fun fcpxmlChildElements(parent: Element): List<Element> {
+        val nodes = parent.childNodes
+        return (0 until nodes.length.coerceAtMost(MAX_FCPXML_CHILDREN)).mapNotNull { nodes.item(it) as? Element }
+    }
+
+    private fun fcpxmlMs(element: Element, attribute: String): Long? =
+        parseFcpxmlSeconds(element.getAttribute(attribute))?.let(::secondsToMs)
+
+    private fun fcpxmlSkipReason(label: String): String {
+        if (label.startsWith("connected ")) {
+            return "only the primary storyline is imported, so items connected above or below it were left out"
+        }
+        return when (label) {
+            "transition" -> "Final Cut transitions aren't mapped to ClearCut transitions yet"
+            "sync-clip" -> "synchronized clips aren't imported; break them apart in Final Cut before exporting"
+            "ref-clip" -> "compound clips aren't imported; break them apart in Final Cut before exporting"
+            "mc-clip" -> "multicam clips aren't imported; flatten them in Final Cut before exporting"
+            "clip" -> "only a clip that wraps a single video or asset-clip is imported"
+            "audition" -> "auditions aren't imported; finalize them in Final Cut before exporting"
+            "audio" -> "audio-only storyline items aren't imported"
+            else -> "ClearCut doesn't read this element"
+        }
     }
 
     fun importFromEdl(
@@ -1704,6 +1834,13 @@ class TimelineExchangeEngine @Inject constructor(
         const val MAX_EFFECTS = 256
         const val MAX_FCPXML_ASSETS = 10_000
         const val MAX_FCPXML_CHILDREN = 10_000
+        const val MAX_FCPXML_TITLE_CHARS = 2_000
+
+        /** Every FCPXML story element (the DTD's clip_item and anchor_item lists). */
+        val FCPXML_STORY_ELEMENTS = setOf(
+            "audio", "video", "clip", "title", "caption", "mc-clip", "ref-clip", "sync-clip",
+            "asset-clip", "audition", "spine", "live-drawing", "gap",
+        )
         const val OTIO_MAX_SUPPORTED_SCHEMA_CODE = 16
         val SUPPORTED_OTIO_SCHEMA_VERSIONS = setOf("0.15", "0.16")
         val PROBEABLE_URI_SCHEMES = setOf("content", "file", "asset", "http", "https")

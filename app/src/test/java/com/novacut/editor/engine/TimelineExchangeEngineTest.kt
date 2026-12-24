@@ -478,6 +478,36 @@ class TimelineExchangeEngineTest {
     }
 
     @Test
+    fun fcpxmlImportMapsWrappedClipsAndTitlesAndNamesEverythingItSkips() {
+        val imported = engine.importFromFcpxml(fixture("fcpxml-storyline.fcpxml"), ::testUri)
+
+        // The project's spine, not the compound clip's spine that comes first in the file,
+        // read from the sequence's 01:00:00:00 origin.
+        val clips = imported.tracks.single().clips
+        assertEquals(listOf("Opening", "Interview"), clips.map { it.name })
+        assertEquals(listOf(0L, 2_000L), clips.map { it.timelineStartMs })
+        // The wrapped video starts 25 s into its source at 10 s of the clip's timeline, and
+        // the clip shows its timeline from 12 s, so the cut starts 27 s into the source.
+        assertEquals(listOf(1_000L, 27_000L), clips.map { it.trimStartMs })
+        assertEquals(listOf(3_000L, 30_000L), clips.map { it.trimEndMs })
+        assertEquals("file:///media/interview.mov", clips[1].sourceUri.toString())
+        assertTrue(imported.unresolvedMediaUris.isEmpty())
+
+        assertEquals(
+            listOf("Jane Doe" to 500L..1_500L, "Chapter Two" to 5_000L..7_000L),
+            imported.textOverlays.map { it.text to it.startTimeMs..it.endTimeMs },
+        )
+
+        val skipped = listOf(
+            "1 connected asset-clip", "2 transition", "1 sync-clip", "1 ref-clip", "1 mc-clip", "1 clip", "1 future-thing",
+        )
+        assertEquals(imported.warnings.joinToString("\n"), skipped.size, imported.warnings.size)
+        skipped.forEachIndexed { index, what ->
+            assertTrue(imported.warnings[index], imported.warnings[index].startsWith("FCPXML import skipped $what element(s): "))
+        }
+    }
+
+    @Test
     fun edlFixturePreservesTimingAndDroppedEffectReport() {
         val imported = engine.importFromEdl(
             edl = fixture("edl-lossy.edl"),
