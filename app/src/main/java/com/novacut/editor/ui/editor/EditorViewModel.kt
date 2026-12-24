@@ -969,16 +969,8 @@ class EditorViewModel @Inject constructor(
         return (timelineWidthPx / pixelsPerMs).roundToLong().coerceAtLeast(1L)
     }
 
-    private fun maxTimelineScrollOffset(state: EditorState = _state.value): Long {
-        val totalDurationMs = state.totalDurationMs.coerceAtLeast(0L)
-        if (totalDurationMs == 0L) return 0L
-
-        val visibleDurationMs = visibleTimelineDurationMs(state) ?: return totalDurationMs
-        val leadOutPaddingMs = (visibleDurationMs / 4L).coerceIn(750L, 6_000L)
-        val minVisibleContentMs = (visibleDurationMs - leadOutPaddingMs)
-            .coerceAtLeast((visibleDurationMs / 2L).coerceAtLeast(1L))
-        return (totalDurationMs - minVisibleContentMs).coerceAtLeast(0L)
-    }
+    private fun maxTimelineScrollOffset(state: EditorState = _state.value): Long =
+        timelineMaxScrollOffsetMs(state.totalDurationMs, visibleTimelineDurationMs(state) ?: 0L)
 
     private fun clampTimelineScrollOffset(offsetMs: Long, state: EditorState = _state.value): Long {
         return offsetMs.coerceIn(0L, maxTimelineScrollOffset(state))

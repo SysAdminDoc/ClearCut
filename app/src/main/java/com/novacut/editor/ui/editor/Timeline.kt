@@ -371,6 +371,7 @@ fun Timeline(
     val coroutineScope = rememberCoroutineScope()
     val textMeasurer = rememberTextMeasurer()
     var timelineWidthPx by remember { mutableFloatStateOf(0f) }
+    val edgeScroll = rememberTimelineEdgeScroll(timelineWidthPx, pixelsPerMs, frameDurationMs, scrollOffsetMs, totalDurationMs, onScrollChanged)
     val selectedTrackId = remember(tracks, selectedClipId) {
         tracks.firstOrNull { track -> track.clips.any { clip -> clip.id == selectedClipId } }?.id
     }
@@ -1748,7 +1749,8 @@ fun Timeline(
                                 val clipWindow = clipLayout.drawWindow(timelineWidthPx, clipDrawMarginPx)
                                 val nextClipTransition = clip.tailTransition ?: track.clips.getOrNull(clipIdx + 1)?.headTransition
 
-                                if (clipLayout.isVisibleIn(timelineWidthPx)) {
+                                // An edge-scrolled clip stays composed off screen so its drag can end.
+                                if (clipLayout.isVisibleIn(timelineWidthPx) || edgeScroll.isDragging && clip.id == selectedClipId) {
                                     val isSelected = clip.id == selectedClipId
                                     val isMultiSelected = clip.id in selectedClipIds
                                     val clipColor = trackColor
@@ -1969,7 +1971,7 @@ fun Timeline(
                                     // Brush instance until selection or track-color state changes.
                                     val isClipMissing = clip.id in missingClipIds
                                     var isClipContentVisible by remember(clip.id) { mutableStateOf(true) }
-                                    val currentHiddenStartPx by rememberUpdatedState(clipWindow.hiddenStartPx)
+                                    val currentClipWindow by rememberUpdatedState(clipWindow)
                                     val hiddenStartDp = with(density) { clipWindow.hiddenStartPx.toDp() }
                                     val hiddenEndDp = with(density) { clipWindow.hiddenEndPx.toDp() }
                                     val clipBackgroundBrush = remember(isSelected, isMultiSelected, isClipMissing, clipColor) {
@@ -2082,6 +2084,55 @@ fun Timeline(
                                                     var gestureStartClip: Clip? = null
                                                     var gestureStartTracks: List<Track> = emptyList()
                                                     var totalDeltaXPx = 0f
+                                                    // Applies the drag so far plus any edge scroll under it; false when nothing applies.
+                                                    fun applyDrag(): Boolean {
+                                                        val ppm = currentZoomLevel * BASE_SCALE
+                                                        val currentClip = gestureStartClip
+                                                        if (ppm < 0.001f || currentClip == null) return false
+                                                        when (
+                                                            val action = resolveTimelineClipGestureAction(
+                                                                zone = zone,
+                                                                clip = currentClip,
+                                                                deltaXPx = totalDeltaXPx + edgeScroll.followPx(),
+                                                                pixelsPerMs = ppm
+                                                            )
+                                                        ) {
+                                                            is TimelineClipGestureAction.TrimLeft -> onTrimChanged(clip.id, action.trimStartMs, null)
+                                                            is TimelineClipGestureAction.TrimRight -> onTrimChanged(clip.id, null, action.trimEndMs)
+                                                            is TimelineClipGestureAction.Slip -> onSlipClip(clip.id, action.deltaMs)
+                                                            is TimelineClipGestureAction.Slide -> {
+                                                                val snapThreshMs = (12.dp.toPx() / ppm)
+                                                                    .toLong()
+                                                                    .coerceAtLeast(1L)
+                                                                val snapTargetsLocal = timelineSlideSnapTargets(
+                                                                    tracks = gestureStartTracks,
+                                                                    draggedClipId = clip.id,
+                                                                    excludedClipIds = linkedClipIds(
+                                                                        gestureStartTracks,
+                                                                        clip.id
+                                                                    ),
+                                                                    playheadMs = currentPlayheadMs,
+                                                                    beatMarkers = beatMarkers,
+                                                                    markers = markers,
+                                                                    snapToBeat = snapToBeat,
+                                                                    snapToMarker = snapToMarker
+                                                                )
+                                                                val snap = resolveTimelineSlideSnap(
+                                                                    currentStartMs = track.effectiveTimelineStartMs(currentClip),
+                                                                    clipDurationMs = currentClip.durationMs,
+                                                                    deltaMs = action.deltaMs,
+                                                                    snapTargets = snapTargetsLocal,
+                                                                    snapThresholdMs = snapThreshMs
+                                                                )
+                                                                onSlideClip(clip.id, snap.deltaMs)
+                                                                if (snap.targetMs != null) {
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                }
+                                                            }
+                                                            null -> return false
+                                                        }
+                                                        return true
+                                                    }
                                                     detectDragGestures(
                                                         orientationLock = null,
                                                         // The zone comes from where the finger landed, not
@@ -2095,12 +2146,13 @@ fun Timeline(
                                                             totalDeltaXPx = 0f
                                                             val clipWidthLocal = currentClip?.durationMs?.times(ppm) ?: 0f
                                                             zone = resolveTimelineClipGestureZone(
-                                                                touchXPx = offset.x + currentHiddenStartPx,
+                                                                touchXPx = offset.x + currentClipWindow.hiddenStartPx,
                                                                 clipWidthPx = clipWidthLocal,
                                                                 trimHandleWidthPx = trimHandleWidthPx,
                                                                 isTrimMode = currentIsTrimMode
                                                             )
                                                             if (zone == TimelineClipGestureZone.NONE) return@detectDragGestures
+                                                            if (zone != TimelineClipGestureZone.SLIP) edgeScroll.begin(offset.x + currentClipWindow.startPx) { applyDrag() }
                                                             onClipSelected(clip.id, track.id)
                                                             when (zone) {
                                                                 TimelineClipGestureZone.TRIM_LEFT,
@@ -2112,6 +2164,7 @@ fun Timeline(
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         },
                                                         onDragEnd = { _ ->
+                                                            edgeScroll.end()
                                                             when (zone) {
                                                                 TimelineClipGestureZone.TRIM_LEFT,
                                                                 TimelineClipGestureZone.TRIM_RIGHT -> onTrimDragEnded()
@@ -2124,6 +2177,7 @@ fun Timeline(
                                                             gestureStartTracks = emptyList()
                                                         },
                                                         onDragCancel = {
+                                                            edgeScroll.end()
                                                             when (zone) {
                                                                 TimelineClipGestureZone.TRIM_LEFT,
                                                                 TimelineClipGestureZone.TRIM_RIGHT -> onTrimDragCanceled()
@@ -2136,62 +2190,9 @@ fun Timeline(
                                                             gestureStartTracks = emptyList()
                                                         },
                                                         onDrag = { change, dragAmount ->
-                                                            val ppm = currentZoomLevel * BASE_SCALE
-                                                            if (ppm < 0.001f) return@detectDragGestures
                                                             totalDeltaXPx += dragAmount.x
-                                                            val currentClip = gestureStartClip ?: return@detectDragGestures
-                                                            when (
-                                                                val action = resolveTimelineClipGestureAction(
-                                                                    zone = zone,
-                                                                    clip = currentClip,
-                                                                    deltaXPx = totalDeltaXPx,
-                                                                    pixelsPerMs = ppm
-                                                                )
-                                                            ) {
-                                                                is TimelineClipGestureAction.TrimLeft -> {
-                                                                    onTrimChanged(clip.id, action.trimStartMs, null)
-                                                                    change.consume()
-                                                                }
-                                                                is TimelineClipGestureAction.TrimRight -> {
-                                                                    onTrimChanged(clip.id, null, action.trimEndMs)
-                                                                    change.consume()
-                                                                }
-                                                                is TimelineClipGestureAction.Slip -> {
-                                                                    onSlipClip(clip.id, action.deltaMs)
-                                                                    change.consume()
-                                                                }
-                                                                is TimelineClipGestureAction.Slide -> {
-                                                                    val snapThreshMs = (12.dp.toPx() / ppm)
-                                                                        .toLong()
-                                                                        .coerceAtLeast(1L)
-                                                                    val snapTargetsLocal = timelineSlideSnapTargets(
-                                                                        tracks = gestureStartTracks,
-                                                                        draggedClipId = clip.id,
-                                                                        excludedClipIds = linkedClipIds(
-                                                                            gestureStartTracks,
-                                                                            clip.id
-                                                                        ),
-                                                                        playheadMs = currentPlayheadMs,
-                                                                        beatMarkers = beatMarkers,
-                                                                        markers = markers,
-                                                                        snapToBeat = snapToBeat,
-                                                                        snapToMarker = snapToMarker
-                                                                    )
-                                                                    val snap = resolveTimelineSlideSnap(
-                                                                        currentStartMs = track.effectiveTimelineStartMs(currentClip),
-                                                                        clipDurationMs = currentClip.durationMs,
-                                                                        deltaMs = action.deltaMs,
-                                                                        snapTargets = snapTargetsLocal,
-                                                                        snapThresholdMs = snapThreshMs
-                                                                    )
-                                                                    onSlideClip(clip.id, snap.deltaMs)
-                                                                    if (snap.targetMs != null) {
-                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                    }
-                                                                    change.consume()
-                                                                }
-                                                                null -> Unit
-                                                            }
+                                                            edgeScroll.dragDeltaPx = totalDeltaXPx
+                                                            if (applyDrag()) change.consume()
                                                         }
                                                     )
                                                 } else Modifier
