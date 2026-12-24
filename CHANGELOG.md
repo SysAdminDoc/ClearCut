@@ -52,6 +52,9 @@
 - Settings > About now shows which APK you have installed, one ABI or universal.
 - A few Spanish Settings labels no longer translate product names (Whisper, Media3 Transformer).
 - You can now import a timeline from another editor. After the preview, Import makes a new project from an OTIO, FCPXML, EDL or edit-decision JSON file (or a Final Cut bundle) and opens it. Clips whose media isn't on the phone come in offline so you can relink them in Media Manager, and a clip that points at a web address comes in with no source, so a file someone sent you can't make ClearCut fetch anything.
+- Timeline exports now end on a report with a Share button, so you can send an OTIO, FCPXML, EDL or edit JSON file to Drive, email or another app instead of digging it out of the phone over USB. The report's titles and labels are now translated too.
+- FCPXML exports now use the project's frame size, so a vertical project opens in Final Cut Pro or Resolve as a vertical sequence instead of 1920 x 1080.
+- OTIO exports now record the ClearCut version that wrote them instead of a fixed 3.0.0.
 
 ## v3.82.0
 

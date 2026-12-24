@@ -24,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -182,7 +183,8 @@ private fun BackupImportReportBody(
 @Composable
 internal fun TimelineExchangeReportDialog(
     feedback: TimelineExchangeFeedback,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onShare: (() -> Unit)? = null,
 ) {
     val semanticColors = LocalClearCutColors.current
     val accent = when {
@@ -215,6 +217,13 @@ internal fun TimelineExchangeReportDialog(
                 icon = Icons.Default.Check
             )
         },
+        dismissButton = onShare?.let { share ->
+            {
+                TextButton(onClick = share) {
+                    Text(stringResource(R.string.share))
+                }
+            }
+        },
         containerColor = semanticColors.panelHighest,
         titleContentColor = semanticColors.text,
         textContentColor = semanticColors.subtext,
@@ -242,7 +251,7 @@ private fun TimelineExchangeReportBody(
         )
         feedback.outputFileName?.let {
             ReportCallout(
-                title = "Saved file",
+                title = stringResource(R.string.timeline_report_saved_file),
                 body = it,
                 accent = ClearCutAccents.Green
             )
@@ -251,10 +260,10 @@ private fun TimelineExchangeReportBody(
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.sm),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Spacing.sm)
         ) {
-            ReportMetric("Format", report.format.displayName, accent)
-            ReportMetric("Blocking", report.errors.size.toString(), if (report.errors.isEmpty()) ClearCutAccents.Green else ClearCutAccents.Red)
-            ReportMetric("Lossy", report.warnings.size.toString(), if (report.warnings.isEmpty()) ClearCutAccents.Green else ClearCutAccents.Yellow)
-            ReportMetric("Notes", report.infos.size.toString(), ClearCutAccents.Sapphire)
+            ReportMetric(stringResource(R.string.timeline_report_format), report.format.displayName, accent)
+            ReportMetric(stringResource(R.string.timeline_report_blocking), report.errors.size.toString(), if (report.errors.isEmpty()) ClearCutAccents.Green else ClearCutAccents.Red)
+            ReportMetric(stringResource(R.string.timeline_report_lossy), report.warnings.size.toString(), if (report.warnings.isEmpty()) ClearCutAccents.Green else ClearCutAccents.Yellow)
+            ReportMetric(stringResource(R.string.timeline_report_notes), report.infos.size.toString(), ClearCutAccents.Sapphire)
         }
         report.issues.take(8).forEach { issue ->
             val issueAccent = when (issue.severity) {

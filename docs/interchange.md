@@ -19,9 +19,9 @@ ClearCut doesn't read or write AAF.
 
 Open the export sheet and scroll to **Timeline Exchange**. There's a button for each format: **OTIO**, **FCPXML**, **EDL** and **Edit JSON**.
 
-ClearCut checks the timeline first. When something would make the handoff unreliable, it blocks the export and names the problem. When it writes the file with caveats, it says so and lists them, because the receiving editor may need some cleanup.
+ClearCut checks the timeline first. When something would make the handoff unreliable, it blocks the export and names the problem. Otherwise it writes the file and shows a report, with any caveats listed, because the receiving editor may need some cleanup.
 
-The file is named after the project and saved to `Android/data/com.novacut.editor/files/exports/` on the phone's shared storage. Android 11 and later keep most file managers out of that folder, so the easiest way to get the file off the phone is to connect it to a computer over USB and copy it from there.
+Tap **Share** on that report to send the file to Drive, email, Quick Share or any app that takes files. That's the easy way to get it to your computer. The file also stays in `Android/data/com.novacut.editor/files/exports/`, named after the project, and exporting the same project in the same format again replaces it.
 
 ## What each export keeps
 
@@ -49,7 +49,9 @@ FCPXML is the narrowest export.
 
 ClearCut writes FCPXML 1.11, which Final Cut Pro 12 and 13 both open.
 
-Left out: every other track (audio tracks included), transitions, speed ramps, effects and everything else. The sequence format is always written as 1920 x 1080, whatever the project's size.
+The sequence takes the project's own frame size, so a 9:16 project opens as a vertical 1080 x 1920 sequence.
+
+Left out: every other track (audio tracks included), transitions, speed ramps, effects and everything else.
 
 ### EDL (CMX 3600)
 

@@ -78,7 +78,6 @@ import com.novacut.editor.engine.StyleTransferEngine
 import com.novacut.editor.engine.SmartReframeEngine
 import com.novacut.editor.engine.TimelineExportCoordinator
 import com.novacut.editor.engine.TrackBlendModeCapability
-import com.novacut.editor.engine.TimelineExchangeValidator
 import com.novacut.editor.engine.SilenceDetectionEngine
 import com.novacut.editor.engine.ProxyWorkflowEngine
 import com.novacut.editor.engine.MultiCamEngine
@@ -643,14 +642,6 @@ data class BackupImportFeedback(
     val body: String,
     val report: ProjectArchive.ImportReport,
     val errorMessage: String? = null
-)
-
-data class TimelineExchangeFeedback(
-    val succeeded: Boolean,
-    val title: String,
-    val body: String,
-    val outputFileName: String?,
-    val report: TimelineExchangeValidator.Report
 )
 
 @HiltViewModel
@@ -5294,107 +5285,19 @@ class EditorViewModel @Inject constructor(
 
     private fun exportTimeline(format: TimelineExportCoordinator.Format) {
         viewModelScope.launch {
-            val s = _state.value
+            val dir = java.io.File(appContext.getExternalFilesDir(null), "exports")
             try {
-                val result = timelineExportCoordinator.export(
-                    TimelineExportCoordinator.Request(
-                        format = format,
-                        tracks = s.tracks,
-                        textOverlays = s.textOverlays,
-                        projectName = s.project.name,
-                        frameRate = s.exportConfig.frameRate,
-                        outputDirectory = java.io.File(
-                            appContext.getExternalFilesDir(null),
-                            "exports",
-                        ),
-                        timelineMarkers = s.timelineMarkers,
-                        timebase = s.project.timelineTimebase,
-                    )
-                )
-                withContext(Dispatchers.Main) { publishTimelineExportResult(result) }
+                val result = timelineExportCoordinator.export(timelineExportRequest(_state.value, format, dir))
+                val outcome = timelineExportOutcome(result) { id, args -> text(id, *args) }
+                withContext(Dispatchers.Main) {
+                    _state.update { it.copyMedia { m -> m.copy(timelineExchangeFeedback = outcome.feedback) } }
+                    outcome.toast?.let { showToast(it) }
+                }
             } catch (e: Exception) {
                 AppLog.e("EditorViewModel", "${format.name} export failed", e)
-                withContext(Dispatchers.Main) {
-                    showToast(
-                        text(
-                            when (format) {
-                                TimelineExportCoordinator.Format.OTIO -> R.string.editor_otio_export_failed_toast
-                                TimelineExportCoordinator.Format.FCPXML -> R.string.editor_fcpxml_export_failed_toast
-                                TimelineExportCoordinator.Format.EDL -> R.string.editor_edl_export_failed_toast
-                                TimelineExportCoordinator.Format.EDIT_DECISION_JSON ->
-                                    R.string.editor_edit_decision_json_export_failed_toast
-                            }
-                        )
-                    )
-                }
+                withContext(Dispatchers.Main) { showToast(text(timelineExportFailedToast(format))) }
             }
         }
-    }
-
-    private fun publishTimelineExportResult(result: TimelineExportCoordinator.Result) {
-        val outputFile = result.outputFile
-        val formatName = result.format.name
-        if (result.blocked) {
-            val first = result.report.errors.first()
-            _state.update {
-                it.copyMedia { media ->
-                    media.copy(
-                        timelineExchangeFeedback = TimelineExchangeFeedback(
-                            succeeded = false,
-                            title = "$formatName export blocked",
-                            body = "ClearCut found a timeline issue that would make the handoff unreliable.",
-                            outputFileName = null,
-                            report = result.report,
-                        )
-                    )
-                }
-            }
-            showToast(
-                text(
-                    when (result.format) {
-                        TimelineExportCoordinator.Format.OTIO -> R.string.vm_otio_blocked_toast
-                        TimelineExportCoordinator.Format.FCPXML -> R.string.vm_fcpxml_blocked_toast
-                        TimelineExportCoordinator.Format.EDL -> R.string.vm_edl_blocked_toast
-                        TimelineExportCoordinator.Format.EDIT_DECISION_JSON ->
-                            R.string.vm_edit_decision_json_blocked_toast
-                    },
-                    first.path,
-                    first.message,
-                )
-            )
-            return
-        }
-
-        val file = requireNotNull(outputFile)
-        if (result.report.issues.isNotEmpty()) {
-            _state.update {
-                it.copyMedia { media ->
-                    media.copy(
-                        timelineExchangeFeedback = TimelineExchangeFeedback(
-                            succeeded = true,
-                            title = "$formatName exported with notes",
-                            body = "The file was written, but the receiving editor may need manual cleanup.",
-                            outputFileName = file.name,
-                            report = result.report,
-                        )
-                    )
-                }
-            }
-        }
-        val tail = if (result.report.warnings.isNotEmpty()) " (${result.report.summary})" else ""
-        showToast(
-            text(
-                when (result.format) {
-                    TimelineExportCoordinator.Format.OTIO -> R.string.vm_otio_exported_toast
-                    TimelineExportCoordinator.Format.FCPXML -> R.string.vm_fcpxml_exported_toast
-                    TimelineExportCoordinator.Format.EDL -> R.string.vm_edl_exported_toast
-                    TimelineExportCoordinator.Format.EDIT_DECISION_JSON ->
-                        R.string.vm_edit_decision_json_exported_toast
-                },
-                file.name,
-                tail,
-            )
-        )
     }
 
     // --- Linked A/V ---

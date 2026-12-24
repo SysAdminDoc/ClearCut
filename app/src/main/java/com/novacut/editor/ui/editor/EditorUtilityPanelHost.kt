@@ -5,6 +5,7 @@ import com.novacut.editor.ui.theme.LocalClearCutColors
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -239,7 +240,20 @@ fun BoxScope.EditorUtilityPanelHost(
     state.timelineExchangeFeedback?.let { feedback ->
         TimelineExchangeReportDialog(
             feedback = feedback,
-            onDismiss = viewModel::dismissTimelineExchangeFeedback
+            onDismiss = viewModel::dismissTimelineExchangeFeedback,
+            onShare = feedback.outputPath?.let { path ->
+                {
+                    shareExportedFile(
+                        context = context,
+                        file = File(path),
+                        mimeType = feedback.mimeType ?: "application/octet-stream",
+                        chooserTitle = context.getString(R.string.timeline_export_share_chooser),
+                        onFailure = {
+                            Toast.makeText(context, R.string.timeline_export_share_failed, Toast.LENGTH_SHORT).show()
+                        },
+                    )
+                }
+            },
         )
     }
 
@@ -664,7 +678,23 @@ private fun shareMetadataSidecar(
     export: MetadataSidecarExportFile,
     onFailure: () -> Unit,
 ) {
-    val file = File(export.path)
+    shareExportedFile(
+        context = context,
+        file = File(export.path),
+        mimeType = export.format.mimeType,
+        chooserTitle = context.getString(R.string.media_sidecar_share_chooser),
+        onFailure = onFailure,
+    )
+}
+
+/** Offer a file ClearCut wrote under a FileProvider path to the system share sheet. */
+private fun shareExportedFile(
+    context: Context,
+    file: File,
+    mimeType: String,
+    chooserTitle: String,
+    onFailure: () -> Unit,
+) {
     if (!file.isFile) {
         onFailure()
         return
@@ -676,15 +706,10 @@ private fun shareMetadataSidecar(
             file,
         )
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = export.format.mimeType
+            type = mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(
-            Intent.createChooser(
-                shareIntent,
-                context.getString(R.string.media_sidecar_share_chooser),
-            )
-        )
+        context.startActivity(Intent.createChooser(shareIntent, chooserTitle))
     }.onFailure { onFailure() }
 }

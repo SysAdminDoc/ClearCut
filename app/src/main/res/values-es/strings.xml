@@ -3223,13 +3223,9 @@
     <string name="vm_cut_applied_toast">%1$d corte(s) aplicados. %2$ds recuperados.</string>
     <string name="vm_exporting_archive_toast">Exportando archivo del proyecto…</string>
     <string name="vm_otio_blocked_toast">Exportación OTIO bloqueada. %1$s: %2$s</string>
-    <string name="vm_otio_exported_toast">OTIO exportado: %1$s%2$s</string>
     <string name="vm_fcpxml_blocked_toast">Exportación FCPXML bloqueada. %1$s: %2$s</string>
-    <string name="vm_fcpxml_exported_toast">FCPXML exportado: %1$s%2$s</string>
     <string name="vm_edl_blocked_toast">Exportación EDL bloqueada. %1$s: %2$s</string>
-    <string name="vm_edl_exported_toast">EDL exportado: %1$s%2$s</string>
     <string name="vm_edit_decision_json_blocked_toast">Exportación JSON de decisiones bloqueada. %1$s: %2$s</string>
-    <string name="vm_edit_decision_json_exported_toast">JSON de decisiones exportado: %1$s%2$s</string>
     <!-- Project storage -->
     <string name="settings_project_storage_title">Almacenamiento del proyecto</string>
     <string name="settings_project_storage_media">Medios gestionados: %1$s</string>
@@ -3487,4 +3483,17 @@
     <string name="export_contract_unknown">desconocido</string>
     <string name="export_contract_no_audio">sin audio</string>
     <string name="export_contract_fallback_also">También se hizo con un codificador o una ruta alternativa</string>
+    <string name="timeline_export_blocked_title">Exportación %1$s bloqueada</string>
+    <string name="timeline_export_blocked_body">ClearCut encontró un problema en la línea de tiempo que haría poco fiable el traspaso.</string>
+    <string name="timeline_export_notes_title">%1$s exportado con notas</string>
+    <string name="timeline_export_notes_body">El archivo se guardó, pero el editor que lo reciba puede necesitar algunos retoques. Compártelo para pasarlo a tu ordenador.</string>
+    <string name="timeline_export_done_title">%1$s exportado</string>
+    <string name="timeline_export_done_body">Comparte el archivo con tu ordenador u otra app para abrirlo en tu editor.</string>
+    <string name="timeline_export_share_chooser">Compartir archivo de línea de tiempo</string>
+    <string name="timeline_export_share_failed">No se pudo compartir el archivo de línea de tiempo</string>
+    <string name="timeline_report_saved_file">Archivo guardado</string>
+    <string name="timeline_report_format">Formato</string>
+    <string name="timeline_report_blocking">Bloqueantes</string>
+    <string name="timeline_report_lossy">Con pérdida</string>
+    <string name="timeline_report_notes">Notas</string>
 </resources>

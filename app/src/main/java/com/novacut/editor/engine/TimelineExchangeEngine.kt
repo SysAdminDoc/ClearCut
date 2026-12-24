@@ -183,7 +183,7 @@ class TimelineExchangeEngine @Inject constructor(
             put("OTIO_SCHEMA", InterchangeContracts.OTIO_ROOT_SCHEMA)
             put("name", projectName)
             put("metadata", JSONObject().apply {
-                put("clearcut_version", "3.0.0")
+                put("clearcut_version", com.novacut.editor.BuildConfig.VERSION_NAME)
                 put("export_format", "otio")
                 put(InterchangeContracts.OTIO_SCHEMA_METADATA_KEY, InterchangeContracts.OTIO_SCHEMA_VERSION)
                 put(InterchangeContracts.OTIO_ADAPTER_METADATA_KEY, InterchangeContracts.OTIO_ADAPTER_RANGE)
@@ -1756,9 +1756,9 @@ class TimelineExchangeEngine @Inject constructor(
     /**
      * Export tracks to Final Cut Pro XML format (FCPXML v1.11).
      *
-     * FCPXML is widely supported by DaVinci Resolve, Final Cut Pro, and other NLEs.
-     * Unlike the single-track EDL export, it carries multiple tracks,
-     * transitions, and richer metadata.
+     * Final Cut Pro and DaVinci Resolve both read it. Only the first video track is written,
+     * as the primary storyline, with gaps, constant speed and reverse; transitions, other
+     * tracks and effects are left out.
      *
      * @param tracks List of ClearCut tracks.
      * @param projectName Project name.
@@ -1775,11 +1775,16 @@ class TimelineExchangeEngine @Inject constructor(
         timebase = TimelineTimebase(normalizedFrameRate(frameRate)),
     )
 
-    /** Export FCPXML with a rational frame duration so NTSC timelines do not drift. */
+    /**
+     * Export FCPXML with a rational frame duration so NTSC timelines do not drift, and the
+     * project's own [width] and [height] so a vertical edit opens as a vertical sequence.
+     */
     fun exportToFcpxml(
         tracks: List<Track>,
         projectName: String,
         timebase: TimelineTimebase,
+        width: Int = 1920,
+        height: Int = 1080,
     ): String {
         val safeFrameRate = timebase.nominalFramesPerSecond
         val frameDuration = fcpxmlTimeForFrames(1L, timebase)
@@ -1793,7 +1798,7 @@ class TimelineExchangeEngine @Inject constructor(
         sb.appendLine("""<!DOCTYPE fcpxml>""")
         sb.appendLine("""<fcpxml version="${InterchangeContracts.FCPXML_VERSION}">""")
         sb.appendLine("""  <resources>""")
-        sb.appendLine("""    <format id="r0" name="ClearCut ${safeFrameRate}p" frameDuration="$frameDuration" width="1920" height="1080"/>""")
+        sb.appendLine("""    <format id="r0" name="ClearCut ${safeFrameRate}p" frameDuration="$frameDuration" width="${width.coerceIn(2, 16_384)}" height="${height.coerceIn(2, 16_384)}"/>""")
 
         // Collect media references
         val mediaRefs = mutableMapOf<String, Clip>()

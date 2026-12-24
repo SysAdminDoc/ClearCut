@@ -28,13 +28,15 @@ class TimelineExportCoordinator @Inject constructor(
     enum class Format(
         val exchangeFormat: TimelineExchangeEngine.TimelineExchangeFormat,
         val extension: String,
+        val mimeType: String,
     ) {
-        OTIO(TimelineExchangeEngine.TimelineExchangeFormat.OTIO, "otio"),
-        FCPXML(TimelineExchangeEngine.TimelineExchangeFormat.FCPXML, "fcpxml"),
-        EDL(TimelineExchangeEngine.TimelineExchangeFormat.EDL_CMX3600, "edl"),
+        OTIO(TimelineExchangeEngine.TimelineExchangeFormat.OTIO, "otio", "application/json"),
+        FCPXML(TimelineExchangeEngine.TimelineExchangeFormat.FCPXML, "fcpxml", "application/xml"),
+        EDL(TimelineExchangeEngine.TimelineExchangeFormat.EDL_CMX3600, "edl", "text/plain"),
         EDIT_DECISION_JSON(
             TimelineExchangeEngine.TimelineExchangeFormat.EDIT_DECISION_JSON,
             EditDecisionJsonEngine.FILE_EXTENSION,
+            "application/json",
         ),
     }
 
@@ -47,6 +49,8 @@ class TimelineExportCoordinator @Inject constructor(
         val outputDirectory: File,
         val timelineMarkers: List<TimelineMarker> = emptyList(),
         val timebase: TimelineTimebase = TimelineTimebase(30),
+        /** Width and height of the project's frame, which FCPXML records in its sequence format. */
+        val frameSize: Pair<Int, Int> = 1920 to 1080,
     )
 
     data class Result(
@@ -84,6 +88,8 @@ class TimelineExportCoordinator @Inject constructor(
                 tracks = request.tracks,
                 projectName = request.projectName,
                 timebase = request.timebase,
+                width = request.frameSize.first,
+                height = request.frameSize.second,
             )
             Format.EDL -> timelineExchangeEngine.exportToEdl(
                 tracks = request.tracks,

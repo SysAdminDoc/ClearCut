@@ -3496,13 +3496,9 @@
     <string name="vm_cut_applied_toast">Applied %1$d cut(s). Reclaimed %2$ds.</string>
     <string name="vm_exporting_archive_toast">Exporting project archive…</string>
     <string name="vm_otio_blocked_toast">OTIO export blocked. %1$s: %2$s</string>
-    <string name="vm_otio_exported_toast">OTIO exported: %1$s%2$s</string>
     <string name="vm_fcpxml_blocked_toast">FCPXML export blocked. %1$s: %2$s</string>
-    <string name="vm_fcpxml_exported_toast">FCPXML exported: %1$s%2$s</string>
     <string name="vm_edl_blocked_toast">EDL export blocked. %1$s: %2$s</string>
-    <string name="vm_edl_exported_toast">EDL exported: %1$s%2$s</string>
     <string name="vm_edit_decision_json_blocked_toast">Edit-decision JSON export blocked. %1$s: %2$s</string>
-    <string name="vm_edit_decision_json_exported_toast">Edit-decision JSON exported: %1$s%2$s</string>
     <!-- Project storage -->
     <string name="settings_project_storage_title">Project Storage</string>
     <string name="settings_project_storage_media">Managed media: %1$s</string>
@@ -3760,4 +3756,17 @@
     <string name="export_contract_unknown">unknown</string>
     <string name="export_contract_no_audio">no audio</string>
     <string name="export_contract_fallback_also">Also made with a fallback encoder or path</string>
+    <string name="timeline_export_blocked_title">%1$s export blocked</string>
+    <string name="timeline_export_blocked_body">ClearCut found a timeline issue that would make the handoff unreliable.</string>
+    <string name="timeline_export_notes_title">%1$s exported with notes</string>
+    <string name="timeline_export_notes_body">The file was written, but the receiving editor may need some cleanup. Share it to get it to your computer.</string>
+    <string name="timeline_export_done_title">%1$s exported</string>
+    <string name="timeline_export_done_body">Share the file to your computer or another app to open it in your editor.</string>
+    <string name="timeline_export_share_chooser">Share timeline file</string>
+    <string name="timeline_export_share_failed">Couldn\'t share the timeline file</string>
+    <string name="timeline_report_saved_file">Saved file</string>
+    <string name="timeline_report_format">Format</string>
+    <string name="timeline_report_blocking">Blocking</string>
+    <string name="timeline_report_lossy">Lossy</string>
+    <string name="timeline_report_notes">Notes</string>
 </resources>
