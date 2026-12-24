@@ -14,6 +14,9 @@ internal enum class ReframeOutcome(@StringRes val messageRes: Int) {
     FACES(R.string.vm_reframed_toast),
     NO_CONSENT(R.string.vm_reframed_without_faces_toast),
     NO_FACE_MODEL(R.string.vm_reframed_no_face_model_toast),
+
+    /** Face tracking ran and found no face, so the crop follows the busiest region. */
+    NO_FACE_FOUND(R.string.vm_reframed_no_face_found_toast),
 }
 
 /** Framing around the busiest part of the picture, for when faces can't be tracked. */

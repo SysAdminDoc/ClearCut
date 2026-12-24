@@ -391,7 +391,11 @@ fun BoxScope.EditorUtilityPanelHost(
         SmartReframePanel(
             currentAspect = state.project.aspectRatio,
             isProcessing = state.isReframing,
+            hasSelectedClip = state.selectedClipId != null,
+            progressDone = state.ai.reframeDone,
+            progressTotal = state.ai.reframeTotal,
             onReframe = viewModel::applySmartReframe,
+            onCancel = viewModel::cancelSmartReframe,
             onClose = viewModel::hideSmartReframe
         )
     }

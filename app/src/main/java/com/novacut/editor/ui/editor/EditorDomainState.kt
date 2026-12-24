@@ -140,6 +140,9 @@ data class EditorAiState(
     val cutAssistantReview: CutAssistantEngine.ReviewSet? = null,
     val autoEditProposal: AutoEditResult? = null,
     val isReframing: Boolean = false,
+    /** Clips framed so far, and in the whole pass, while Smart Reframe runs. */
+    val reframeDone: Int = 0,
+    val reframeTotal: Int = 0,
     val isAutoEditing: Boolean = false,
     val isSynthesizingTts: Boolean = false,
     val isTtsAvailable: Boolean = false,

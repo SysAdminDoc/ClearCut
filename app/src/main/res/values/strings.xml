@@ -2132,6 +2132,11 @@
     <string name="smart_reframe_platform_youtube">YouTube</string>
     <string name="smart_reframe_platform_instagram">Instagram</string>
     <string name="smart_reframe_platform_portrait_ads">Portrait ads</string>
+    <string name="smart_reframe_scope_title">Reframe</string>
+    <string name="smart_reframe_scope_clip">Selected clip</string>
+    <string name="smart_reframe_scope_timeline">Whole timeline</string>
+    <string name="smart_reframe_progress">Clip %1$d of %2$d</string>
+    <string name="smart_reframe_cancel">Cancel</string>
 
     <!-- AutoSaveIndicator -->
     <string name="autosave_saving">Saving\u2026</string>
@@ -3359,6 +3364,18 @@
     <string name="vm_reframed_toast">Reframed to %1$s</string>
     <string name="vm_reframed_without_faces_toast">Reframed to %1$s around the busiest part of the shot. Turn on On-device AI in Settings so it follows faces.</string>
     <string name="vm_reframed_no_face_model_toast">Reframed to %1$s without face tracking. The face model didn\'t download, so try again when you\'re online.</string>
+    <string name="vm_reframed_no_face_found_toast">Reframed to %1$s around the busiest part of the shot, since there was no face to follow.</string>
+    <plurals name="vm_reframed_timeline">
+        <item quantity="one">Reframed %1$d of %2$d clip to %3$s.</item>
+        <item quantity="other">Reframed %1$d of %2$d clips to %3$s.</item>
+    </plurals>
+    <plurals name="vm_reframed_timeline_busiest">
+        <item quantity="one">%1$d had no face to follow, so it\'s cropped around the busiest part of the shot.</item>
+        <item quantity="other">%1$d had no face to follow, so they\'re cropped around the busiest part of the shot.</item>
+    </plurals>
+    <string name="vm_reframe_timeline_no_consent">Each clip is cropped around the busiest part of its shot. Turn on On-device AI in Settings so it follows faces.</string>
+    <string name="vm_reframe_timeline_no_face_model">Each clip is cropped around the busiest part of its shot, because the face model didn\'t download. Try again when you\'re online.</string>
+    <string name="vm_reframe_canceled_toast">Smart Reframe stopped. Nothing changed.</string>
     <string name="vm_speed_preset_applied_toast">Speed preset applied</string>
     <string name="vm_add_video_clips_first_toast">Add video clips first</string>
     <string name="vm_auto_edit_created_toast">Auto-edit created %1$d segments</string>

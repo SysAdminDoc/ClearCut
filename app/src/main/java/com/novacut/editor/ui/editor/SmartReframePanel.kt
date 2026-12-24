@@ -10,10 +10,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -44,12 +50,20 @@ private val reframeOptions = listOf(
 fun SmartReframePanel(
     currentAspect: AspectRatio,
     isProcessing: Boolean,
-    onReframe: (AspectRatio) -> Unit,
+    hasSelectedClip: Boolean,
+    progressDone: Int,
+    progressTotal: Int,
+    onReframe: (AspectRatio, ReframeScope) -> Unit,
+    onCancel: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val semanticColors = LocalClearCutColors.current
     val isCompactGrid = LocalConfiguration.current.screenWidthDp < 430
+    // With nothing selected, a pass over the whole timeline is the only one that means anything.
+    var scope by rememberSaveable(hasSelectedClip) {
+        mutableStateOf(if (hasSelectedClip) ReframeScope.SELECTED_CLIP else ReframeScope.WHOLE_TIMELINE)
+    }
     PremiumEditorPanel(
         title = stringResource(R.string.smart_reframe_title),
         subtitle = stringResource(R.string.smart_reframe_subtitle),
@@ -100,10 +114,41 @@ fun SmartReframePanel(
                         accent = ClearCutAccents.Mauve
                     )
                     PremiumPanelPill(
-                        text = if (isProcessing) stringResource(R.string.smart_reframe_processing) else stringResource(R.string.smart_reframe_targets_count, reframeOptions.size),
+                        text = when {
+                            isProcessing && progressTotal > 1 ->
+                                stringResource(R.string.smart_reframe_progress, (progressDone + 1).coerceAtMost(progressTotal), progressTotal)
+                            isProcessing -> stringResource(R.string.smart_reframe_processing)
+                            else -> stringResource(R.string.smart_reframe_targets_count, reframeOptions.size)
+                        },
                         accent = if (isProcessing) ClearCutAccents.Peach else ClearCutAccents.Blue
                     )
+                    if (isProcessing) {
+                        TextButton(onClick = onCancel) {
+                            Text(stringResource(R.string.smart_reframe_cancel))
+                        }
+                    }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.smart_reframe_scope_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = semanticColors.subtext
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = scope == ReframeScope.SELECTED_CLIP,
+                    onClick = { scope = ReframeScope.SELECTED_CLIP },
+                    enabled = hasSelectedClip && !isProcessing,
+                    label = { Text(stringResource(R.string.smart_reframe_scope_clip)) }
+                )
+                FilterChip(
+                    selected = scope == ReframeScope.WHOLE_TIMELINE,
+                    onClick = { scope = ReframeScope.WHOLE_TIMELINE },
+                    enabled = !isProcessing,
+                    label = { Text(stringResource(R.string.smart_reframe_scope_timeline)) }
+                )
             }
         }
 
@@ -130,7 +175,7 @@ fun SmartReframePanel(
                         option = option,
                         isSelected = option.ratio == currentAspect,
                         isProcessing = isProcessing,
-                        onClick = { onReframe(option.ratio) },
+                        onClick = { onReframe(option.ratio, scope) },
                         previewMaxSize = if (isCompactGrid) 64.dp else 72.dp,
                         modifier = Modifier.widthIn(min = if (isCompactGrid) 136.dp else 156.dp, max = 220.dp)
                     )

@@ -737,6 +737,7 @@ class EditorViewModel @Inject constructor(
     private var mediaRelinkProbeJob: Job? = null
     private var captionTranslationJob: Job? = null
     private var autoEditJob: Job? = null
+    private var reframeJob: Job? = null
     private var autoEditGenerationId: Long = 0L
     private var cutAssistantReviewJob: Job? = null
     private val projectMediaManifestCacheLock = Any()
@@ -3494,70 +3495,85 @@ class EditorViewModel @Inject constructor(
 
     // --- Smart Reframe ---
     fun showSmartReframe() = showPanel(PanelId.SMART_REFRAME)
-    fun hideSmartReframe() = hidePanel(PanelId.SMART_REFRAME)
-    fun applySmartReframe(targetAspect: AspectRatio) {
-        _state.update { it.copyAi { ai -> ai.copy(isReframing = true) } }
-        viewModelScope.launch {
-            try {
-                val reframeSourceClip = getSelectedClip()?.takeIf(::clipHasVisual)
-                    ?: _state.value.tracks
-                        .flatMap { it.clips }
-                        .firstOrNull(::clipHasVisual)
+    fun hideSmartReframe() {
+        reframeJob?.cancel()
+        reframeJob = null
+        hidePanel(PanelId.SMART_REFRAME)
+    }
 
+    /** Stops a running pass. Nothing was applied yet, so the timeline is unchanged. */
+    fun cancelSmartReframe() {
+        val job = reframeJob ?: return
+        reframeJob = null
+        job.cancel()
+        showToast(text(R.string.vm_reframe_canceled_toast))
+    }
+
+    fun applySmartReframe(targetAspect: AspectRatio, scope: ReframeScope = ReframeScope.SELECTED_CLIP) {
+        if (reframeJob?.isActive == true) return
+        _state.update { it.copyAi { ai -> ai.copy(isReframing = true, reframeDone = 0, reframeTotal = 0) } }
+        reframeJob = viewModelScope.launch {
+            try {
+                val start = _state.value
+                val targets = withContext(Dispatchers.IO) {
+                    reframeTargets(start.tracks, start.selectedClipId, scope, ::clipHasVisual)
+                }
                 val targetRatio = targetAspect.toFloat()
-                var outcome = ReframeOutcome.NO_CLIP
-                val framing = reframeSourceClip?.let { clip ->
-                    val tracked = if (ensureFaceModel()) {
+                val pass = runReframePass(
+                    scope = scope,
+                    targets = targets,
+                    faceTrackingReady = targets.isNotEmpty() && ensureFaceModel(),
+                    faceTrackingAllowed = smartReframeEngine.faceTrackingAllowed(),
+                    trackFaces = { clip ->
                         smartReframeEngine.analyzeForReframe(
                             clip.sourceUri,
                             SmartReframeEngine.ReframeConfig(targetAspectRatio = targetRatio)
-                        ) { /* progress tracked via isReframing state */ }
-                            ?.let { SmartReframeEngine.framingFor(clip, it, targetRatio) }
-                    } else {
-                        null
-                    }
-                    outcome = when {
-                        tracked != null -> ReframeOutcome.FACES
-                        !smartReframeEngine.faceTrackingAllowed() -> ReframeOutcome.NO_CONSENT
-                        else -> ReframeOutcome.NO_FACE_MODEL
-                    }
-                    // Without face tracking, still crop around the busiest part of the frame;
+                        )?.let { SmartReframeEngine.framingFor(clip, it, targetRatio) }
+                    },
+                    // Without a face, still crop around the busiest part of the frame;
                     // a fitted clip in a new shape is just letterboxed.
-                    tracked ?: aiFeatures.saliencyFraming(clip, targetRatio)
-                }
+                    busiestRegion = { clip -> aiFeatures.saliencyFraming(clip, targetRatio) },
+                    onProgress = { done, total ->
+                        _state.update { it.copyAi { ai -> ai.copy(reframeDone = done, reframeTotal = total) } }
+                    },
+                )
 
+                // One undo step for the whole pass.
                 saveUndoState("Smart reframe")
-                if (reframeSourceClip != null && framing != null) {
-                    updateClipById(reframeSourceClip.id) { it.reframed(framing) }
-                }
-                val project = _state.value.project.copy(aspectRatio = targetAspect)
-                _state.update { it.copy(
-                    project = project,
-                    export = it.export.copy(config = it.exportConfig.copy(aspectRatio = targetAspect)),
-                    ai = it.ai.copy(isReframing = false)
+                val framings = pass.reframed.associateBy { it.clip.id }
+                _state.update { s -> s.copy(
+                    tracks = s.tracks.map { track ->
+                        track.copy(clips = track.clips.map { clip ->
+                            framings[clip.id]?.let { clip.reframed(it.framing) } ?: clip
+                        })
+                    },
+                    project = s.project.copy(aspectRatio = targetAspect),
+                    export = s.export.copy(config = s.exportConfig.copy(aspectRatio = targetAspect)),
+                    ai = s.ai.copy(isReframing = false)
                 ) }
                 rebuildPlayerTimeline()
                 saveProject()
-                if (reframeSourceClip != null && framing != null) {
-                    val faces = outcome == ReframeOutcome.FACES
+                pass.reframed.forEach { framed ->
                     recordAiUsage(
                         AiUsageRecordFactory.forClip(
-                            clip = reframeSourceClip,
-                            effectKind = if (faces) {
+                            clip = framed.clip,
+                            effectKind = if (framed.followedFaces) {
                                 AiUsageLedger.EffectKind.SMART_REFRAME_LOCAL
                             } else {
                                 AiUsageLedger.EffectKind.SMART_CROP_LOCAL
                             },
-                            modelName = if (faces) "MediaPipe BlazeFace" else "ClearCut saliency",
+                            modelName = if (framed.followedFaces) "MediaPipe BlazeFace" else "ClearCut saliency",
                         )
                     )
                 }
-                showToast(text(outcome.messageRes, targetAspect.label))
+                showToast(reframePassMessage(pass, targetAspect.label, appContext.resources))
+                reframeJob = null
                 hideSmartReframe()
             } catch (e: CancellationException) {
                 _state.update { it.copyAi { ai -> ai.copy(isReframing = false) } }
                 throw e
             } catch (e: Exception) {
+                reframeJob = null
                 _state.update { it.copyAi { ai -> ai.copy(isReframing = false) } }
                 AppLog.e("EditorViewModel", "Smart reframe failed", e)
                 showToast(text(R.string.editor_reframe_failed_toast))

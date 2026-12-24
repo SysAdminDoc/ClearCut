@@ -2031,6 +2031,11 @@
     <string name="smart_reframe_platform_youtube">youtube</string>
     <string name="smart_reframe_platform_instagram">Instagram</string>
     <string name="smart_reframe_platform_portrait_ads">Anuncios verticales</string>
+    <string name="smart_reframe_scope_title">Reencuadrar</string>
+    <string name="smart_reframe_scope_clip">Clip seleccionado</string>
+    <string name="smart_reframe_scope_timeline">Toda la línea de tiempo</string>
+    <string name="smart_reframe_progress">Clip %1$d de %2$d</string>
+    <string name="smart_reframe_cancel">Cancelar</string>
     <string name="autosave_saving">Guardando\u2026</string>
     <string name="autosave_saved">Guardado</string>
     <string name="autosave_failed">Error al guardar</string>
@@ -3086,6 +3091,20 @@
     <string name="vm_reframed_toast">Reencuadrado a %1$s</string>
     <string name="vm_reframed_without_faces_toast">Reencuadrado a %1$s alrededor de la zona con más detalle. Activa IA en el dispositivo en Ajustes para que siga las caras.</string>
     <string name="vm_reframed_no_face_model_toast">Reencuadrado a %1$s sin seguimiento de caras. El modelo de caras no se descargó; inténtalo de nuevo con conexión.</string>
+    <string name="vm_reframed_no_face_found_toast">Reencuadrado a %1$s alrededor de la zona con más detalle, porque no había ninguna cara que seguir.</string>
+    <plurals name="vm_reframed_timeline">
+        <item quantity="one">Se reencuadró %1$d de %2$d clip a %3$s.</item>
+        <item quantity="other">Se reencuadraron %1$d de %2$d clips a %3$s.</item>
+        <item quantity="many">Se reencuadraron %1$d de %2$d clips a %3$s.</item>
+    </plurals>
+    <plurals name="vm_reframed_timeline_busiest">
+        <item quantity="one">%1$d no tenía ninguna cara que seguir, así que se recortó alrededor de la zona con más detalle.</item>
+        <item quantity="other">%1$d no tenían ninguna cara que seguir, así que se recortaron alrededor de la zona con más detalle.</item>
+        <item quantity="many">%1$d no tenían ninguna cara que seguir, así que se recortaron alrededor de la zona con más detalle.</item>
+    </plurals>
+    <string name="vm_reframe_timeline_no_consent">Cada clip se recortó alrededor de la zona con más detalle. Activa IA en el dispositivo en Ajustes para que siga las caras.</string>
+    <string name="vm_reframe_timeline_no_face_model">Cada clip se recortó alrededor de la zona con más detalle porque el modelo de caras no se descargó. Inténtalo de nuevo con conexión.</string>
+    <string name="vm_reframe_canceled_toast">El reencuadre inteligente se detuvo. No cambió nada.</string>
     <string name="vm_speed_preset_applied_toast">Preajuste de velocidad aplicado</string>
     <string name="vm_add_video_clips_first_toast">Agregue clips de video primero</string>
     <string name="vm_auto_edit_created_toast">Edición automática creó %1$d segmentos</string>
