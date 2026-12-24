@@ -2791,7 +2791,7 @@
     <string name="timeline_overlay_clip">Superposición</string>
     <string name="timeline_text_clip">Capa de texto</string>
     <string name="timeline_adjustment_clip">Capa de ajuste</string>
-    <string name="timeline_track_more_options">Opciones de seguimiento</string>
+    <string name="timeline_track_more_options">Opciones de pista</string>
     <string name="timeline_track_make_smaller">Hacer la pista más corta</string>
     <string name="timeline_track_make_larger">Hacer la pista más alta</string>
     <string name="timeline_track_move_up">Subir pista</string>
