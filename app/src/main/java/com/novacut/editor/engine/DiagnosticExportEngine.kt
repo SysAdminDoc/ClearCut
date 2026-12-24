@@ -355,6 +355,7 @@ class DiagnosticExportEngine @Inject constructor(
         }
         appendLine()
         append(CodecInstanceBudget.diagnosticSummary())
+        append(ExportPerformanceHints.diagnosticSummary())
     }
 
     private fun buildModelRegistry(models: List<ModelSnapshot>): String = buildString {

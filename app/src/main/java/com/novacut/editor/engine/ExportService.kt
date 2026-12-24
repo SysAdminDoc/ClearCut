@@ -47,6 +47,7 @@ class ExportService : Service() {
     private var latestForecastHeadroom = Float.NaN
     private var lastThermalAction = ThermalHeadroomPolicy.ExportAction.FULL_SPEED
     private var thermalCancellationPending = false
+    private var performanceHint: ExportPerformanceHint? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -127,6 +128,7 @@ class ExportService : Service() {
         // `progress - lastNotifiedProgress < 2` skips until progress catches up to 99+).
         lastNotifiedProgress = -1
         startThermalMonitoring()
+        performanceHint = ExportPerformanceHint(applicationContext)
         observeJob = serviceScope.launch {
             combine(
                 videoEngine.exportProgress,
@@ -135,6 +137,7 @@ class ExportService : Service() {
                 .collect { (progress, state) ->
                     when (state) {
                         ExportState.EXPORTING -> {
+                            performanceHint?.onProgress(progress)
                             updateProgress((progress * 100).toInt().coerceIn(0, 99))
                         }
                         ExportState.COMPLETE -> {
@@ -299,6 +302,8 @@ class ExportService : Service() {
     }
 
     private fun stopThermalMonitoring() {
+        performanceHint?.close()
+        performanceHint = null
         thermalJob?.cancel()
         thermalJob = null
 
