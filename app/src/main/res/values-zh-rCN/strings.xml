@@ -3603,4 +3603,20 @@
         <item quantity="other">%d 个音频声道</item>
         <item quantity="many">%d 个音频声道</item>
     </plurals>
+    <string name="media_diagnostics_keyframe_spacing">关键帧间隔最长 %1$s 秒</string>
+    <string name="export_audio_refused_video_needs_aac">视频导出使用 AAC 音频。请选择 AAC，或只导出音频以使用 %1$s。</string>
+    <string name="export_audio_refused_no_muxer">%1$s 音频无法放入 M4A、WAV 或 Ogg 文件。请选择 AAC、WAV 或 Opus。</string>
+    <string name="export_audio_refused_no_encoder">这台手机没有 %1$s 编码器，无法生成 Ogg 文件。请选择 AAC 或 WAV。</string>
+    <string name="timeline_track_move_up">上移轨道</string>
+    <string name="timeline_track_move_down">下移轨道</string>
+    <string name="timeline_track_move_locked">请先解锁此轨道再移动</string>
+    <string name="timeline_track_move_above_locked">上方的轨道已锁定</string>
+    <string name="timeline_track_move_below_locked">下方的轨道已锁定</string>
+    <string name="export_contract_field_keyframe_interval">关键帧间隔</string>
+    <string name="export_contract_seconds">%1$s 秒</string>
+    <string name="export_contract_keyframes_every">每 %1$s 秒一个关键帧</string>
+    <string name="export_keyframe_interval_title">关键帧间隔</string>
+    <string name="export_keyframe_interval_auto">自动（%1$s 秒）</string>
+    <string name="export_keyframe_interval_description">间隔越短，拖动定位越快，以后再次裁剪也更省事，因为每个剪切点周围需要重新编码的部分更少。但关键帧会占用更多码率，画面可能稍微变软。自动使用 %1$s 秒，并让“快速裁剪”保留源文件自己的关键帧。固定间隔会重新编码整个视频。</string>
+    <string name="export_keyframe_interval_preset_cap">平台预设会把关键帧间隔保持在 %1$s 秒以内，让视频播放和拖动定位更流畅。</string>
 </resources>
