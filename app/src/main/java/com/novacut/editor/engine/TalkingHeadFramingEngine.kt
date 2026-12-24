@@ -34,9 +34,11 @@ class TalkingHeadFramingEngine @Inject constructor(
 
     data class FrameCenter(val timeMs: Long, val x: Float, val y: Float)
 
+    /** Face centers sampled across source time [sourceStartMs, sourceEndMs), smoothed. */
     suspend fun trackFaceCenter(
         uri: Uri,
-        durationMs: Long,
+        sourceStartMs: Long,
+        sourceEndMs: Long,
         sampleStepMs: Long = 500L
     ): List<FrameCenter> = withContext(Dispatchers.IO) {
         val retrieverLease = CodecInstanceBudget.acquireRetriever(context.contentResolver.getType(uri))
@@ -44,8 +46,8 @@ class TalkingHeadFramingEngine @Inject constructor(
         val out = mutableListOf<FrameCenter>()
         try {
             retriever.setDataSource(context, uri)
-            var t = 0L
-            while (t < durationMs) {
+            var t = sourceStartMs.coerceAtLeast(0L)
+            while (t < sourceEndMs) {
                 val frame = retriever.getFrameAtTime(t * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)
                 if (frame != null) {
                     val c = skinToneCentroid(frame)
@@ -62,16 +64,25 @@ class TalkingHeadFramingEngine @Inject constructor(
         oneEuroSmooth(out)
     }
 
-    /** Generate x/y position keyframes mapped to clip-local time (0..durationMs). */
-    fun toKeyframes(centers: List<FrameCenter>, clipDurationMs: Long): List<Keyframe> {
+    /**
+     * Generate x/y position keyframes in clip-local time (0..clipDurationMs).
+     * [sourceToClipMs] maps a sample's source time onto the clip (trim, speed and
+     * reverse); samples it returns null for fall outside the clip and are skipped.
+     */
+    fun toKeyframes(
+        centers: List<FrameCenter>,
+        clipDurationMs: Long,
+        sourceToClipMs: (Long) -> Long? = { it },
+    ): List<Keyframe> {
         if (centers.isEmpty()) return emptyList()
         val kfs = mutableListOf<Keyframe>()
         for (c in centers) {
-            val tLocal = c.timeMs.coerceIn(0L, clipDurationMs)
-            // Map face center (0..1) to a target translation — we want the face at
-            // the top third, so the translation X/Y is (0.5-cx, 0.33-cy).
-            val tx = (0.5f - c.x)
-            val ty = (0.33f - c.y)
+            val tLocal = sourceToClipMs(c.timeMs)?.coerceIn(0L, clipDurationMs) ?: continue
+            // Clip position is in half-frame units (1.0 = half the frame, +X right,
+            // +Y down), so moving a face at c to target t takes 2 * (t - c). We want
+            // the face centered across and on the top third line.
+            val tx = 2f * (0.5f - c.x)
+            val ty = 2f * (FACE_TARGET_Y - c.y)
             kfs += Keyframe(timeOffsetMs = tLocal, property = KeyframeProperty.POSITION_X, value = tx, easing = Easing.EASE_IN_OUT)
             kfs += Keyframe(timeOffsetMs = tLocal, property = KeyframeProperty.POSITION_Y, value = ty, easing = Easing.EASE_IN_OUT)
         }
@@ -85,26 +96,7 @@ class TalkingHeadFramingEngine @Inject constructor(
         val pixels = IntArray(w * h)
         scaled.getPixels(pixels, 0, w, 0, 0, w, h)
         if (scaled != bmp) scaled.recycle()
-        var sx = 0.0; var sy = 0.0; var n = 0.0
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            val r = (p shr 16) and 0xFF
-            val g = (p shr 8) and 0xFF
-            val b = p and 0xFF
-            if (isSkin(r, g, b)) {
-                sx += (i % w).toDouble()
-                sy += (i / w).toDouble()
-                n += 1.0
-            }
-        }
-        return if (n < 10.0) 0.5f to 0.5f
-        else ((sx / n) / w).toFloat() to ((sy / n) / h).toFloat()
-    }
-
-    private fun isSkin(r: Int, g: Int, b: Int): Boolean {
-        if (r < 95 || g < 40 || b < 20) return false
-        if (abs(r - g) < 15) return false
-        return r > g && r > b
+        return skinCentroid(pixels, w, h)
     }
 
     // Simplified one-euro low-pass — stable trajectory without obvious drift.
@@ -139,5 +131,36 @@ class TalkingHeadFramingEngine @Inject constructor(
         return 1f / (1f + tau / dt)
     }
 
-    companion object { private const val TAG = "TalkingHeadFraming" }
+    companion object {
+        private const val TAG = "TalkingHeadFraming"
+        /** Where the face should sit vertically: the top third line, 0..1 from the top. */
+        private const val FACE_TARGET_Y = 1f / 3f
+
+        /**
+         * Centroid (0..1 of the frame, y down) of the skin-tone pixels in a [w] x [h]
+         * ARGB frame, or the frame center when fewer than ten pixels look like skin.
+         */
+        internal fun skinCentroid(pixels: IntArray, w: Int, h: Int): Pair<Float, Float> {
+            var sx = 0.0; var sy = 0.0; var n = 0.0
+            for (i in pixels.indices) {
+                val p = pixels[i]
+                val r = (p shr 16) and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = p and 0xFF
+                if (isSkin(r, g, b)) {
+                    sx += (i % w).toDouble()
+                    sy += (i / w).toDouble()
+                    n += 1.0
+                }
+            }
+            return if (n < 10.0) 0.5f to 0.5f
+            else ((sx / n) / w).toFloat() to ((sy / n) / h).toFloat()
+        }
+
+        private fun isSkin(r: Int, g: Int, b: Int): Boolean {
+            if (r < 95 || g < 40 || b < 20) return false
+            if (abs(r - g) < 15) return false
+            return r > g && r > b
+        }
+    }
 }

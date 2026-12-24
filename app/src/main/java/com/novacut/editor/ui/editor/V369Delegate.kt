@@ -283,8 +283,8 @@ class V369Delegate(
         val clip = stateFlow.value.tracks.flatMap { it.clips }.firstOrNull { it.id == clipId } ?: return
         stateFlow.update { it.copy(v369 = it.v369.copy(isTrackingFaces = true)) }
         jobs += scope.launch {
-            val centers = talkingHead.trackFaceCenter(clip.sourceUri, clip.durationMs)
-            val kfs = talkingHead.toKeyframes(centers, clip.durationMs)
+            val centers = talkingHead.trackFaceCenter(clip.sourceUri, clip.trimStartMs, clip.trimEndMs)
+            val kfs = talkingHead.toKeyframes(centers, clip.durationMs) { clip.sourceTimeToTimelineOffsetMs(it) }
             stateFlow.update { state ->
                 val tracks = state.tracks.map { track ->
                     track.copy(clips = track.clips.map { c ->
