@@ -7,6 +7,7 @@ import com.novacut.editor.engine.ColorRenderPlanner
 import com.novacut.editor.R
 import com.novacut.editor.engine.MediaImportEngine
 import com.novacut.editor.engine.VideoEngine
+import com.novacut.editor.engine.discardUnreadableCopies
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.SourceColorMetadata
 import com.novacut.editor.model.Track
@@ -26,6 +27,8 @@ internal data class PreparedTrimRange(val startMs: Long, val endMs: Long)
 data class SequenceMediaItem(
     val uri: Uri,
     val trackType: TrackType,
+    /** True when [uri] is a managed copy made for this add alone, so nothing else uses it. */
+    val createdNewCopy: Boolean = false,
 )
 
 internal fun trimExtendsPreparedRange(prepared: PreparedTrimRange, clip: Clip): Boolean =
@@ -175,6 +178,11 @@ class ClipEditingDelegate(
                         },
                     )
                 }
+            }
+            val readable = prepared.mapTo(HashSet()) { it.item }
+            val unreadable = items.filter { it !in readable }.map { it.uri to it.createdNewCopy }
+            if (unreadable.any { it.second }) {
+                withContext(Dispatchers.IO) { discardUnreadableCopies(appContext, unreadable) }
             }
             if (prepared.isEmpty()) {
                 showToast(text(R.string.editor_media_read_failed_toast))

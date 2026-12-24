@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Picking several files that ClearCut can't read no longer leaves their copies on the phone. The copies used to stay in app storage until you deleted a project. Cancelling a batch also cleans up the small info file it wrote for media that was already in the app.
 - Leaving the editor now pauses the preview. Pressing Home or switching apps used to leave it playing in the background, still decoding and, before Android 17, still audible. A voiceover in progress stops and keeps what it recorded, and a TTS preview stops too.
 - The mini player under the tool panels has back and forward 5 second buttons, and TalkBack reads its scrubber as the current time of the total. The Spanish label on the play button now says `Reproducir` instead of `Jugar`, which meant play as in a game.
 - HDR VP9 and AV1 clips no longer fail exports on phones that tone-map HDR in the video decoder. ClearCut checked only the HEVC decoder and assumed the rest could do the same, so a VP9 or AV1 clip whose decoder couldn't stopped the export with a tone-mapping error. Each HDR clip's own decoder is checked now. When one can't tone-map, the export reads HDR as SDR and says so, the same as on phones with no HDR route at all.

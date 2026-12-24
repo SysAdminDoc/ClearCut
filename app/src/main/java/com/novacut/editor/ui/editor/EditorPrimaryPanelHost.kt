@@ -68,6 +68,7 @@ fun BoxScope.EditorPrimaryPanelHost(
                                 "audio" -> TrackType.AUDIO
                                 else -> TrackType.VIDEO
                             },
+                            createdNewCopy = selection.createdNewCopy,
                         )
                     },
                 )

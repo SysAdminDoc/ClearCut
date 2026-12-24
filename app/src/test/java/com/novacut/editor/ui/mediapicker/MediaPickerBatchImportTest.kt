@@ -3,7 +3,9 @@ package com.novacut.editor.ui.mediapicker
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import com.novacut.editor.engine.discardUnreadableCopies
 import com.novacut.editor.engine.managedMediaDir
+import com.novacut.editor.engine.mediaAssetSidecarFileFor
 import com.novacut.editor.engine.writeManagedMediaAssetSidecar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -14,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -117,6 +120,42 @@ class MediaPickerBatchImportTest {
         assertEquals(3, adopted.size)
         assertTrue(adopted.all { File(checkNotNull(it.path)).isFile })
         assertEquals(3, managedMediaFiles().size)
+    }
+
+    @Test
+    fun aRolledBackBatchRemovesTheSidecarItWroteForAReusedFile() {
+        val reused = File(managedMediaDir(context).apply { mkdirs() }, "no-sidecar-yet.mp4")
+        reused.writeBytes(ByteArray(2_048) { 3 })
+        val before = managedTree()
+        val selections = listOf(freshSource("a"), selection(Uri.fromFile(reused), "reused"), freshSource("b"))
+
+        // Boundary 4 lands after the reused item, so its sidecar was written by then.
+        val (failure, adopted) = runAbortingAt(selections, boundary = 4) { job -> job.cancel() }
+
+        assertTrue("$failure", failure is CancellationException)
+        assertEquals(false, adopted)
+        assertEquals(before, managedTree())
+        assertTrue(reused.isFile)
+    }
+
+    @Test
+    fun theEditorDeletesOnlyTheFreshCopiesItCouldNotRead() = runBlocking {
+        val alreadyManaged = existingManagedFile()
+        val result = importMediaPickerBatch(
+            context = context,
+            selections = listOf(freshSource("fresh"), selection(Uri.fromFile(alreadyManaged), "reused")),
+            adoptContext = EmptyCoroutineContext,
+        )
+        assertEquals(listOf(true, false), result.imported.map { it.createdNewCopy })
+        val fresh = File(checkNotNull(result.imported[0].uri.path))
+
+        val discarded = discardUnreadableCopies(context, result.imported.map { it.uri to it.createdNewCopy })
+
+        assertEquals(1, discarded)
+        assertFalse(fresh.exists())
+        assertFalse(mediaAssetSidecarFileFor(fresh).exists())
+        assertTrue(alreadyManaged.isFile)
+        assertTrue(mediaAssetSidecarFileFor(alreadyManaged).isFile)
     }
 
     private fun runAbortingAt(

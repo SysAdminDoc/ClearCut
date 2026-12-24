@@ -25,7 +25,13 @@ internal fun pendingCameraCaptureDir(context: Context): File = File(context.cach
  * The managed file [uri] already points at, reused as is (its sidecar written if it's
  * missing), or null when [uri] needs a fresh copy.
  */
-internal fun reusableManagedMedia(context: Context, uri: Uri, mediaType: String): Uri? {
+internal fun reusableManagedMedia(context: Context, uri: Uri, mediaType: String): Uri? =
+    reuseManagedMedia(context, uri, mediaType)?.managedUri
+
+/** A reused managed file, and whether reusing it wrote the sidecar that was missing. */
+internal data class ReusedManagedMedia(val managedUri: Uri, val wroteSidecar: Boolean)
+
+internal fun reuseManagedMedia(context: Context, uri: Uri, mediaType: String): ReusedManagedMedia? {
     if (uri.scheme != "file") return null
     val sourceFile = uri.path?.let(::File)?.takeIf { it.exists() } ?: return null
     val sourceCanonical = runCatching { sourceFile.canonicalFile }.getOrNull() ?: return null
@@ -36,10 +42,9 @@ internal fun reusableManagedMedia(context: Context, uri: Uri, mediaType: String)
         return null
     }
     val managedUri = Uri.fromFile(sourceCanonical)
-    if (!mediaAssetSidecarFileFor(sourceCanonical).isFile) {
+    val wroteSidecar = !mediaAssetSidecarFileFor(sourceCanonical).isFile &&
         writeManagedMediaAssetSidecar(context, managedUri, uri, mediaType)
-    }
-    return managedUri
+    return ReusedManagedMedia(managedUri, wroteSidecar)
 }
 
 /**
@@ -255,6 +260,22 @@ internal fun deleteManagedMediaUri(context: Context, uri: Uri): Boolean {
     }
 }
 
+/** Deletes only the sidecar of a managed file, leaving the file itself in place. */
+internal fun deleteManagedMediaSidecar(context: Context, uri: Uri): Boolean {
+    if (uri.scheme != "file") return false
+    val canonical = uri.path?.let { runCatching { File(it).canonicalFile }.getOrNull() } ?: return false
+    if (!isInsideDirectory(canonical, managedMediaDir(context))) return false
+    return runCatching { mediaAssetSidecarFileFor(canonical).delete() }.getOrDefault(false)
+}
+
+/**
+ * Deletes the fresh managed copies among [unreadable] items the editor couldn't add. A copy
+ * made for that one add has nothing else pointing at it; a reused file may belong to another
+ * project, so it stays. Returns how many copies went.
+ */
+internal fun discardUnreadableCopies(context: Context, unreadable: List<Pair<Uri, Boolean>>): Int =
+    unreadable.count { (uri, createdNewCopy) -> createdNewCopy && deleteManagedMediaUri(context, uri) }
+
 internal fun finalizePendingCameraCapture(
     context: Context,
     pendingFile: File,
@@ -405,8 +426,15 @@ private fun createUniqueManagedMediaFile(
 }
 
 internal sealed class IngestResult {
-    /** [createdNewCopy] is false when the source was already managed media and was reused as is. */
-    data class Success(val managedUri: Uri, val createdNewCopy: Boolean = true) : IngestResult()
+    /**
+     * [createdNewCopy] is false when the source was already managed media and was reused as is.
+     * [wroteSidecar] is true when that reuse wrote the file's missing sidecar.
+     */
+    data class Success(
+        val managedUri: Uri,
+        val createdNewCopy: Boolean = true,
+        val wroteSidecar: Boolean = false,
+    ) : IngestResult()
     data class InsufficientSpace(val requiredBytes: Long, val availableBytes: Long) : IngestResult()
     data object Cancelled : IngestResult()
     data class Failed(val reason: String) : IngestResult()
@@ -469,9 +497,9 @@ internal fun importUriToManagedMediaWithProgress(
     onProgress: (Float) -> Unit = {},
     isCancelled: () -> Boolean = { false }
 ): IngestResult {
-    reusableManagedMedia(context, uri, mediaType)?.let { managedUri ->
+    reuseManagedMedia(context, uri, mediaType)?.let { reused ->
         onProgress(1f)
-        return IngestResult.Success(managedUri, createdNewCopy = false)
+        return IngestResult.Success(reused.managedUri, createdNewCopy = false, wroteSidecar = reused.wroteSidecar)
     }
 
     val sourceSize = querySourceSize(context, uri)

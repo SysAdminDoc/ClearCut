@@ -64,6 +64,8 @@ data class MediaPickerSelection(
     val mediaType: String,
     val displayName: String,
     val captureTimeMs: Long?,
+    /** True once the batch import made a fresh managed copy for this item. */
+    val createdNewCopy: Boolean = false,
 )
 
 internal fun orderedMediaPickerSelections(

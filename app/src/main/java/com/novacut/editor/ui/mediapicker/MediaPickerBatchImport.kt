@@ -3,6 +3,7 @@ package com.novacut.editor.ui.mediapicker
 import android.content.Context
 import android.net.Uri
 import com.novacut.editor.engine.IngestResult
+import com.novacut.editor.engine.deleteManagedMediaSidecar
 import com.novacut.editor.engine.deleteManagedMediaUri
 import com.novacut.editor.engine.importUriToManagedMediaWithProgress
 import com.novacut.editor.engine.insufficientSpaceFor
@@ -30,8 +31,9 @@ internal data class MediaPickerBatchImportResult(
  * belong to the editor and are never rolled back: not if [adopt] throws after adding a clip,
  * and not if a cancel lands a moment later, which the caller then sees as a
  * CancellationException. Files that were already managed before the batch are reused rather
- * than copied, and are never deleted here. A batch that runs out of space part way still
- * adopts what it copied.
+ * than copied, and are never deleted here, though a sidecar the batch wrote for one goes in a
+ * rollback. Each adopted item says whether it was a fresh copy, so the editor can delete one
+ * it can't read. A batch that runs out of space part way still adopts what it copied.
  *
  * [onProgress] gets the number of finished items before and after each item. [adopt] runs on
  * [adoptContext], the main thread by default.
@@ -44,6 +46,7 @@ internal suspend fun importMediaPickerBatch(
     adopt: (MediaPickerBatchImportResult) -> Unit = {},
 ): MediaPickerBatchImportResult {
     val createdCopies = mutableListOf<Uri>()
+    val writtenSidecars = mutableListOf<Uri>()
     var adopted = false
     try {
         val result = withContext(Dispatchers.IO) {
@@ -65,8 +68,11 @@ internal suspend fun importMediaPickerBatch(
                     )
                 ) {
                     is IngestResult.Success -> {
-                        if (ingest.createdNewCopy) synchronized(createdCopies) { createdCopies += ingest.managedUri }
-                        imported += selection.copy(uri = ingest.managedUri)
+                        synchronized(createdCopies) {
+                            if (ingest.createdNewCopy) createdCopies += ingest.managedUri
+                            else if (ingest.wroteSidecar) writtenSidecars += ingest.managedUri
+                        }
+                        imported += selection.copy(uri = ingest.managedUri, createdNewCopy = ingest.createdNewCopy)
                     }
                     is IngestResult.InsufficientSpace ->
                         return@withContext MediaPickerBatchImportResult(imported.toList(), insufficientSpace = ingest)
@@ -87,7 +93,9 @@ internal suspend fun importMediaPickerBatch(
     } catch (abort: Throwable) {
         if (!adopted) {
             withContext(NonCancellable + Dispatchers.IO) {
-                synchronized(createdCopies) { createdCopies.toList() }.forEach { deleteManagedMediaUri(context, it) }
+                val (copies, sidecars) = synchronized(createdCopies) { createdCopies.toList() to writtenSidecars.toList() }
+                copies.forEach { deleteManagedMediaUri(context, it) }
+                sidecars.forEach { deleteManagedMediaSidecar(context, it) }
             }
         }
         throw abort
