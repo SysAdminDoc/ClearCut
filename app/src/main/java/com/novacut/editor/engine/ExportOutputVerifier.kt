@@ -123,8 +123,15 @@ object ExportOutputVerifier {
                     mime.startsWith("video/") -> {
                         hasVideo = true
                         videoMimeType = mime
-                        width = format.getIntSafe(MediaFormat.KEY_WIDTH)
-                        height = format.getIntSafe(MediaFormat.KEY_HEIGHT)
+                        // Media3 encodes portrait output as landscape plus a 90 degree
+                        // rotation flag, so the stored sides are swapped for 9:16 exports.
+                        val (displayWidth, displayHeight) = displayDimensions(
+                            storedWidth = format.getIntSafe(MediaFormat.KEY_WIDTH),
+                            storedHeight = format.getIntSafe(MediaFormat.KEY_HEIGHT),
+                            rotationDegrees = format.getIntSafe(MediaFormat.KEY_ROTATION),
+                        )
+                        width = displayWidth
+                        height = displayHeight
                         frameRate = format.getFloatSafe(MediaFormat.KEY_FRAME_RATE)
                         val dur = format.getLongSafe(MediaFormat.KEY_DURATION)
                         if (dur > maxDurationUs) maxDurationUs = dur
@@ -332,6 +339,10 @@ object ExportOutputVerifier {
         return try { getLong(key) } catch (_: Exception) { 0L }
     }
 }
+
+/** Width and height as a player shows them: a quarter-turn rotation flag swaps the stored sides. */
+internal fun displayDimensions(storedWidth: Int, storedHeight: Int, rotationDegrees: Int): Pair<Int, Int> =
+    if (Math.floorMod(rotationDegrees, 180) == 90) storedHeight to storedWidth else storedWidth to storedHeight
 
 internal fun streamSafeContractFailure(
     container: ExportContainer,

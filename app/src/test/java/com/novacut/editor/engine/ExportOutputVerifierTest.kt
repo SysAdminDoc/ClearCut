@@ -33,6 +33,16 @@ class ExportOutputVerifierTest {
     }
 
     @Test
+    fun aPortraitExportStoredAsRotatedLandscapeIsCheckedAtItsDisplaySize() {
+        // Media3 writes 1080x1920 output as 1920x1080 plus a 90 degree flag.
+        assertEquals(1080 to 1920, displayDimensions(1920, 1080, rotationDegrees = 90))
+        assertEquals(1080 to 1920, displayDimensions(1920, 1080, rotationDegrees = 270))
+        assertEquals(1080 to 1920, displayDimensions(1920, 1080, rotationDegrees = -90))
+        assertEquals(1920 to 1080, displayDimensions(1920, 1080, rotationDegrees = 180))
+        assertEquals(1920 to 1080, displayDimensions(1920, 1080, rotationDegrees = 0))
+    }
+
+    @Test
     fun verificationResultDefaultsAreCorrect() {
         val result = ExportVerificationResult(valid = true)
         assertTrue(result.valid)
