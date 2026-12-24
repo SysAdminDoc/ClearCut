@@ -586,6 +586,57 @@ class TimelineExchangeEngineTest {
     }
 
     @Test
+    fun otio018DocumentHonorsEnabledFlagsAndImportsColorWithoutWarnings() {
+        val imported = engine.importFromOtio(fixture("otio-0.18-enabled.otio"), ::testUri)
+
+        assertEquals(
+            listOf(
+                "Disabled OTIO effect 'Speed 2x' was left switched off",
+                "OTIO clip 'Muted take' is disabled and was left out; its time was kept as a gap",
+            ),
+            imported.warnings,
+        )
+        assertTrue(imported.unresolvedMediaUris.isEmpty())
+        assertEquals(0, imported.droppedEffects)
+
+        val (video, music) = imported.tracks
+        assertEquals(true to false, video.isVisible to video.isMuted)
+        // Clip.2 media come from the active reference; the disabled take's second stays empty.
+        assertEquals(listOf("file:///media/a.mov", "file:///media/b.mov"), video.clips.map { it.sourceUri.toString() })
+        assertEquals(listOf(0L, 3_000L), video.clips.map { it.timelineStartMs })
+        assertEquals(1.0f, video.clips[0].speed)
+        assertEquals(false to true, music.isVisible to music.isMuted)
+        assertEquals(1, music.clips.size)
+    }
+
+    @Test
+    fun otioDisabledTrackAndEffectSurviveARoundTripThroughTheEnabledFlag() {
+        val dimmed = Effect(type = EffectType.BRIGHTNESS, params = mapOf("value" to 0.25f), enabled = false)
+        val video = Track(
+            id = "v", type = TrackType.VIDEO, index = 0, isVisible = false, isMuted = true,
+            clips = listOf(clip("a", "file:///media/a.mp4", 2_000L, effects = listOf(dimmed))),
+        )
+        val audio = Track(
+            id = "m", type = TrackType.AUDIO, index = 1, isMuted = true,
+            clips = listOf(clip("b", "file:///media/b.wav", 2_000L)),
+        )
+        val root = JSONObject(engine.exportToOtio(listOf(video, audio)))
+        val exportedTracks = root.getJSONObject("tracks").getJSONArray("children")
+        val trackJson = (0 until exportedTracks.length()).map { exportedTracks.getJSONObject(it) }
+        assertEquals(listOf(false, false), trackJson.map { it.getBoolean("enabled") })
+
+        val imported = engine.importFromOtio(root.toString(), ::testUri)
+        assertTrue(imported.warnings.joinToString(), imported.warnings.isEmpty())
+        assertEquals(listOf(false to true, true to true), imported.tracks.map { it.isVisible to it.isMuted })
+        assertFalse(imported.tracks[0].clips.single().effects.single().enabled)
+
+        // A tool that keeps only OTIO's own fields still brings both tracks back disabled.
+        trackJson.forEach { it.remove("metadata") }
+        val foreign = engine.importFromOtio(root.toString(), ::testUri)
+        assertEquals(listOf(false to true, false to true), foreign.tracks.map { it.isVisible to it.isMuted })
+    }
+
+    @Test
     fun edlFixturePreservesTimingAndDroppedEffectReport() {
         val imported = engine.importFromEdl(
             edl = fixture("edl-lossy.edl"),

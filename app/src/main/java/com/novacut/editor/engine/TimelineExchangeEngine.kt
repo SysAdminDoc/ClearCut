@@ -253,6 +253,9 @@ class TimelineExchangeEngine @Inject constructor(
             put("OTIO_SCHEMA", "Track.1")
             put("name", "Track ${track.index + 1}")
             put("kind", kind)
+            // OTIO reads enabled=false as hidden and muted, so only a track that is both
+            // (or a muted audio track) is written disabled; the metadata keeps the rest.
+            put("enabled", if (kind == "Audio") !track.isMuted else track.isVisible || !track.isMuted)
             put("children", children)
             put("metadata", JSONObject().apply {
                 put("clearcut_track_id", track.id)
@@ -601,8 +604,17 @@ class TimelineExchangeEngine @Inject constructor(
 
                 // Check if this is a text overlay track
                 val metadata = trackJson.optJSONObject("metadata")
+                // OTIO's enabled=false means hidden and muted. A disabled track arrives that
+                // way; an audio track keeps ClearCut's own visible flag, which means nothing
+                // for sound. Text overlays have no hidden state, so a disabled text track's
+                // overlays are left out with a warning.
+                val trackEnabled = trackJson.optBoolean("enabled", true)
                 if (metadata?.optString("clearcut_track_type") == "TEXT") {
-                    parseTextOverlayTrack(trackJson, textOverlays, warnings, documentTimebase)
+                    if (trackEnabled) {
+                        parseTextOverlayTrack(trackJson, textOverlays, warnings, documentTimebase)
+                    } else {
+                        warnings.add("OTIO text track '${trackJson.optString("name")}' is disabled; its overlays were left out")
+                    }
                     continue
                 }
 
@@ -611,14 +623,19 @@ class TimelineExchangeEngine @Inject constructor(
                     ?.let { raw -> runCatching { TrackType.valueOf(raw) }.getOrNull() }
                 val trackId = metadata?.optString("clearcut_track_id", "")
                     ?.takeIf { it.isNotBlank() }
+                val visible = metadata?.optBoolean("visible", true) ?: true
                 tracks.add(Track(
                     id = trackId ?: java.util.UUID.randomUUID().toString(),
                     type = declaredType?.takeUnless { it == TrackType.TEXT } ?: trackType,
                     index = trackIndex,
                     clips = clips,
                     isLocked = metadata?.optBoolean("locked", false) ?: false,
-                    isVisible = metadata?.optBoolean("visible", true) ?: true,
-                    isMuted = metadata?.optBoolean("muted", false) ?: false,
+                    isVisible = when {
+                        trackEnabled -> visible
+                        trackType == TrackType.AUDIO && metadata?.has("visible") == true -> visible
+                        else -> false
+                    },
+                    isMuted = !trackEnabled || (metadata?.optBoolean("muted", false) ?: false),
                     isSolo = metadata?.optBoolean("solo", false) ?: false,
                     volume = safeFloat(metadata?.optDouble("volume", 1.0) ?: 1.0, 1f)
                         .coerceIn(0f, 2f),
@@ -691,6 +708,13 @@ class TimelineExchangeEngine @Inject constructor(
                 childSchema.startsWith("Transition") -> {
                     pendingTransition = parseOtioTransition(child, warnings, documentTimebase)
                 }
+                childSchema.startsWith("Clip") && !child.optBoolean("enabled", true) -> {
+                    // ClearCut clips have no disabled state, so a disabled clip is left out by
+                    // name and its time stays empty, keeping later clips on their frames.
+                    warnings.add("OTIO clip '${child.optString("name")}' is disabled and was left out; its time was kept as a gap")
+                    timelinePositionMs = safeAdd(timelinePositionMs, otioItemDurationMs(child, documentTimebase))
+                    pendingTransition = null
+                }
                 childSchema.startsWith("Clip") -> {
                     val clip = parseOtioClip(
                         clipJson = child,
@@ -709,13 +733,17 @@ class TimelineExchangeEngine @Inject constructor(
                     if (clip != null) {
                         clips.add(clip)
                         timelinePositionMs = safeAdd(clip.timelineStartMs, clip.durationMs)
-                        pendingTransition = null
+                    } else {
+                        // A clip that couldn't be read still took up its time in the track.
+                        timelinePositionMs = safeAdd(timelinePositionMs, otioItemDurationMs(child, documentTimebase))
                     }
+                    pendingTransition = null
                 }
                 else -> {
                     if (childSchema.isNotBlank()) {
                         warnings.add("Unsupported OTIO schema in track: $childSchema")
                     }
+                    timelinePositionMs = safeAdd(timelinePositionMs, otioItemDurationMs(child, documentTimebase))
                 }
             }
         }
@@ -725,6 +753,14 @@ class TimelineExchangeEngine @Inject constructor(
         }
 
         return clips
+    }
+
+    /** The time an item takes in its track, from its source range; zero when it has none. */
+    private fun otioItemDurationMs(item: JSONObject, documentTimebase: TimelineTimebase): Long {
+        val duration = item.optJSONObject("source_range")?.optJSONObject("duration") ?: return 0L
+        val frames = duration.optLong("value", 0L)
+        if (frames <= 0L) return 0L
+        return framesToMs(frames, otioTimebase(duration, documentTimebase))
     }
 
     private fun parseOtioClip(
@@ -748,7 +784,10 @@ class TimelineExchangeEngine @Inject constructor(
             return null
         }
 
+        // Clip.2 (OTIO 0.15+) can carry several references keyed by name, with one active.
         val mediaRef = clipJson.optJSONObject("media_reference")
+            ?: clipJson.optJSONObject("media_references")
+                ?.optJSONObject(clipJson.optString("active_media_reference_key", "DEFAULT_MEDIA"))
         val targetUrl = mediaRef?.optString("target_url", "") ?: ""
 
         if (targetUrl.isEmpty()) {
@@ -786,7 +825,11 @@ class TimelineExchangeEngine @Inject constructor(
         if (effects != null) {
             for (j in 0 until effects.length()) {
                 val effect = effects.optJSONObject(j) ?: continue
-                if (effect.optString("OTIO_SCHEMA").startsWith("LinearTimeWarp")) {
+                if (!effect.optBoolean("enabled", true)) {
+                    // OTIO 0.18 omits a disabled effect from playback, so it is switched off here
+                    // too: a disabled speed change isn't applied, and nothing visible is lost.
+                    warnings.add("Disabled OTIO effect '${effect.optString("name").ifBlank { effect.optString("OTIO_SCHEMA") }}' was left switched off")
+                } else if (effect.optString("OTIO_SCHEMA").startsWith("LinearTimeWarp")) {
                     speed = safeFloat(effect.optDouble("time_scalar", 1.0), default = 1f)
                         .coerceIn(0.01f, 100f)
                 } else {
@@ -861,6 +904,13 @@ class TimelineExchangeEngine @Inject constructor(
 
             when {
                 childSchema.startsWith("Gap") -> {
+                    timelinePositionMs = safeAdd(
+                        timelinePositionMs,
+                        framesToMs(duration.optLong("value", 0), durationRate),
+                    )
+                }
+                childSchema.startsWith("Clip") && !child.optBoolean("enabled", true) -> {
+                    warnings.add("OTIO text overlay '${child.optString("name")}' is disabled and was left out")
                     timelinePositionMs = safeAdd(
                         timelinePositionMs,
                         framesToMs(duration.optLong("value", 0), durationRate),
