@@ -64,7 +64,11 @@ object ColorMatchEngine {
         val pixels = IntArray(w * h)
         scaled.getPixels(pixels, 0, w, 0, 0, w, h)
         if (scaled != bitmap) scaled.recycle()
+        return analyzePixels(pixels)
+    }
 
+    /** Color statistics of ARGB [pixels]. */
+    internal fun analyzePixels(pixels: IntArray): ColorStats {
         var sumR = 0f; var sumG = 0f; var sumB = 0f
         var sumLuma = 0f; var sumSat = 0f
 
@@ -111,7 +115,9 @@ object ColorMatchEngine {
 
     /**
      * Generate color grading parameters to match a target's look to a reference.
-     * Uses Reinhard color transfer approach adapted for lift/gamma/gain controls.
+     * Reinhard color transfer per channel: gain matches the spread, offset then
+     * matches the mean. Gamma stays neutral because the grade shader applies it
+     * between gain and offset, where any bend would push the mean past the match.
      */
     fun generateColorMatch(reference: ColorStats, target: ColorStats): ColorGrade {
         // Compute gain to match standard deviations (contrast matching)
@@ -133,17 +139,7 @@ object ColorMatchEngine {
             gainB = gainB.coerceIn(0.5f, 2f),
             offsetR = offsetR.coerceIn(-0.3f, 0.3f),
             offsetG = offsetG.coerceIn(-0.3f, 0.3f),
-            offsetB = offsetB.coerceIn(-0.3f, 0.3f),
-            // Per-channel gamma adjustment
-            gammaR = if (target.avgR > 0.01f) {
-                (1f + (reference.avgR - target.avgR) * 0.5f).coerceIn(0.5f, 2f)
-            } else 1f,
-            gammaG = if (target.avgG > 0.01f) {
-                (1f + (reference.avgG - target.avgG) * 0.5f).coerceIn(0.5f, 2f)
-            } else 1f,
-            gammaB = if (target.avgB > 0.01f) {
-                (1f + (reference.avgB - target.avgB) * 0.5f).coerceIn(0.5f, 2f)
-            } else 1f
+            offsetB = offsetB.coerceIn(-0.3f, 0.3f)
         )
     }
 }
