@@ -32,6 +32,7 @@ class TimelineImportEngine @Inject constructor(
     private val timelineExchangeValidator: TimelineExchangeValidator,
     private val mediaRelinkProbe: MediaRelinkProbe,
 ) {
+    private val mediaBoundary by lazy { ImportedMediaBoundary.forContext(context) }
 
     enum class Format(val extension: String, val displayName: String) {
         FCPXML("fcpxml", "Final Cut Pro XML"),
@@ -150,6 +151,9 @@ class TimelineImportEngine @Inject constructor(
             FcpxmlBundle.Result.Refused("ClearCut lost permission to read it")
         } catch (_: IllegalArgumentException) {
             FcpxmlBundle.Result.Refused("ClearCut couldn't read it")
+        } catch (_: UnsupportedOperationException) {
+            // A provider that can't list a folder's children throws this from query().
+            FcpxmlBundle.Result.Refused("the app holding that folder can't list what's in it")
         }
         when (read) {
             is FcpxmlBundle.Result.Refused -> ImportResult(
@@ -244,7 +248,7 @@ class TimelineImportEngine @Inject constructor(
         mediaRelocation: Map<String, Uri>,
         probeMedia: Boolean,
     ): ImportResult {
-        val relocated = applyRelocations(parsed, mediaRelocation)
+        val relocated = refusePrivateMedia(applyRelocations(parsed, mediaRelocation))
         val relinkReports = if (probeMedia) {
             mediaRelinkProbe.probeClips(relocated.tracks).values.toList()
         } else {
@@ -286,6 +290,32 @@ class TimelineImportEngine @Inject constructor(
         result: ImportResult,
         playheadMs: Long = 0L,
     ): ProjectDocument? = result.toProjectDocument(targetProject, playheadMs)
+
+    /**
+     * Clears every source the file points inside ClearCut's own storage or providers, so
+     * nothing probes or plays it. The source stays listed as unresolved under its original
+     * text, which is what a relink keys on.
+     */
+    private fun refusePrivateMedia(
+        result: TimelineExchangeEngine.ExchangeResult,
+    ): TimelineExchangeEngine.ExchangeResult {
+        val refused = linkedSetOf<String>()
+        fun guard(clip: Clip): Clip {
+            val inner = clip.compoundClips.map(::guard)
+            val source = clip.sourceUri
+            val text = source.toString()
+            val blocked = text.isNotBlank() && mediaBoundary.refuses(source.scheme, source.authority, source.path)
+            if (blocked) refused += text
+            return clip.copy(sourceUri = if (blocked) Uri.EMPTY else source, compoundClips = inner)
+        }
+        val tracks = result.tracks.map { track -> track.copy(clips = track.clips.map(::guard)) }
+        if (refused.isEmpty()) return result
+        return result.copy(
+            tracks = tracks,
+            unresolvedMediaUris = (result.unresolvedMediaUris + refused).distinct(),
+            warnings = result.warnings + refused.map { "$it points inside ClearCut's own storage, so it wasn't opened. Relink it to the media file." },
+        )
+    }
 
     private fun applyRelocations(
         result: TimelineExchangeEngine.ExchangeResult,

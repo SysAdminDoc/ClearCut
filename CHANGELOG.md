@@ -40,6 +40,8 @@
 - Dissolves in EDL exports are now written the standard CMX 3600 way, as a pair of lines that names the clip it leaves and the clip it goes into, so editors like Resolve and Premiere can show a cross dissolve instead of a fade from black. A dissolve at the very start fades in from black.
 - Importing an EDL with dissolve pairs now gives one transition on the incoming clip, without a bogus "invalid timecode" warning for the outgoing half.
 - EDL imports no longer assume 30 fps. The preview reads the EDL at your default frame rate, says which rate it used, and lets you pick another (23.976 through 60) to read it again before you import, so a 25 fps EDL lands every cut on its frame.
+- Importing a timeline file (OTIO, Final Cut Pro XML, EDL) no longer opens anything inside ClearCut's own storage. A clip that points there shows up as missing media you can relink, and media ClearCut manages for its own projects still comes back as before.
+- Importing a Final Cut bundle from an app that can't list a folder's contents now says so, instead of failing without a reason.
 
 ## v3.82.0
 
