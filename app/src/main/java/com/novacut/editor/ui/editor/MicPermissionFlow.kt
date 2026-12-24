@@ -42,7 +42,7 @@ internal fun micPermissionStep(granted: Boolean, showRationale: Boolean, askedBe
     }
 
 /** The line the voiceover panel shows after a denial, with its one action. */
-internal enum class MicPermissionNotice { EXPLAIN, OPEN_SETTINGS }
+enum class MicPermissionNotice { EXPLAIN, OPEN_SETTINGS }
 
 internal class MicPermissionFlow(
     val notice: MicPermissionNotice?,
