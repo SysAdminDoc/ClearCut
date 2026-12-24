@@ -33,14 +33,18 @@ class StraightAlphaOverlayBitmapTest {
         assertTrue("stored red ${bytes[0]}", bytes[0] >= 254)
 
         assertSame("unchanged contents reuse the copy", handed, straight.of(drawn))
-        drawn.eraseColor(Color.argb(64, 0, 0, 255))
-        assertTrue("new contents are copied again", storedBytes(straight.of(drawn))[2] >= 250)
+        // Gray channels read the same whether the native store is RGBA (a phone) or BGRA
+        // (Robolectric's desktop Skia), so only the alpha byte tells the copies apart.
+        drawn.eraseColor(Color.argb(64, 255, 255, 255))
+        val recopied = storedBytes(straight.of(drawn))
+        assertEquals("new contents are copied again", 64, recopied[3])
+        assertTrue("recopied red ${recopied[0]}", recopied[0] >= 250)
     }
 
     private fun storedBytes(bitmap: Bitmap): IntArray {
         val buffer = ByteBuffer.allocate(bitmap.byteCount)
         bitmap.copyPixelsToBuffer(buffer)
-        // ARGB_8888 stores R, G, B, A in byte order.
+        // ARGB_8888 stores alpha in the last byte; the color order depends on the native store.
         return IntArray(4) { buffer.get(it).toInt() and 0xFF }
     }
 }
