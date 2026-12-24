@@ -554,7 +554,7 @@ fun ProjectListScreen(
         documentImportPreview?.let { preview ->
             IncomingDocumentImportDialog(
                 preview = preview,
-                onConfirm = viewModel::importPreviewedDocument,
+                onConfirm = { viewModel.importPreviewedDocument(onProjectSelected) },
                 onDismiss = viewModel::dismissDocumentImportPreview,
                 onEdlFrameRateSelected = viewModel::changeEdlFrameRate,
                 frameRateChangeEnabled = actionsEnabled

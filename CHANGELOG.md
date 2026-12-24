@@ -51,6 +51,7 @@
 - When an update is available, Settings names the APK built for your phone's ABI and its size, and Download opens that file directly. A phone with no matching build is pointed to the universal APK.
 - Settings > About now shows which APK you have installed, one ABI or universal.
 - A few Spanish Settings labels no longer translate product names (Whisper, Media3 Transformer).
+- You can now import a timeline from another editor. After the preview, Import makes a new project from an OTIO, FCPXML, EDL or edit-decision JSON file (or a Final Cut bundle) and opens it. Clips whose media isn't on the phone come in offline so you can relink them in Media Manager, and a clip that points at a web address comes in with no source, so a file someone sent you can't make ClearCut fetch anything.
 
 ## v3.82.0
 

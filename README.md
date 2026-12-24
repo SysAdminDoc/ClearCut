@@ -83,7 +83,7 @@ Android won't install an update signed with a different key over an existing ins
 | Audio | A mixer with pan, mute, solo and VU meters, 15 audio effects, voiceover recording, beat detection, auto-duck, EBU R128 loudness normalization and DeepFilterNet 3 noise reduction |
 | Text and captions | Animated text, 10 animated title templates, caption styles, English auto captions, and SRT, VTT and ASS subtitle export |
 | Export | H.264 on every device, with HEVC, AV1 and VP9 when the phone has a hardware encoder for them. 480p to 4K, 9 platform presets, file-size targets, GIF, frame grabs, audio-only and stem exports. Every finished file is read back and checked against the settings you picked |
-| Timeline interchange | Export to OpenTimelineIO, FCPXML, CMX 3600 EDL or ClearCut's edit-decision JSON. Opening one of those files shows a guarded import preview of what would carry over and which media is missing, but an imported timeline can't be applied to a project yet |
+| Timeline interchange | Export to OpenTimelineIO, FCPXML, CMX 3600 EDL or ClearCut's edit-decision JSON. Opening one of those files shows a preview of what carries over and which media is missing, then Import makes a new project from it, with missing clips left offline to relink |
 | Projects | Autosave, version snapshots, templates, a 30-day trash, proxies for heavy footage, and Archive Transfer for moving a project to another device |
 | Languages | English and Spanish, through Android 13+ per-app language settings |
 

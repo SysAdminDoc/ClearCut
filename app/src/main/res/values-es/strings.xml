@@ -1250,6 +1250,7 @@
     <string name="project_document_import_confirm">Importar</string>
     <string name="projects_open_fcpxml_bundle_folder">Abrir una carpeta de paquete de Final Cut</string>
     <string name="project_document_import_failed">Error al importar el documento</string>
+    <string name="project_timeline_import_failed">No se pudo crear un proyecto con esta línea de tiempo</string>
     <string name="project_document_edl_frame_rate">Velocidad de fotogramas del EDL</string>
     <string name="project_document_preview_multiple_warning">Solo se obtuvo una vista previa del primer documento reconocido; abra los archivos restantes de uno en uno.</string>
     <string name="project_template_export_failed">Error al exportar la plantilla</string>

@@ -78,7 +78,8 @@ class IncomingDocumentImportRouter @Inject constructor(
      * kind instead of assuming every confirmation is a template.
      *
      * Kinds whose preview reports `canImportNow = false` have no commit path and
-     * are rejected here rather than silently routed to the wrong importer.
+     * are rejected here rather than silently routed to the wrong importer. A timeline
+     * becomes a new project instead, through [timelineProject], so it never comes here.
      */
     suspend fun commit(item: IncomingDocumentItem): IncomingDocumentImportPreview {
         return when (item.kind) {
@@ -381,24 +382,46 @@ class IncomingDocumentImportRouter @Inject constructor(
         )
     }
 
+    private fun timelineFormat(kind: IncomingDocumentKind): TimelineImportEngine.Format? = when (kind) {
+        IncomingDocumentKind.TIMELINE_OTIO -> TimelineImportEngine.Format.OTIO
+        IncomingDocumentKind.TIMELINE_FCPXML,
+        IncomingDocumentKind.TIMELINE_FCPXMLD -> TimelineImportEngine.Format.FCPXML
+        IncomingDocumentKind.TIMELINE_EDL -> TimelineImportEngine.Format.EDL
+        IncomingDocumentKind.EDIT_DECISION_JSON -> TimelineImportEngine.Format.EDIT_DECISION_JSON
+        else -> null
+    }
+
+    private suspend fun readTimeline(
+        item: IncomingDocumentItem,
+        format: TimelineImportEngine.Format,
+        edlTimebase: TimelineTimebase,
+    ): TimelineImportEngine.ImportResult = if (item.kind == IncomingDocumentKind.TIMELINE_FCPXMLD) {
+        timelineImportEngine.importFcpxmlBundle(item.uri)
+    } else {
+        timelineImportEngine.import(item.uri, format = format, edlTimebase = edlTimebase)
+    }
+
+    /**
+     * Read a previewed timeline again and build it as a new project named [name]. Nothing is
+     * saved here; the caller owns the save. Null when the file no longer reads as importable.
+     */
+    suspend fun timelineProject(
+        item: IncomingDocumentItem,
+        edlTimebase: TimelineTimebase,
+        name: String,
+        fallbackTimebase: TimelineTimebase,
+    ): ProjectDocument? = withContext(Dispatchers.IO) {
+        val format = timelineFormat(item.kind) ?: return@withContext null
+        readTimeline(item, format, edlTimebase).toNewProjectDocument(name, fallbackTimebase)
+    }
+
     private suspend fun previewTimelineImport(
         item: IncomingDocumentItem,
         edlTimebase: TimelineTimebase,
     ): IncomingDocumentImportPreview {
-        val format = when (item.kind) {
-            IncomingDocumentKind.TIMELINE_OTIO -> TimelineImportEngine.Format.OTIO
-            IncomingDocumentKind.TIMELINE_FCPXML,
-            IncomingDocumentKind.TIMELINE_FCPXMLD -> TimelineImportEngine.Format.FCPXML
-            IncomingDocumentKind.TIMELINE_EDL -> TimelineImportEngine.Format.EDL
-            IncomingDocumentKind.EDIT_DECISION_JSON -> TimelineImportEngine.Format.EDIT_DECISION_JSON
-            else -> null
-        } ?: return invalid(item, "Unknown timeline interchange format.")
+        val format = timelineFormat(item.kind) ?: return invalid(item, "Unknown timeline interchange format.")
         val fidelity = timelineImportEngine.roundTripFidelity(format)
-        val result = if (item.kind == IncomingDocumentKind.TIMELINE_FCPXMLD) {
-            timelineImportEngine.importFcpxmlBundle(item.uri)
-        } else {
-            timelineImportEngine.import(item.uri, format = format, edlTimebase = edlTimebase)
-        }
+        val result = readTimeline(item, format, edlTimebase)
         val isEdl = format == TimelineImportEngine.Format.EDL
         val readRate = result.exchangeResult?.timebase
         val rateDetail = when {
@@ -412,7 +435,8 @@ class IncomingDocumentImportRouter @Inject constructor(
             "${issue.severity.name.lowercase().replaceFirstChar { it.uppercase() }}: ${issue.message}"
         }
         val schemaTooNew = result.exchangeResult?.schemaTooNew == true
-        val status = if (!schemaTooNew && report?.canProceed == true) {
+        val ready = result.readyForNewProject
+        val status = if (ready) {
             IncomingDocumentImportStatus.READY
         } else {
             IncomingDocumentImportStatus.BLOCKED
@@ -424,7 +448,7 @@ class IncomingDocumentImportRouter @Inject constructor(
             status = status,
             title = if (schemaTooNew) {
                 "$label requires a newer ClearCut version"
-            } else if (report?.canProceed == true) {
+            } else if (ready) {
                 "$label import preview ready"
             } else {
                 "$label import needs review"
@@ -432,8 +456,11 @@ class IncomingDocumentImportRouter @Inject constructor(
             body = if (schemaTooNew) {
                 "This edit-decision file was rejected before any timeline state was created. Export it with a compatible ClearCut schema version."
             } else {
-                "ClearCut parsed the timeline and prepared an atomic editor commit without mutating project state. " +
-                    "Open an editor project to apply it after the report and any relinks are accepted."
+                if (ready) {
+                    "Import makes a new project from this timeline. Your other projects aren't touched."
+                } else {
+                    "This timeline can't be imported until the problems below are fixed in the app that made it."
+                }
             },
             details = baseDetails(item) + listOf(
                 "Expected fidelity: ${fidelity.displayName}",
@@ -450,11 +477,11 @@ class IncomingDocumentImportRouter @Inject constructor(
                 if (result.unresolvedMediaUris.isEmpty()) {
                     "Unresolved media: none"
                 } else {
-                    "Unresolved media: ${result.unresolvedMediaUris.size}}. Use Relink media before you import"
+                    "Missing media: ${result.unresolvedMediaUris.size}. Those clips open offline, so relink them in Media Manager after you import"
                 },
             ).filterNotNull(),
             warnings = (result.warnings + reportIssues).distinct(),
-            canImportNow = false,
+            canImportNow = ready,
             edlFrameRate = edlTimebase.takeIf { isEdl },
         )
     }

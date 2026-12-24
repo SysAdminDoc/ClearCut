@@ -50,6 +50,8 @@ class TimelineImportEngine @Inject constructor(
         val exchangeResult: TimelineExchangeEngine.ExchangeResult? = null,
         val fidelityReport: TimelineExchangeValidator.Report? = null,
         val mediaRelinkReports: List<MediaRelinkProbe.ClipRelinkReport> = emptyList(),
+        /** Every blocking issue is a source that can't be found, so the edit can still open with that media offline. */
+        val blockedOnlyByMissingMedia: Boolean = false,
     ) {
         /** Parsing succeeded, but unresolved media or loss errors still gate commit. */
         val success: Boolean
@@ -64,6 +66,44 @@ class TimelineImportEngine @Inject constructor(
         fun toProjectDocument(targetProject: Project, playheadMs: Long = 0L): ProjectDocument? {
             if (!readyForAtomicCommit) return null
             return exchangeResult?.toProjectDocument(targetProject, playheadMs)
+        }
+
+        /** A new project can be made from this file, with any missing sources left offline to relink. */
+        val readyForNewProject: Boolean
+            get() = readyForAtomicCommit ||
+                (exchangeResult != null && !exchangeResult.schemaTooNew && blockedOnlyByMissingMedia)
+
+        /**
+         * The edit as a brand-new project named [name]. A missing local source keeps its path so the
+         * editor can list it for relink. A missing source anywhere else (a web address, an unknown
+         * scheme) is cleared, so opening a stranger's file never fetches what it names.
+         */
+        fun toNewProjectDocument(
+            name: String,
+            fallbackTimebase: TimelineTimebase,
+            cleared: Uri = Uri.EMPTY,
+        ): ProjectDocument? {
+            val exchange = exchangeResult ?: return null
+            if (!readyForNewProject) return null
+            val offline = unresolvedMediaUris.toSet()
+            fun keepLocal(clip: Clip): Clip {
+                val scheme = clip.sourceUri.scheme?.lowercase()
+                val remote = clip.sourceUri.toString() in offline && scheme != "file" && scheme != "content"
+                return clip.copy(
+                    sourceUri = if (remote) cleared else clip.sourceUri,
+                    compoundClips = clip.compoundClips.map(::keepLocal),
+                )
+            }
+            val tracks = exchange.tracks.map { track -> track.copy(clips = track.clips.map(::keepLocal)) }
+            val timebase = exchange.timebase ?: fallbackTimebase
+            val project = Project(
+                name = name,
+                frameRate = timebase.nominalFramesPerSecond,
+                frameRateNumerator = timebase.numerator,
+                frameRateDenominator = timebase.denominator,
+                durationMs = tracks.maxOfOrNull { track -> track.clips.maxOfOrNull { it.timelineEndMs } ?: 0L } ?: 0L,
+            )
+            return exchange.copy(tracks = tracks).toProjectDocument(project)
         }
     }
 
@@ -271,6 +311,15 @@ class TimelineImportEngine @Inject constructor(
             droppedEffects = relocated.droppedEffects,
             importerWarnings = warnings,
         )
+        val blockedOnlyByMissingMedia = !report.canProceed && unresolved.isNotEmpty() &&
+            timelineExchangeValidator.validateImport(
+                format = exchangeFormat,
+                tracks = relocated.tracks,
+                textOverlays = relocated.textOverlays,
+                unresolvedMediaUris = emptyList(),
+                droppedEffects = relocated.droppedEffects,
+                importerWarnings = warnings,
+            ).canProceed
         return ImportResult(
             warnings = warnings,
             droppedEffects = relocated.droppedEffects,
@@ -278,6 +327,7 @@ class TimelineImportEngine @Inject constructor(
             exchangeResult = relocated,
             fidelityReport = report,
             mediaRelinkReports = relinkReports,
+            blockedOnlyByMissingMedia = blockedOnlyByMissingMedia,
         )
     }
 

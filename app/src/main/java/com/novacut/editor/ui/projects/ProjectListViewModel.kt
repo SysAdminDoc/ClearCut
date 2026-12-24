@@ -112,6 +112,13 @@ class ProjectListViewModel @Inject constructor(
     private companion object {
         private const val MAX_PROJECT_NAME_CHARS = 80
         private const val TAG = "ProjectListViewModel"
+        private val TIMELINE_DOCUMENT_KINDS = setOf(
+            IncomingDocumentKind.TIMELINE_OTIO,
+            IncomingDocumentKind.TIMELINE_FCPXML,
+            IncomingDocumentKind.TIMELINE_FCPXMLD,
+            IncomingDocumentKind.TIMELINE_EDL,
+            IncomingDocumentKind.EDIT_DECISION_JSON,
+        )
     }
 
     private val _searchQuery = MutableStateFlow("")
@@ -661,8 +668,12 @@ class ProjectListViewModel @Inject constructor(
         previewIncomingDocuments(listOf(preview.item), edlFrameRate = rate)
     }
 
-    fun importPreviewedDocument() {
+    fun importPreviewedDocument(onProjectCreated: (String) -> Unit = {}) {
         val preview = _documentImportPreview.value ?: return
+        if (preview.item.kind in TIMELINE_DOCUMENT_KINDS) {
+            importPreviewedTimeline(preview, onProjectCreated)
+            return
+        }
         viewModelScope.launch {
             val operation = beginOperation(
                 title = appContext.getString(R.string.projects_operation_document_import_title),
@@ -678,6 +689,43 @@ class ProjectListViewModel @Inject constructor(
             } catch (e: Exception) {
                 AppLog.w("ProjectListVM", "Document import failed", e)
                 showToast(appContext.getString(R.string.project_document_import_failed))
+            } finally {
+                endOperation(operation)
+            }
+        }
+    }
+
+    /** Make a new project from the previewed timeline file and open it. */
+    private fun importPreviewedTimeline(preview: IncomingDocumentImportPreview, onProjectCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            val operation = beginOperation(
+                title = appContext.getString(R.string.projects_operation_document_import_title),
+                description = appContext.getString(R.string.projects_operation_document_import_body)
+            )
+            try {
+                val projectId = withContext(Dispatchers.IO) {
+                    val fallback = TimelineTimebase(settingsRepo.settings.first().defaultFrameRate)
+                    val name = preview.item.displayName.substringBeforeLast('.')
+                        .takeIf { it.isNotBlank() }
+                        ?.let(::normalizeProjectName)
+                        ?: appContext.getString(R.string.project_imported_default_name)
+                    val document = incomingDocumentImportRouter.timelineProject(
+                        item = preview.item,
+                        edlTimebase = preview.edlFrameRate ?: fallback,
+                        name = name,
+                        fallbackTimebase = fallback,
+                    ) ?: return@withContext null
+                    document.project.id.takeIf { createProjectWithInitialState(document.project, document.state) }
+                }
+                if (projectId == null) {
+                    showToast(appContext.getString(R.string.project_timeline_import_failed))
+                } else {
+                    _documentImportPreview.value = null
+                    onProjectCreated(projectId)
+                }
+            } catch (e: Exception) {
+                AppLog.w("ProjectListVM", "Timeline import failed", e)
+                showToast(appContext.getString(R.string.project_timeline_import_failed))
             } finally {
                 endOperation(operation)
             }

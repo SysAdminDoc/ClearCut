@@ -35,6 +35,7 @@ OTIO carries the most for another editor.
 - Transitions at clip heads and tails, as OTIO transitions.
 - Text overlays, on a track of their own.
 - ClearCut metadata that other editors ignore but ClearCut reads back: track lock, mute, solo, visibility, volume, pan, opacity and blend mode, plus each clip's opacity, volume, blend mode, reverse flag, effects and compound clips.
+- OTIO's own `enabled` flag on each track, so a track that's both hidden and muted stays switched off in editors that ignore ClearCut's metadata.
 
 Left out: speed ramps, keyframes, masks, color grades, audio effects, captions, timeline markers, and adjustment and text tracks.
 
@@ -42,10 +43,13 @@ Left out: speed ramps, keyframes, masks, color grades, audio effects, captions, 
 
 FCPXML is the narrowest export.
 
-- The clips on the first video track, with their source files, trims and timeline positions.
+- The clips on the first video track, with their source files, trims and timeline positions. Empty time between clips is written as a gap.
+- Constant speed and reverse, as a `timeMap` over the clip's whole source.
 - The project frame rate, as a fractional frame duration (`1001/30000s` for 29.97 fps), so NTSC timelines don't drift.
 
-Left out: every other track (audio tracks included), transitions, speed, effects and everything else. The sequence format is always written as 1920 x 1080, whatever the project's size.
+ClearCut writes FCPXML 1.11, which Final Cut Pro 12 and 13 both open.
+
+Left out: every other track (audio tracks included), transitions, speed ramps, effects and everything else. The sequence format is always written as 1920 x 1080, whatever the project's size.
 
 ### EDL (CMX 3600)
 
@@ -53,8 +57,8 @@ An EDL is a list of cuts, so it carries cut decisions and little else.
 
 - The first visible video track and the first unmuted audio track, as V and A events.
 - Drop-frame timecode for 29.97 and 59.94 fps projects, and non-drop for everything else.
-- The transition at the start of a clip, as a dissolve of the same length. Other transition types become dissolves too.
-- Speed, as an M2 line. A speed ramp is written as its average speed.
+- The transition at the start of a clip, as a CMX 3600 dissolve: a pair of lines naming the clip it leaves and the clip it goes into. A dissolve on the first clip fades in from black. Other transition types become dissolves too.
+- Speed, as an M2 line. A reversed clip gets a negative M2 rate, the way Resolve and Premiere read reverse. A speed ramp is written as its average speed.
 - Clip names as `FROM CLIP NAME` comments, and the names of a clip's effects as `EFFECT NAME` comments.
 - A reel name of eight characters or fewer for each source file. Files with no usable name share the `AX` reel.
 
@@ -66,15 +70,17 @@ This is ClearCut's own format, meant for scripts and tools that want the whole e
 
 ## Opening a timeline file
 
-When you open an `.otio`, `.fcpxml`, `.edl` or `.clearcut-edl.json` file with ClearCut, from a file manager or a share, the Projects screen shows a guarded import preview. It lists the fidelity ClearCut expects, how many tracks, clips, markers, captions and text overlays it parsed, every issue it found, and any media it couldn't locate.
+Open an `.otio`, `.fcpxml`, `.edl` or `.clearcut-edl.json` file with ClearCut from a file manager or a share, or pick one with **Import** on the Projects screen. A Final Cut `.fcpxmld` bundle works too, either the folder itself (**Open a Final Cut bundle folder**) or the `.fcpxmld.zip` a Mac makes when it sends one.
 
-The preview never changes a project. ClearCut can't apply an imported timeline to a project yet, so for now the preview tells you what an import would bring in.
+ClearCut shows a preview first. It lists the fidelity ClearCut expects, how many tracks, clips, markers, captions and text overlays it parsed, every issue it found, and any media it couldn't find. Nothing changes until you tap **Import**, which makes a new project from the timeline and opens it. Your other projects aren't touched.
+
+A timeline from a computer usually points at files the phone doesn't have. Those clips come in offline, in their place on the timeline, and you relink each one to a file on the phone from Media Manager in the editor. A clip whose source is a web address or anything else that isn't a file on the phone comes in with no source at all, so opening a file someone sent you never makes ClearCut fetch what it names. When the preview finds a problem other than missing media, Import stays off and the preview says what's wrong.
 
 What the preview reads from each format:
 
-- **OTIO**: tracks, clips, gaps, transitions, constant speed, the text overlay track and ClearCut's own metadata, each at the frame rate the file records. A file from a schema newer than ClearCut understands is turned away with a message.
-- **FCPXML**: `asset-clip` and `gap` elements on the primary storyline, placed on one video track at the rate from the sequence format. Transitions are reported and dropped. Other storyline elements, like titles or multicam clips, are skipped.
-- **EDL**: video and audio events, dissolves, M2 speed and clip names. Timecode is read at 30 fps unless the file says `FCM: DROP FRAME`, in which case ClearCut picks 29.97 or 59.94 from the timecodes. Effect comments are reported and dropped.
+- **OTIO**: tracks, clips, gaps, transitions, constant speed, the text overlay track and ClearCut's own metadata, each at the frame rate the file records. A disabled track comes in hidden and muted, and a disabled clip is left out with a warning, leaving its time empty. A file from a schema newer than ClearCut understands is turned away with a message.
+- **FCPXML**: `asset-clip`, `gap` and single-shot `clip` elements on the primary storyline, placed on one video track at the rate from the sequence format, with `timeMap` speed and reverse. Titles become text overlays with their words and timing. Anything ClearCut can't carry over yet (synced, compound and multicam clips, transitions, connected clips) is listed in the preview with how many were left out.
+- **EDL**: video and audio events, dissolves (CMX 3600 pairs included), M2 speed and reverse, and clip names. An EDL doesn't record its frame rate, so the preview reads it at your default frame rate and lets you pick another, from 23.976 to 60 fps, before you import. A file that says `FCM: DROP FRAME` is read at 29.97 or 59.94, picked from its timecodes. Effect comments are reported and dropped.
 - **Edit-decision JSON**: everything ClearCut wrote. A file from a newer schema version is turned away before anything is parsed.
 
 ## Checking an OTIO export on a computer

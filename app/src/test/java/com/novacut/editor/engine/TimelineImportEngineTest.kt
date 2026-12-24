@@ -134,6 +134,41 @@ class TimelineImportEngineTest {
     }
 
     @Test
+    fun aTimelineMissingOnlyItsMediaOpensAsANewProjectWithWebSourcesCleared() = runBlocking {
+        val clips = listOf(
+            Clip(id = "local", sourceUri = testUri("file:///Users/editor/A001.mov"), sourceDurationMs = 2_000L,
+                timelineStartMs = 0L, trimEndMs = 2_000L),
+            Clip(id = "web", sourceUri = testUri("https://example.com/b.mp4"), sourceDurationMs = 1_000L,
+                timelineStartMs = 2_000L, trimEndMs = 1_000L),
+        )
+        val json = exchange.exportToOtio(
+            tracks = listOf(Track(type = TrackType.VIDEO, index = 0, clips = clips)),
+            textOverlays = emptyList(),
+            projectName = "Desktop cut",
+            timebase = TimelineTimebase(25),
+        )
+
+        // No media is reachable here, so the probe reports both sources missing.
+        val result = importer.importText(
+            raw = json,
+            format = TimelineImportEngine.Format.OTIO,
+            probeMedia = true,
+            uriParser = ::testUri,
+        )
+        assertEquals(setOf("file:///Users/editor/A001.mov", "https://example.com/b.mp4"), result.unresolvedMediaUris.toSet())
+        assertFalse(result.readyForAtomicCommit)
+        assertTrue(result.readyForNewProject)
+
+        val document = result.toNewProjectDocument("Desktop cut", TimelineTimebase(25), cleared = testUri(""))
+        assertNotNull(document)
+        assertEquals("Desktop cut", document?.project?.name)
+        assertEquals(25, document?.project?.frameRate)
+        assertEquals(3_000L, document?.project?.durationMs)
+        val sources = document?.state?.tracks?.single()?.clips?.associate { it.id to it.sourceUri.toString() }
+        assertEquals(mapOf("local" to "file:///Users/editor/A001.mov", "web" to ""), sources)
+    }
+
+    @Test
     fun editDecisionPreviewIsNonMutatingAndCommitMapsMarkersAndCaptions() = runBlocking {
         val source = testUri("file:///media/source.mp4")
         val clip = Clip(
