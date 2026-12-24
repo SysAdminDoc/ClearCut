@@ -104,7 +104,7 @@ object ExportRemediation {
         failedPhase.equals("audio-encoder", ignoreCase = true) ->
             "Try a different audio codec in Export settings; AAC is supported on every device."
         failedPhase.equals("encoder", ignoreCase = true) && hdrRequested ->
-            "Turn off HDR metadata in Export settings — this device's encoder rejected the HDR profile."
+            "Turn off HDR metadata in Export settings. This device's encoder rejected the HDR profile."
         failedPhase.equals("encoder", ignoreCase = true) && streamCopyAttempted ->
             "Turn off fast stream-copy in Export settings so the timeline is fully re-encoded."
         failedPhase.equals("encoder", ignoreCase = true) &&

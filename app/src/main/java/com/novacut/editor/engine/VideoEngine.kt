@@ -2952,7 +2952,7 @@ class VideoEngine @Inject constructor(
             if (stallPolls >= stallTimeoutPolls && _exportState.value == ExportState.EXPORTING && !terminalReached) {
                 AppLog.w(TAG, "Export made no progress for 10 minutes — treating as a hang")
                 cancelTransformerAndAwaitTermination(transformer)
-                failExport(ExportFailureCause.STALLED, "Export stalled — no progress for 10 minutes")
+                failExport(ExportFailureCause.STALLED, "Export stalled with no progress for 10 minutes")
                 _exportState.value = ExportState.ERROR
                 _exportProgress.value = 0f
                 outputFile.delete()

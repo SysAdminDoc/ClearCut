@@ -108,7 +108,7 @@ object PrivacyDashboard {
                 "stabilized clips) travels only via device-to-device transfer or a project archive you export " +
                 "yourself, so a cloud restore returns projects with that media missing.",
             collectedByDefault = true,
-            controlLocation = "Projects screen — project menu → Export archive, or Move to trash",
+            controlLocation = "Projects screen, project menu → Export archive, or Move to trash",
         ),
         DashboardEntry(
             category = Category.MEDIA_METADATA,

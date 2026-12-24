@@ -70,8 +70,8 @@ class MediaRelinkProbe @Inject constructor(
         val userMessage: String
             get() = when (state) {
                 RelinkState.OK -> "Source available"
-                RelinkState.MISSING -> reason?.let { "Source missing — $it" } ?: "Source missing"
-                RelinkState.UNKNOWN -> reason?.let { "Source unverified — $it" } ?: "Source unverified"
+                RelinkState.MISSING -> reason?.let { "Source missing: $it" } ?: "Source missing"
+                RelinkState.UNKNOWN -> reason?.let { "Source unverified: $it" } ?: "Source unverified"
             }
     }
 

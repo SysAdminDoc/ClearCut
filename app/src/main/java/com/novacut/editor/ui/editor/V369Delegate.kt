@@ -295,8 +295,8 @@ class V369Delegate(
             }
             saveProject()
             showToast(
-                if (kfs.isEmpty()) "No face detected — framing unchanged"
-                else "Face-framing applied — ${centers.size} samples"
+                if (kfs.isEmpty()) "No face detected, so the framing is unchanged"
+                else "Face framing applied from ${centers.size} samples"
             )
         }
     }
@@ -330,7 +330,7 @@ class V369Delegate(
         val result = streamCopy.analyze(state.tracks, hasOverlays, state.exportConfig.colorPolicy)
         stateFlow.update { it.copy(v369 = it.v369.copy(streamCopyEligibility = result)) }
         showToast(
-            if (result.eligible) "Stream-copy eligible — 50× faster export"
+            if (result.eligible) "Stream copy works here, so export can be 50× faster"
             else "Re-encode required (${result.reason})"
         )
     }

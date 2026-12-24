@@ -80,7 +80,7 @@ object CutListParser {
 
     private fun parseLine(line: String, lineNumber: Int): Parsed {
         val startMatch = LEADING_TIME.find(line)
-            ?: return Parsed.Err("No timecode found — expected something like 0:10 or 1:23.5")
+            ?: return Parsed.Err("No timecode found. Expected something like 0:10 or 1:23.5")
         val startMs = parseTimecode(startMatch.value)
             ?: return Parsed.Err("Invalid start timecode '${startMatch.value}'")
 

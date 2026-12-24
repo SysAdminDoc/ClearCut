@@ -782,7 +782,7 @@ class TimelineExchangeEngine @Inject constructor(
         val trimStartMs = framesToMs(startTime.optLong("value", 0), rate)
         val durationMs = framesToMs(duration.optLong("value", 0), durationRate)
         if (durationMs <= 0L) {
-            warnings.add("Clip '${clipJson.optString("name")}' has non-positive duration — skipped")
+            warnings.add("Clip '${clipJson.optString("name")}' has no length, so it was skipped")
             return null
         }
 
@@ -793,7 +793,7 @@ class TimelineExchangeEngine @Inject constructor(
         val targetUrl = mediaRef?.optString("target_url", "") ?: ""
 
         if (targetUrl.isEmpty()) {
-            warnings.add("Clip '${clipJson.optString("name")}' has no media reference — skipped")
+            warnings.add("Clip '${clipJson.optString("name")}' has no media reference, so it was skipped")
             diagnostics.unresolvedMediaUris += "<missing:${clipJson.optString("name", "clip")}>"
             return null
         }
@@ -801,7 +801,7 @@ class TimelineExchangeEngine @Inject constructor(
         val sourceUri = uriParser(targetUrl)
         if (sourceUri == null) {
             diagnostics.unresolvedMediaUris += targetUrl
-            warnings.add("Clip '${clipJson.optString("name")}' has an invalid media URI — skipped")
+            warnings.add("Clip '${clipJson.optString("name")}' has an invalid media URI, so it was skipped")
             return null
         }
         if (!isProbeableUri(sourceUri)) {
@@ -1911,7 +1911,7 @@ class TimelineExchangeEngine @Inject constructor(
         val type = runCatching {
             TransitionType.valueOf(json.optString("type", "DISSOLVE"))
         }.getOrElse {
-            warnings.add("Unknown transition type '${json.optString("type")}' — using dissolve")
+            warnings.add("Unknown transition type '${json.optString("type")}', so a dissolve is used instead")
             TransitionType.DISSOLVE
         }
         val easing = runCatching {
@@ -1941,7 +1941,7 @@ class TimelineExchangeEngine @Inject constructor(
         val type = runCatching {
             TransitionType.valueOf(json.optString("transition_type", "DISSOLVE"))
         }.getOrElse {
-            warnings.add("Unknown OTIO transition '${json.optString("transition_type")}' — using dissolve")
+            warnings.add("Unknown OTIO transition '${json.optString("transition_type")}', so a dissolve is used instead")
             TransitionType.DISSOLVE
         }
         val inOffset = json.optJSONObject("in_offset")

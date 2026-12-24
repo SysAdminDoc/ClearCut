@@ -1929,8 +1929,8 @@ class EditorViewModel @Inject constructor(
                 .values.count { it.state == MediaRelinkProbe.RelinkState.MISSING }
             if (missingCount > 0) {
                 showToast(
-                    if (missingCount == 1) "1 clip source is missing — it will appear as a gap"
-                    else "$missingCount clip sources are missing — they will appear as gaps",
+                    if (missingCount == 1) "1 clip source is missing, so it will show as a gap"
+                    else "$missingCount clip sources are missing, so they will show as gaps",
                     ToastSeverity.Warning
                 )
             }
@@ -3070,7 +3070,7 @@ class EditorViewModel @Inject constructor(
                     val report = result.report
                     val message = when {
                         report.mediaMissing > 0 ->
-                            "Backup imported — ${report.mediaMissing} media file(s) missing; relink before export"
+                            "Backup imported. ${report.mediaMissing} media file(s) are missing, so relink them before you export"
                         report.warnings.isNotEmpty() ->
                             "Backup imported (${report.summary})"
                         else -> "Backup imported successfully"
@@ -3993,7 +3993,7 @@ class EditorViewModel @Inject constructor(
                         it.copyAi { ai ->
                             ai.copy(
                                 isAnalyzingNoise = false,
-                                noiseAnalysisResult = "$analysisText — ${result.detail}"
+                                noiseAnalysisResult = "$analysisText. ${result.detail}"
                             )
                         }
                     }
@@ -4007,7 +4007,7 @@ class EditorViewModel @Inject constructor(
                     s.copy(
                         ai = s.ai.copy(
                             isAnalyzingNoise = false,
-                            noiseAnalysisResult = "$analysisText — applied ${mode.displayName} (${result.detail})"
+                            noiseAnalysisResult = "$analysisText. Applied ${mode.displayName} (${result.detail})"
                         ),
                         tracks = s.tracks.map { track ->
                             track.copy(clips = track.clips.map { c ->

@@ -450,7 +450,7 @@ class IncomingDocumentImportRouter @Inject constructor(
                 if (result.unresolvedMediaUris.isEmpty()) {
                     "Unresolved media: none"
                 } else {
-                    "Unresolved media: ${result.unresolvedMediaUris.size} — use Relink media before commit"
+                    "Unresolved media: ${result.unresolvedMediaUris.size}}. Use Relink media before you import"
                 },
             ).filterNotNull(),
             warnings = (result.warnings + reportIssues).distinct(),

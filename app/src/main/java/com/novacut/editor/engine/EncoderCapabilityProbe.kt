@@ -147,7 +147,7 @@ object EncoderCapabilityProbe {
         if (codecInfos.isEmpty()) {
             return Capability(
                 false,
-                "No ${codec.label} encoder present — falling back to H.264 is safer."
+                "No ${codec.label} encoder present, so H.264 is the safer choice."
             )
         }
 
