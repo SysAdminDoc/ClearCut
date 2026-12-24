@@ -43,10 +43,27 @@ internal class ClipAdjustGesture<T>(
     }
 }
 
-/** These masks with point [index] of mask [maskId] at ([x], [y]); an unknown mask or index changes nothing. */
+/**
+ * These masks with point [index] of mask [maskId] at ([x], [y]), its Bezier handles carried by the same offset;
+ * an unknown mask or index changes nothing.
+ */
 internal fun List<Mask>.withMovedPoint(maskId: String, index: Int, x: Float, y: Float): List<Mask> = map { mask ->
     if (mask.id == maskId && index in mask.points.indices) {
-        mask.copy(points = mask.points.toMutableList().apply { set(index, get(index).copy(x = x, y = y)) })
+        mask.copy(points = mask.points.toMutableList().apply {
+            val point = get(index)
+            // Each handle keeps its offset from the point; written this way a corner's handles land exactly on it.
+            set(
+                index,
+                point.copy(
+                    x = x,
+                    y = y,
+                    handleInX = x + (point.handleInX - point.x),
+                    handleInY = y + (point.handleInY - point.y),
+                    handleOutX = x + (point.handleOutX - point.x),
+                    handleOutY = y + (point.handleOutY - point.y),
+                ),
+            )
+        })
     } else {
         mask
     }
