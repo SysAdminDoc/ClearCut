@@ -143,6 +143,7 @@
     <string name="export_range_set_end">Set End</string>
     <string name="export_range_clear">Clear Range</string>
     <string name="export_range_incomplete">Set both a start and end frame to enable this export.</string>
+    <string name="export_speed_keeps_pitch">Sped-up and slowed-down clips keep their original pitch.</string>
     <string name="export_range_end_exclusive_note">End is an exclusive frame boundary, so adjacent ranges do not duplicate a frame.</string>
     <string name="export_range_invalid">The selected export range is incomplete or outside the project timeline.</string>
     <string name="export_color_confidence_title">Color / HDR confidence</string>

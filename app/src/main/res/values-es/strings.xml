@@ -140,6 +140,7 @@
     <string name="export_range_set_end">Establecer final</string>
     <string name="export_range_clear">Borrar rango</string>
     <string name="export_range_incomplete">Establezca un fotograma inicial y final para activar esta exportación.</string>
+    <string name="export_speed_keeps_pitch">Los clips acelerados o ralentizados conservan su tono original.</string>
     <string name="export_range_end_exclusive_note">El final es un límite de fotograma exclusivo, por lo que los rangos adyacentes no duplican un fotograma.</string>
     <string name="export_range_invalid">El rango de exportación seleccionado está incompleto o fuera de la línea de tiempo del proyecto.</string>
     <string name="export_color_confidence_title">Confianza en color/HDR</string>

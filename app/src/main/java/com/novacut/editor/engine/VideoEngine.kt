@@ -269,6 +269,10 @@ class VideoEngine @Inject constructor(
     // player's own REPEAT_MODE_ALL wraps straight into the dead compositor.
     private var previewGraphWatch: EndOfInputWatchingVideoGraphFactory? = null
     private val previewGraphSpent: Boolean get() = previewGraphWatch?.inputEnded == true
+
+    /** Device tests read the PCM the preview would play through a sink set here. */
+    @androidx.annotation.VisibleForTesting
+    internal var previewAudioSinkFactory: (() -> androidx.media3.exoplayer.audio.AudioSink)? = null
     private var previewScrubbingEnabled = false
     private val _previewPlayerGeneration = MutableStateFlow(0)
 
@@ -480,6 +484,7 @@ class VideoEngine @Inject constructor(
                     .setLoadControl(loadControl)
                     .setVideoGraphFactory(graphWatch)
                     .setAudioAttributes(previewAudioAttributes, true)
+                    .apply { previewAudioSinkFactory?.let { setAudioSink(it()) } }
                     .build()
                     .apply {
                         addListener(previewGraphListener)
@@ -2372,27 +2377,8 @@ class VideoEngine @Inject constructor(
                 ?.let(itemBuilder::setFrameRate)
         }
 
-        if (hasSpeedCurve) {
-            val curve = clip.speedCurve
-            val clipDurMs = clip.trimEndMs - clip.trimStartMs
-            itemBuilder.setSpeed(object : androidx.media3.common.audio.SpeedProvider {
-                override fun getSpeed(presentationTimeUs: Long): Float {
-                    val timeMs = presentationTimeUs / 1000L
-                    return curve.getSpeedAt(timeMs, clipDurMs).coerceIn(0.1f, 100f)
-                }
-                override fun getNextSpeedChangeTimeUs(timeUs: Long): Long =
-                    nextSampledSpeedChangeTimeUs(
-                        timeUs = timeUs,
-                        durationUs = durationMsToUs(clipDurMs),
-                    )
-            })
-        } else if (clip.speed != 1.0f) {
-            val constSpeed = clip.speed.coerceIn(0.1f, 100f)
-            itemBuilder.setSpeed(object : androidx.media3.common.audio.SpeedProvider {
-                override fun getSpeed(presentationTimeUs: Long): Float = constSpeed
-                override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = androidx.media3.common.C.TIME_UNSET
-            })
-        }
+        // Preview and export share this, so both keep the clip's original pitch.
+        clipSpeedParameters(clip)?.let(itemBuilder::setSpeed)
     }
 
     private fun buildMediaItemForClip(

@@ -79,6 +79,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.novacut.editor.R
 import com.novacut.editor.engine.AiUsageLedger
+import com.novacut.editor.engine.anyClipChangesSpeed
 import com.novacut.editor.engine.EncoderCapabilityProbe
 import com.novacut.editor.engine.ExportColorConfidenceEngine
 import com.novacut.editor.engine.ExportHistoryEntry
@@ -939,6 +940,14 @@ fun ExportSheet(
                     accent = ClearCutAccents.Blue
                 )
                 HorizontalDivider(color = semanticColors.cardStroke.copy(alpha = 0.6f))
+            }
+
+            if (anyClipChangesSpeed(tracks)) {
+                Text(
+                    text = stringResource(R.string.export_speed_keeps_pitch),
+                    color = semanticColors.subtext,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
 
             ExportToggleRow(

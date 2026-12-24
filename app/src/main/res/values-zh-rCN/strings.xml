@@ -139,6 +139,7 @@
     <string name="export_range_set_end">设为终点</string>
     <string name="export_range_clear">清除范围</string>
     <string name="export_range_incomplete">同时设置起始帧和结束帧后才能启用此导出。</string>
+    <string name="export_speed_keeps_pitch">加速或减速的片段会保持原来的音调。</string>
     <string name="export_range_end_exclusive_note">结束位置是不包含该帧的边界，因此相邻区间不会重复同一帧。</string>
     <string name="export_range_invalid">所选导出范围不完整，或超出项目时间线。</string>
     <string name="export_color_confidence_title">色彩 / HDR 兼容性</string>

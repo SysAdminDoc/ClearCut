@@ -40,14 +40,12 @@ import kotlin.coroutines.resume
  * ## Use cases beyond Media3 Transformer
  *
  * - Reverse playback in export (unblocks B.3): `filter_complex [0:v]reverse[v]`
- * - libass ASS/SSA subtitle burn-in with full styling
  * - Two-pass `loudnorm` filter (EBU R128 with linear normalization, supersedes
  *   the current heuristic single-pass path)
  * - Sidechain compress audio ducking
  * - AV1 software encode fallback when MediaCodec lacks hardware AV1
  * - WebM / VP9 format conversion when target requires it
  * - Concat demuxer for seamless lossless joins
- * - atempo audio speed change with pitch correction
  *
  * ## R6.16 — ffmpeg-kt evaluation spike (2026-06-13)
  *
@@ -69,7 +67,6 @@ import kotlin.coroutines.resume
  * | Session cancellation                     | `session.cancel()`               | Not documented                    |
  * | Return codes                             | `ReturnCode.isSuccess()`         | Not applicable (API-level calls)  |
  * | `concat` demuxer                        | Via command string               | Would require raw demuxer API     |
- * | `atempo` filter chain                   | Via command string               | Would require filter graph API    |
  *
  * Verdict: **zero overlap** with current call sites. Adopting ffmpeg-kt
  * would require a complete rewrite of FFmpegEngine from command-string
@@ -918,21 +915,6 @@ class FFmpegEngine @Inject constructor(
         fun escapeConcatPath(path: String): String = path.replace("'", "'\\''")
 
         fun msToSeconds(ms: Long): String = String.format(Locale.US, "%.3f", ms / 1000.0)
-
-        fun buildAtempoChain(speed: Float): String {
-            val parts = mutableListOf<String>()
-            var remaining = speed.toDouble().coerceIn(0.25, 16.0)
-            while (remaining > 2.0) {
-                parts.add("atempo=2.0")
-                remaining /= 2.0
-            }
-            while (remaining < 0.5) {
-                parts.add("atempo=0.5")
-                remaining /= 0.5
-            }
-            parts.add("atempo=${String.format(Locale.US, "%.4f", remaining)}")
-            return parts.joinToString(",")
-        }
     }
 }
 
