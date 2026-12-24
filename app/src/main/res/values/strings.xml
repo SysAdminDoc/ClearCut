@@ -3770,6 +3770,7 @@
     <string name="export_contract_off">off</string>
     <string name="export_contract_unknown">unknown</string>
     <string name="export_contract_no_audio">no audio</string>
+    <string name="export_contract_companion">%1$s: %2$s</string>
     <string name="export_contract_fallback_also">Also made with a fallback encoder or path</string>
     <string name="timeline_export_blocked_title">%1$s export blocked</string>
     <string name="timeline_export_blocked_body">ClearCut found a timeline issue that would make the handoff unreliable.</string>

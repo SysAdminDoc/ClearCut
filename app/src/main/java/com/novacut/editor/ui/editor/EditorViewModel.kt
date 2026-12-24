@@ -6122,6 +6122,7 @@ class EditorViewModel @Inject constructor(
 
     fun captureFrame() {
         val clip = getSelectedClip() ?: _state.value.tracks.flatMap { it.clips }.firstOrNull() ?: return
+        val startedAtMs = System.currentTimeMillis()
         viewModelScope.launch {
             try {
                 val config = _state.value.exportConfig
@@ -6184,6 +6185,7 @@ class EditorViewModel @Inject constructor(
                         )
                     }
                 }
+                exportDelegate.recordFrameCapture(file, startedAtMs)
                 showToast(text(R.string.vm_frame_saved_toast, file.name))
             } catch (e: Exception) {
                 AppLog.w("EditorVM", "Frame capture failed", e)

@@ -3497,6 +3497,7 @@
     <string name="export_contract_off">desactivado</string>
     <string name="export_contract_unknown">desconocido</string>
     <string name="export_contract_no_audio">sin audio</string>
+    <string name="export_contract_companion">%1$s: %2$s</string>
     <string name="export_contract_fallback_also">También se hizo con un codificador o una ruta alternativa</string>
     <string name="timeline_export_blocked_title">Exportación %1$s bloqueada</string>
     <string name="timeline_export_blocked_body">ClearCut encontró un problema en la línea de tiempo que haría poco fiable el traspaso.</string>

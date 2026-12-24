@@ -395,6 +395,7 @@ class ExportDelegate(
         resumeProjectFingerprint: String? = null,
         resumeConfigFingerprint: String? = null,
         supersededHistoryId: String? = null,
+        companionOutputs: List<File> = emptyList(),
     ) {
         val finishedAtMs = System.currentTimeMillis()
         // An export the user let through despite preflight warnings produced a
@@ -438,7 +439,29 @@ class ExportDelegate(
                 sourceState.tracks, resolvedRange?.startMs ?: 0L, resolvedRange?.endMs ?: Long.MAX_VALUE,
                 videoEngine::hasAudioTrack,
             ),
+            companionOutputs = companionOutputs,
         )
+        appendHistory(entry, supersededHistoryId)
+    }
+
+    /** A still frame saved from the preview gets a history row, read back like any export. */
+    fun recordFrameCapture(file: File, startedAtMs: Long) {
+        val state = stateFlow.value
+        appendHistory(
+            buildExportHistoryEntry(
+                projectId = state.project.id,
+                projectName = state.project.name,
+                status = ExportHistoryStatus.COMPLETE,
+                startedAtEpochMs = startedAtMs,
+                finishedAtEpochMs = System.currentTimeMillis(),
+                outputFile = file,
+                config = state.exportConfig.copy(captureFrameOnly = true, timelineRange = null),
+                timelineDurationMs = 0L,
+            ),
+        )
+    }
+
+    private fun appendHistory(entry: ExportHistoryEntry, supersededHistoryId: String? = null) {
         scope.launch(Dispatchers.IO) {
             var history = exportHistoryStore.append(entry)
             if (supersededHistoryId != null && supersededHistoryId != entry.id) {
@@ -1595,7 +1618,8 @@ class ExportDelegate(
                                     timelineDurationMs = totalDurationMs,
                                     diagnosticSummary = "Stem export wrote ${files.size} audio track file(s): " +
                                         files.joinToString { it.name },
-                                    healthReport = healthReport
+                                    healthReport = healthReport,
+                                    companionOutputs = files.drop(1),
                                 )
                                 primary?.let {
                                     showToast(appContext.getString(R.string.export_complete_toast, it.name))

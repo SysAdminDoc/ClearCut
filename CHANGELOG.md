@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Export history now checks every file a stems export writes. Only the first stem used to be read back, so stems 2 and up could be broken while the row said the export matched. Any stem that comes out unreadable or different now marks the row, by file name. Still frames you save from the preview get a history row too, with the format and size read from the saved image.
 - After Android kills ClearCut for memory, the diagnostic report now shows what was really held at the time. Decoded audio used to stay at its peak after the decode finished, so a kill hours later blamed buffers already freed. The report also lists the Smart Reframe face detector and how many decoders and players were open.
 - The crash report you save from the projects screen never includes a memory dump now. With `Include the last memory dump` on, that ZIP used to carry the raw dump with nothing on screen saying so, and people attach it to public issues. The switch still applies to the diagnostic export in Settings, and its description says so.
 - Diagnostic reports on Android 17 now say what each system profile holds. Every anomaly profile used to be filed as a memory-limit heap dump, so a binder profile could land in the report's `memory-dump/` folder under the wrong name and push out the real heap dump. Only heap dumps go in that folder now, and the newest of each kind is kept.

@@ -66,10 +66,19 @@ data class ExportObservation(
     val fastStart: Boolean? = null,
 )
 
+/** A stem after the first that came out unreadable ([failure]) or different ([mismatches]). */
+data class CompanionDifference(
+    val fileName: String,
+    val failure: String? = null,
+    val mismatches: List<ExportContractField> = emptyList(),
+)
+
 /**
  * What an export asked for next to what its file turned out to hold. Nothing on
  * the observed side is copied from the request or the file name: until the file
  * has been read back, [observed] is null and the disposition is UNVERIFIED.
+ * A stems export lists its other files in [companionFiles]; each is held to the
+ * same request, and any that differs makes the whole row differ.
  */
 data class ExportContractReport(
     val kind: ExportOutputKind,
@@ -92,7 +101,25 @@ data class ExportContractReport(
     val observed: ExportObservation? = null,
     val mismatches: List<ExportContractField> = emptyList(),
     val disposition: ExportContractDisposition = ExportContractDisposition.UNVERIFIED,
+    val companionFiles: List<String> = emptyList(),
+    val companionDifferences: List<CompanionDifference> = emptyList(),
 ) {
+    /** Holds each companion file, by name, to this request once the main file has been evaluated. */
+    fun withCompanions(observations: List<Pair<String, ExportObservation?>>): ExportContractReport {
+        val differences = observations.mapNotNull { (name, observed) ->
+            when {
+                observed == null -> CompanionDifference(name, failure = "couldn't be read")
+                !observed.valid -> CompanionDifference(name, failure = observed.failure ?: "couldn't be read")
+                else -> mismatchesWith(observed).takeIf { it.isNotEmpty() }?.let { CompanionDifference(name, mismatches = it) }
+            }
+        }
+        if (differences.isEmpty() || this.observed == null) return copy(companionDifferences = emptyList())
+        return copy(
+            companionDifferences = differences,
+            disposition = if (disposition == ExportContractDisposition.REJECTED) disposition else ExportContractDisposition.DEGRADED,
+        )
+    }
+
     fun evaluate(observation: ExportObservation): ExportContractReport {
         val differences = if (observation.valid) mismatchesWith(observation) else emptyList()
         return copy(
@@ -231,7 +258,11 @@ class ExportHistoryStore(
         val observation = runCatching { inspectOutput(output, requested) }
             .onFailure { AppLog.w("ExportHistoryStore", "Couldn't read ${output.name} back for its contract", it) }
             .getOrNull() ?: return this
-        return copy(contract = requested.evaluate(observation))
+        val companions = requested.companionFiles.map { path ->
+            val file = File(path)
+            file.name to file.takeIf { it.isFile }?.let { runCatching { inspectOutput(it, requested) }.getOrNull() }
+        }
+        return copy(contract = requested.evaluate(observation).withCompanions(companions))
     }
 
     private fun write(entries: List<ExportHistoryEntry>) {
@@ -275,6 +306,8 @@ fun buildExportHistoryEntry(
     degradationSummary: String? = null,
     /** The exported range had audible audio, so a video output must carry it. */
     timelineHasAudio: Boolean = false,
+    /** A stems export's files after the first, each read back against the same request. */
+    companionOutputs: List<File> = emptyList(),
 ): ExportHistoryEntry {
     val existingOutput = outputFile?.takeIf { it.isFile && it.length() > 0L }
     return ExportHistoryEntry(
@@ -287,15 +320,15 @@ fun buildExportHistoryEntry(
         outputPath = existingOutput?.absolutePath,
         outputName = existingOutput?.name,
         outputBytes = existingOutput?.length(),
-        codecLabel = if (config.exportAudioOnly || config.exportStemsOnly) {
-            config.audioCodec.label
-        } else {
-            config.codec.label
+        codecLabel = when {
+            config.captureFrameOnly -> config.captureFormat.extension.uppercase(java.util.Locale.ROOT)
+            config.exportAudioOnly || config.exportStemsOnly -> config.audioCodec.label
+            else -> config.codec.label
         },
-        resolutionLabel = if (config.exportAudioOnly || config.exportStemsOnly) {
-            "Audio"
-        } else {
-            config.resolution.label
+        resolutionLabel = when {
+            config.captureFrameOnly -> "Still frame"
+            config.exportAudioOnly || config.exportStemsOnly -> "Audio"
+            else -> config.resolution.label
         },
         frameRate = config.frameRate,
         timelineDurationMs = timelineDurationMs.coerceAtLeast(0L),
@@ -319,7 +352,7 @@ fun buildExportHistoryEntry(
                 fallbackSummary = fallbackSummary,
                 degradationSummary = degradationSummary,
                 timelineHasAudio = timelineHasAudio,
-            )
+            ).copy(companionFiles = companionOutputs.filter { it.isFile }.map { it.absolutePath })
         },
     )
 }
@@ -602,6 +635,14 @@ private fun ExportContractReport.toJson(): JSONObject = JSONObject().apply {
     })
     put("mismatches", JSONArray(mismatches.map { it.name }))
     put("disposition", disposition.name)
+    put("companionFiles", JSONArray(companionFiles))
+    put("companionDifferences", JSONArray(companionDifferences.map { difference ->
+        JSONObject().apply {
+            put("fileName", difference.fileName)
+            putNullable("failure", difference.failure)
+            put("mismatches", JSONArray(difference.mismatches.map { it.name }))
+        }
+    }))
 }
 
 // Anything unreadable comes back as an unverified request, never as an observation.
@@ -646,6 +687,21 @@ private fun exportContractFromJson(json: JSONObject): ExportContractReport? {
         observed = observed,
         mismatches = if (observed != null) mismatches else emptyList(),
         disposition = disposition,
+        companionFiles = json.optJSONArray("companionFiles")?.let { array ->
+            (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+        }.orEmpty(),
+        companionDifferences = json.optJSONArray("companionDifferences")?.takeIf { observed != null }?.let { array ->
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                CompanionDifference(
+                    fileName = item.optString("fileName").takeIf(String::isNotBlank) ?: return@mapNotNull null,
+                    failure = item.optNullableString("failure"),
+                    mismatches = item.optJSONArray("mismatches")?.let { fields ->
+                        (0 until fields.length()).mapNotNull { i -> ExportContractField.entries.firstOrNull { it.name == fields.optString(i) } }
+                    }.orEmpty(),
+                )
+            }
+        }.orEmpty(),
     )
 }
 

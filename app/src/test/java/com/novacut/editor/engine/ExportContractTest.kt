@@ -294,6 +294,70 @@ class ExportContractTest {
     }
 
     @Test
+    fun everyStemIsReadBackAndOneThatDiffersMakesTheRowDifferByName() {
+        val stems = (1..3).map { temp.newFile("mix_stem${it}_Track$it.m4a").apply { writeBytes(ByteArray(64)) } }
+        val config = ExportConfig(exportStemsOnly = true)
+        val entry = buildExportHistoryEntry(
+            projectId = "project",
+            projectName = "Podcast",
+            status = ExportHistoryStatus.COMPLETE,
+            startedAtEpochMs = 100L,
+            finishedAtEpochMs = 200L,
+            outputFile = stems[0],
+            config = config,
+            timelineDurationMs = 10_000L,
+            companionOutputs = stems.drop(1),
+        )
+        val goodAudio = ExportObservation(valid = true, container = "MP4", audioMimeType = config.audioCodec.mimeType, durationMs = 10_000L)
+        val inspected = mutableListOf<String>()
+        val historyFile = temp.root.resolve("history.json")
+        ExportHistoryStore(historyFile, inspectOutput = { file, _ ->
+            inspected += file.name
+            if (file == stems[2]) goodAudio.copy(valid = false, failure = "no audio track") else goodAudio
+        }).append(entry)
+
+        val restored = ExportHistoryStore(historyFile).read().single().contract!!
+        assertEquals(stems.map { it.name }, inspected)
+        assertEquals(ExportContractDisposition.DEGRADED, restored.disposition)
+        assertEquals(listOf(CompanionDifference(stems[2].name, failure = "no audio track")), restored.companionDifferences)
+
+        // All three matching reads as exact.
+        val clean = temp.root.resolve("clean.json")
+        ExportHistoryStore(clean, inspectOutput = { _, _ -> goodAudio }).append(entry)
+        assertEquals(ExportContractDisposition.EXACT, ExportHistoryStore(clean).read().single().contract!!.disposition)
+    }
+
+    @Test
+    fun aStillFrameGetsARowWithItsObservedFormatAndSize() {
+        val png = byteArrayOf(
+            0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+            0, 0, 0x07, 0x80.toByte(), 0, 0, 0x04, 0x38,
+            8, 6, 0, 0, 0,
+        )
+        val frame = temp.newFile("frame_0001.png").apply { writeBytes(png + ByteArray(512)) }
+        val entry = buildExportHistoryEntry(
+            projectId = "project",
+            projectName = "Road Trip",
+            status = ExportHistoryStatus.COMPLETE,
+            startedAtEpochMs = 100L,
+            finishedAtEpochMs = 120L,
+            outputFile = frame,
+            config = ExportConfig(captureFrameOnly = true),
+            timelineDurationMs = 0L,
+        )
+        assertEquals("PNG", entry.codecLabel)
+        assertEquals("Still frame", entry.resolutionLabel)
+
+        val historyFile = temp.root.resolve("history.json")
+        ExportHistoryStore(historyFile, inspectOutput = ::inspectExportOutput).append(entry)
+        val contract = ExportHistoryStore(historyFile).read().single().contract!!
+        assertEquals(ExportOutputKind.IMAGE, contract.kind)
+        assertEquals(ExportObservation(valid = true, container = "PNG", width = 1920, height = 1080), contract.observed)
+        assertEquals(ExportContractDisposition.EXACT, contract.disposition)
+    }
+
+    @Test
     fun runsWithoutAFinishedFileAreNeverMarkedVerified() {
         val output = temp.newFile("partial.mp4").apply { writeBytes(ByteArray(64)) }
         fun run(status: ExportHistoryStatus, file: File?) = buildExportHistoryEntry(

@@ -74,6 +74,18 @@ internal fun ExportContractLines(entry: ExportHistoryEntry) {
             style = MaterialTheme.typography.bodySmall,
         )
     }
+    // A stems export names each later stem that came out unreadable or different.
+    contract.companionDifferences.forEach { difference ->
+        Text(
+            text = stringResource(
+                R.string.export_contract_companion,
+                difference.fileName,
+                difference.failure ?: difference.mismatches.map { fieldLabel(it) }.joinToString(", "),
+            ),
+            color = if (difference.failure != null) ClearCutAccents.Red else ClearCutAccents.Yellow,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
     if (disposition == ExportContractDisposition.DEGRADED && contract.fallbackSummary != null) {
         Text(
             text = stringResource(R.string.export_contract_fallback_also),
