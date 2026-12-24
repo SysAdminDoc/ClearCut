@@ -469,13 +469,13 @@
     "mediapipe": {
       "coordinate": "com.google.mediapipe:tasks-vision",
       "pinnedVersion": "1.0.0",
-      "latestStable": "1.5.0",
+      "latestStable": "1.2.3",
       "source": "https://github.com/google-ai-edge/mediapipe/releases",
       "metadataSource": "https://dl.google.com/dl/android/maven2/com/google/mediapipe/tasks-vision/maven-metadata.xml",
       "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "The catalog pin 1.0.0 is below the 1.5.0 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
-      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency mediapipe --version 1.5.0` and retain the new pin only after the local compatibility probe passes.",
+      "reason": "The catalog pin 1.0.0 is below 1.2.3, the newest stable release under the 1.3.0 ceiling. MediaPipe 1.3.0 raised the library's minSdk from 24 to 28, and ClearCut supports API 26. No compatibility probe has approved 1.2.3 yet.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency mediapipe --version 1.2.3` and retain the new pin only after the local compatibility probe passes. Releases from 1.3.0 up wait for minSdk 28.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "1.0.0",
@@ -485,9 +485,15 @@
       },
       "candidateDecision": {
         "action": "hold",
-        "candidateVersion": "1.5.0",
+        "candidateVersion": "1.2.3",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency mediapipe --version 1.5.0"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency mediapipe --version 1.2.3"
+      },
+      "ceiling": {
+        "below": "1.3.0",
+        "untilMinSdk": 28,
+        "reason": "MediaPipe 1.3.0 raised the library's minSdk from 24 to 28, and ClearCut supports API 26.",
+        "source": "https://github.com/google-ai-edge/mediapipe/releases/tag/v1.3.0"
       }
     },
     "protobufJavalite": {

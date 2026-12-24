@@ -35,6 +35,37 @@ REVIEW_HORIZON_DAYS = 30
 # Keys pinned outside libs.versions.toml, with the file that holds the pin.
 NON_CATALOG_KEYS = {"gradleWrapper"}
 
+APP_BUILD = ROOT / "app" / "build.gradle.kts"
+
+# Releases from "below" up need something the app doesn't have, so a refresh never
+# offers them while the app's minSdk is under "untilMinSdk".
+VERSION_CEILINGS: dict[str, dict[str, Any]] = {
+    "mediapipe": {
+        "below": "1.3.0",
+        "untilMinSdk": 28,
+        "reason": "MediaPipe 1.3.0 raised the library's minSdk from 24 to 28, and ClearCut supports API 26.",
+        "source": "https://github.com/google-ai-edge/mediapipe/releases/tag/v1.3.0",
+    },
+}
+
+
+def version_tuple(value: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in value.split("."))
+
+
+def app_min_sdk() -> int:
+    match = re.search(r"\bminSdk\s*=\s*(\d+)", APP_BUILD.read_text(encoding="utf-8"))
+    if not match:
+        raise RuntimeError(f"No minSdk in {APP_BUILD}")
+    return int(match.group(1))
+
+
+def active_ceiling(key: str) -> dict[str, Any] | None:
+    ceiling = VERSION_CEILINGS.get(key)
+    if ceiling is None or app_min_sdk() >= ceiling["untilMinSdk"]:
+        return None
+    return ceiling
+
 SOURCE_SPECS: dict[str, dict[str, str]] = {
     "gradleWrapper": {
         "coordinate": "gradle/wrapper/gradle-wrapper.properties",
@@ -239,7 +270,7 @@ def stable_versions(metadata_url: str) -> list[str]:
         raise RuntimeError(f"Could not read authoritative metadata {metadata_url}: {exc}") from exc
     if not values:
         raise RuntimeError(f"Authoritative metadata has no stable versions: {metadata_url}")
-    return sorted(values, key=lambda value: tuple(int(part) for part in value.split(".")))
+    return sorted(values, key=version_tuple)
 
 
 def load_previous() -> dict[str, Any]:
@@ -281,6 +312,15 @@ def default_hold(key: str, pinned: str, latest: str) -> tuple[str, str]:
         unblock = (
             f"Move MediaPipe's generated-code floor first, then run `{command}` and the protobuf/MediaPipe "
             "fixtures before changing this pin."
+        )
+    elif (ceiling := active_ceiling(key)) is not None:
+        reason = (
+            f"The catalog pin {pinned} is below {latest}, the newest stable release under the "
+            f"{ceiling['below']} ceiling. {ceiling['reason']} No compatibility probe has approved {latest} yet."
+        )
+        unblock = (
+            f"Run `{command}` and retain the new pin only after the local compatibility probe passes. Releases from "
+            f"{ceiling['below']} up wait for minSdk {ceiling['untilMinSdk']}."
         )
     else:
         reason = (
@@ -333,7 +373,13 @@ def refresh(reviewed_on: str) -> dict[str, Any]:
     dependencies: dict[str, Any] = {}
     for key, spec in SOURCE_SPECS.items():
         pinned = catalog[key]
-        latest = stable_versions(spec["metadataSource"])[-1]
+        versions = stable_versions(spec["metadataSource"])
+        ceiling = active_ceiling(key)
+        if ceiling is not None:
+            versions = [v for v in versions if version_tuple(v) < version_tuple(ceiling["below"])]
+            if not versions:
+                raise RuntimeError(f"{key} has no stable version below its ceiling {ceiling['below']}")
+        latest = versions[-1]
         state = state_for(key, pinned, latest)
         old = previous_dependencies.get(key, {})
         old_probe = old.get("compatibilityProbe", {})
@@ -380,6 +426,13 @@ def refresh(reviewed_on: str) -> dict[str, Any]:
             "compatibilityProbe": probe,
             "candidateDecision": candidate_decision(key, pinned, latest, state),
         }
+        if ceiling is not None:
+            entry["ceiling"] = {
+                "below": ceiling["below"],
+                "untilMinSdk": ceiling["untilMinSdk"],
+                "reason": ceiling["reason"],
+                "source": ceiling["source"],
+            }
         if "latestCoordinate" in spec:
             entry["latestCoordinate"] = spec["latestCoordinate"]
         if key in LINT_SENSITIVE:
