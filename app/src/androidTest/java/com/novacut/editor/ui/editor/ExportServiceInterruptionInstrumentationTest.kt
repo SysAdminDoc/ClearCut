@@ -226,7 +226,8 @@ class ExportServiceInterruptionInstrumentationTest {
             export = state.value.export.copy(config = state.value.exportConfig.copy(forceConstantFrameRate = true)),
         )
         val outputDir = File(workDir, "out").apply { mkdirs() }
-        fun ffmpegRunning() = FFmpegKit.listSessions().any { it.state == SessionState.RUNNING }
+        // AbstractSession's protected field shadows the getter for Kotlin property access.
+        fun ffmpegRunning() = FFmpegKit.listSessions().any { it.getState() == SessionState.RUNNING }
 
         instrumentation.runOnMainSync {
             delegate.startExport(outputDir = outputDir, preferredOutputName = "cfr-interrupted")
