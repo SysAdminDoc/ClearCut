@@ -146,6 +146,9 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        // Pin the forked test JVM so the full suite doesn't depend on Gradle's 512 MB
+        // default or on how much memory other builds leave free.
+        unitTests.all { it.maxHeapSize = "1536m" }
         managedDevices {
             localDevices {
                 create("clearCutApi37") {
