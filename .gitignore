@@ -62,7 +62,5 @@ CONTINUATION_PROMPT.md
 __pycache__/
 *.bak
 
-# Build and emulator logs carry local paths
-work/*.log
-work/*.txt
-work/**/build.log
+# Local scratch: device captures, UI dumps, build logs and probe builds
+work/
