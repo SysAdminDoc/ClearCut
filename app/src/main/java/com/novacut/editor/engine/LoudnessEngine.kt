@@ -10,8 +10,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.tan
 
 /**
@@ -126,6 +129,72 @@ internal object LoudnessMeter {
     private const val SURROUND_WEIGHT = 1.41
     private const val MIN_SAMPLE_RATE = 8_000
     private const val MAX_SAMPLE_RATE = 192_000
+    private const val OVERSAMPLE_BELOW_RATE = 32_000
+    private const val OVERSAMPLE_TARGET_RATE = 44_100
+    private const val INTERPOLATOR_TAPS = 48
+    private const val INTERPOLATOR_KAISER_BETA = 8.0
+
+    /**
+     * Integer-factor windowed-sinc (Kaiser) interpolator with one history per channel. With 48
+     * input taps the passband reaches about 90% of the source's Nyquist, past where speech
+     * loudness lives, and each phase's taps sum to one so a steady level passes unchanged.
+     */
+    private class Upsampler(rate: Int, channels: Int) {
+        val factor = ceil(OVERSAMPLE_TARGET_RATE.toDouble() / rate).toInt()
+        private val taps = Array(factor) { DoubleArray(INTERPOLATOR_TAPS) }
+        private val history = Array(channels) { DoubleArray(INTERPOLATOR_TAPS) }
+        private val cursor = IntArray(channels)
+
+        init {
+            val length = INTERPOLATOR_TAPS * factor
+            val center = (length - 1) / 2.0
+            val windowNorm = besselI0(INTERPOLATOR_KAISER_BETA)
+            for (phase in 0 until factor) {
+                var sum = 0.0
+                for (j in 0 until INTERPOLATOR_TAPS) {
+                    val offset = j * factor + phase - center
+                    val t = offset / factor
+                    val sinc = if (abs(t) < 1e-12) 1.0 else sin(PI * t) / (PI * t)
+                    val r = offset / center
+                    val window = besselI0(INTERPOLATOR_KAISER_BETA * sqrt((1.0 - r * r).coerceAtLeast(0.0))) / windowNorm
+                    taps[phase][j] = sinc * window
+                    sum += taps[phase][j]
+                }
+                for (j in 0 until INTERPOLATOR_TAPS) taps[phase][j] /= sum
+            }
+        }
+
+        fun push(channel: Int, x: Double) {
+            history[channel][cursor[channel]] = x
+            cursor[channel] = (cursor[channel] + 1) % INTERPOLATOR_TAPS
+        }
+
+        /** Output [phase] of the newest input's interval, reading the newest sample first. */
+        fun sample(channel: Int, phase: Int): Double {
+            val coefficients = taps[phase]
+            val samples = history[channel]
+            var index = cursor[channel]
+            var y = 0.0
+            for (j in 0 until INTERPOLATOR_TAPS) {
+                index = if (index == 0) INTERPOLATOR_TAPS - 1 else index - 1
+                y += coefficients[j] * samples[index]
+            }
+            return y
+        }
+
+        private fun besselI0(x: Double): Double {
+            var sum = 1.0
+            var term = 1.0
+            var k = 1
+            while (term > 1e-12 * sum) {
+                val half = x / (2.0 * k)
+                term *= half * half
+                sum += term
+                k++
+            }
+            return sum
+        }
+    }
 
     /** One second-order section with a0 normalized to 1. */
     class Biquad(val b0: Double, val b1: Double, val b2: Double, val a1: Double, val a2: Double)
@@ -178,11 +247,27 @@ internal object LoudnessMeter {
         val channels = channelCount.coerceAtLeast(1)
         val rate = sampleRate.coerceIn(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE)
         val frames = pcm.size / channels
-        val (shelf, highPass) = kWeighting(rate)
+        // Below 32 kHz the bilinear transform squeezes the shelf toward Nyquist and a 3 kHz
+        // tone reads up to 0.4 LU off, so low-rate audio is upsampled and weighted at 44.1 kHz
+        // or above. Interpolation keeps signal power, so the block powers stay comparable.
+        val upsampler = if (rate < OVERSAMPLE_BELOW_RATE) Upsampler(rate, channels) else null
+        val factor = upsampler?.factor ?: 1
+        val (shelf, highPass) = kWeighting(rate * factor)
         val weights = channelWeights(channels)
         // Per channel: shelf z1, z2, then high-pass z1, z2 (transposed direct form II).
         val state = DoubleArray(channels * 4)
         val truePeak = TruePeakMeter(channels)
+
+        fun weighted(channel: Int, x: Double): Double {
+            val z = channel * 4
+            val shelved = shelf.b0 * x + state[z]
+            state[z] = shelf.b1 * x - shelf.a1 * shelved + state[z + 1]
+            state[z + 1] = shelf.b2 * x - shelf.a2 * shelved
+            val y = highPass.b0 * shelved + state[z + 2]
+            state[z + 2] = highPass.b1 * shelved - highPass.a1 * y + state[z + 3]
+            state[z + 3] = highPass.b2 * shelved - highPass.a2 * y
+            return y * y
+        }
 
         val segmentFrames = rate / 10
         val segments = DoubleArray(frames / segmentFrames)
@@ -197,18 +282,18 @@ internal object LoudnessMeter {
                     truePeak.add(channel, x)
                     val weight = weights[channel]
                     if (weight == 0.0) continue
-                    val z = channel * 4
-                    val shelved = shelf.b0 * x + state[z]
-                    state[z] = shelf.b1 * x - shelf.a1 * shelved + state[z + 1]
-                    state[z + 1] = shelf.b2 * x - shelf.a2 * shelved
-                    val y = highPass.b0 * shelved + state[z + 2]
-                    state[z + 2] = highPass.b1 * shelved - highPass.a1 * y + state[z + 3]
-                    state[z + 3] = highPass.b2 * shelved - highPass.a2 * y
-                    sum += weight * y * y
+                    sum += if (upsampler == null) {
+                        weight * weighted(channel, x)
+                    } else {
+                        upsampler.push(channel, x)
+                        var power = 0.0
+                        for (phase in 0 until factor) power += weighted(channel, upsampler.sample(channel, phase))
+                        weight * power
+                    }
                 }
                 frame++
             }
-            segments[segment] = sum / segmentFrames
+            segments[segment] = sum / (segmentFrames * factor)
         }
         // The tail shorter than one segment can't fill a block, but its peaks count.
         while (frame < frames) {

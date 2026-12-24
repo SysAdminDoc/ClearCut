@@ -111,6 +111,18 @@ class LoudnessMeterTest {
     }
 
     @Test
+    fun voiceMemoRatesReadLikeTheSameToneAt48kHz() {
+        // Filtered at their own rate, 8 to 16 kHz recordings read 0.15 to 0.42 LU off at 3 kHz.
+        for (frequency in listOf(1_000.0, 3_000.0)) {
+            val at48k = integrated(tone(-23.0 to 10.0, frequency = frequency), sampleRate = 48_000)
+            for (rate in listOf(8_000, 11_025, 16_000)) {
+                val reading = integrated(tone(-23.0 to 10.0, frequency = frequency, sampleRate = rate), sampleRate = rate)
+                assertEquals("$frequency Hz at $rate Hz", at48k, reading, 0.1)
+            }
+        }
+    }
+
+    @Test
     fun surroundChannelsWeighMoreAndLfeNotAtAll() {
         val lfeOnly = tone(-20.0 to 10.0, channels = 6, activeChannel = 3)
         val leftSurroundOnly = tone(-23.0 to 10.0, channels = 6, activeChannel = 4)
