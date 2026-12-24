@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The crash report you save from the projects screen never includes a memory dump now. With `Include the last memory dump` on, that ZIP used to carry the raw dump with nothing on screen saying so, and people attach it to public issues. The switch still applies to the diagnostic export in Settings, and its description says so.
 - Diagnostic reports on Android 17 now say what each system profile holds. Every anomaly profile used to be filed as a memory-limit heap dump, so a binder profile could land in the report's `memory-dump/` folder under the wrong name and push out the real heap dump. Only heap dumps go in that folder now, and the newest of each kind is kept.
 - Picking several files that ClearCut can't read no longer leaves their copies on the phone. The copies used to stay in app storage until you deleted a project. Cancelling a batch also cleans up the small info file it wrote for media that was already in the app.
 - Leaving the editor now pauses the preview. Pressing Home or switching apps used to leave it playing in the background, still decoding and, before Android 17, still audible. A voiceover in progress stops and keeps what it recorded, and a TTS preview stops too.

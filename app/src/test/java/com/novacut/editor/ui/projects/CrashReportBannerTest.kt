@@ -14,9 +14,20 @@ import com.novacut.editor.ClearCutApp
 import com.novacut.editor.MainActivity
 import com.novacut.editor.engine.CrashRecordStore
 import com.novacut.editor.engine.DiagnosticExportEngine
+import com.novacut.editor.engine.HeapDumpResult
+import com.novacut.editor.engine.ProcessExitRecorder
+import com.novacut.editor.engine.SettingsRepository
+import com.novacut.editor.engine.SettingsResetReportStore
+import com.novacut.editor.engine.createClearCutSettingsDataStore
 import com.novacut.editor.ui.ClearCutTestTags
 import java.io.File
 import java.util.zip.ZipFile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -54,6 +65,22 @@ class CrashReportBannerTest {
                 "v3.81.0",
                 crashedAt,
             )
+            // A memory dump on disk with the switch on, which the crash report must still leave out.
+            val dump = File(context.filesDir, "profiling/oom.hprof").apply {
+                parentFile?.mkdirs()
+                writeText("heap dump")
+            }
+            (context as ClearCutApp).processExitRecorder.recordHeapDump(
+                HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_OOM, 0, null, dump.path),
+            )
+            // The app hasn't opened its settings yet; write the switch and close this store first.
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val resetReports = SettingsResetReportStore(context)
+            runBlocking {
+                SettingsRepository(createClearCutSettingsDataStore(context, resetReports, scope), resetReports)
+                    .updateIncludeDiagnosticHeapDump(true)
+                scope.coroutineContext[Job]!!.cancelAndJoin()
+            }
         }
     }
 
@@ -95,6 +122,7 @@ class CrashReportBannerTest {
         ZipFile(target).use { zip ->
             val names = zip.entries().toList().map { it.name }
             assertTrue(names.toString(), CrashRecordStore.CRASH_BUNDLE_ENTRY in names)
+            assertTrue("The crash report never carries a memory dump: $names", names.none { it.startsWith("memory-dump/") })
             val issueBody = zip.getInputStream(zip.getEntry(DiagnosticExportEngine.ISSUE_BODY_ENTRY)).reader().readText()
             assertTrue(issueBody, issueBody.contains("(java.lang.IllegalStateException)"))
             assertTrue(issueBody, issueBody.contains("- ABI: "))

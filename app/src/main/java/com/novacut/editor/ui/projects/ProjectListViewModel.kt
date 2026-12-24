@@ -1268,7 +1268,7 @@ class ProjectListViewModel @Inject constructor(
             }
             _crashReportSaving.value = true
             try {
-                val bundle = diagnosticBundleBuilder.build(issueBody = crashReportIssueBody(notice))
+                val bundle = diagnosticBundleBuilder.build(issueBody = crashReportIssueBody(notice), allowHeapDump = false)
                 withContext(Dispatchers.IO) {
                     val output = appContext.contentResolver.openOutputStream(target)
                         ?: throw java.io.IOException("No output stream for the crash report")

@@ -36,7 +36,11 @@ class DiagnosticBundleBuilder @Inject constructor(
         val timelineShapeIncluded: Boolean,
     )
 
-    suspend fun build(issueBody: String? = null): Bundle {
+    /**
+     * [allowHeapDump] false keeps the memory dump out whatever the setting says. The crash
+     * report passes false: people attach that ZIP to public issues, and a dump can't be redacted.
+     */
+    suspend fun build(issueBody: String? = null, allowHeapDump: Boolean = true): Bundle {
         val modelRegistry = withContext(Dispatchers.IO) {
             val whisperBytes = whisperEngine.getModelSizeBytes()
             val segmentationBytes = segmentationEngine.getModelSizeBytes()
@@ -65,7 +69,7 @@ class DiagnosticBundleBuilder @Inject constructor(
             permissionSnapshots = DiagnosticExportEngine.collectRuntimePermissionSnapshots(appContext),
             includeRawExportErrorText = settings.includeDiagnosticRawErrorText,
             issueBody = issueBody,
-            includeHeapDump = settings.includeDiagnosticHeapDump,
+            includeHeapDump = allowHeapDump && settings.includeDiagnosticHeapDump,
         )
         return Bundle(
             file = file,
