@@ -2777,6 +2777,9 @@ class VideoEngine @Inject constructor(
                         activeExportOutputFile = null
                         runCatching { outputFile.delete() }
                         runCatching { resumeFromFile?.delete() }
+                        // Without this the poll loop sees ERROR and reports the same
+                        // failure a second time as a bare Exception.
+                        terminalReached = true
                         onError(IllegalStateException("Empty output file"))
                         return
                     }
@@ -2834,6 +2837,7 @@ class VideoEngine @Inject constructor(
                         activeExportOutputFile = null
                         runCatching { outputFile.delete() }
                         runCatching { resumeFromFile?.delete() }
+                        terminalReached = true
                         onError(ExportVerificationException(verification))
                         return
                     }

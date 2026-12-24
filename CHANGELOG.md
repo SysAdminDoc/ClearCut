@@ -5,6 +5,7 @@
 - Export history no longer calls a file a match when its sound or frame rate went missing. A video exported from a timeline you could hear now reads "differs" if the file came out silent, with the audio line showing "no audio". A frame rate the check can't read counts as a difference too. And a file made with a fallback encoder that also came out different now says it differs, with a second line noting the fallback, instead of passing as a plain fallback.
 - Picking a different mask while dragging a mask handle now closes that drag as its own undo step and saves it. The drag used to stay open, so mask edits after it recorded no undo step and weren't saved until the next handle drag.
 - Vertical exports no longer fail their own final check. Media3 writes a 9:16 video as a landscape picture with a rotation flag, and the check compared the stored sides with the size you asked for, so a fine 1080x1920 file was thrown out as 1920x1080. It now reads the size the way a player shows it.
+- A failed export reports its error once. The export loop saw the failed state after the error had already been reported and reported it again as a bare Exception, which is what ended up in the copied report.
 
 ## v3.82.0
 
