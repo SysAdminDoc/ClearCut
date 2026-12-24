@@ -4,6 +4,14 @@ import android.net.Uri
 import androidx.compose.runtime.Immutable
 import java.util.UUID
 
+/**
+ * The export rate an opened project starts at: its own timeline rate, so a 25 fps
+ * edit doesn't render at the Settings default. Before the project has loaded
+ * ([project] null) the Settings default stands in.
+ */
+fun initialExportFrameRate(project: Project?, settingsDefault: Int): Int =
+    project?.timelineTimebase?.nominalFramesPerSecond?.coerceIn(1, 120) ?: settingsDefault
+
 @Immutable
 data class ExportConfig(
     val resolution: Resolution = Resolution.FHD_1080P,

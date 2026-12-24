@@ -760,7 +760,7 @@ fun ExportSheet(
                 value = stringResource(R.string.export_fps_value, config.frameRate),
                 accent = ClearCutAccents.Mauve,
                 onClick = {
-                    val options = listOf(24, 30, 60)
+                    val options = TimelineTimebase.FRAME_RATE_CHOICES
                     val next = options[(options.indexOf(config.frameRate).coerceAtLeast(0) + 1) % options.size]
                     onConfigChanged(config.copy(frameRate = next, platformPreset = null))
                 }
@@ -1296,7 +1296,7 @@ fun ExportSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf(24, 30, 60).forEach { frameRate ->
+                        TimelineTimebase.FRAME_RATE_CHOICES.forEach { frameRate ->
                             FilterChip(
                                 onClick = { onConfigChanged(config.copy(frameRate = frameRate)) },
                                 label = { Text(stringResource(R.string.export_fps_value, frameRate), style = MaterialTheme.typography.labelMedium) },

@@ -661,7 +661,7 @@
     <string name="settings_default_resolution">Default Resolution</string>
     <string name="settings_default_resolution_description">Used for fresh renders until you override it.</string>
     <string name="settings_default_frame_rate">Default Frame Rate</string>
-    <string name="settings_default_frame_rate_description">Sets the playback cadence for new deliveries.</string>
+    <string name="settings_default_frame_rate_description">Timeline frame rate for new projects. Exports start at the same rate.</string>
     <string name="settings_default_aspect_ratio">Default Aspect Ratio</string>
     <string name="settings_default_aspect_ratio_description">Applied when you start a new project or template.</string>
     <string name="settings_default_codec">Default Codec</string>

@@ -73,6 +73,9 @@ data class TimelineTimebase(
         (numerator + denominator / 2L) / denominator
 
     companion object {
+        /** Whole rates offered for new timelines and exports: film, PAL (25/50) and NTSC-style 30/60. */
+        val FRAME_RATE_CHOICES: List<Int> = listOf(24, 25, 30, 50, 60)
+
         val NTSC_23_976 = TimelineTimebase(24_000, 1_001)
         val NTSC_29_97 = TimelineTimebase(30_000, 1_001)
         val NTSC_59_94 = TimelineTimebase(60_000, 1_001)

@@ -67,6 +67,48 @@ class TimelineTimebaseTest {
     }
 
     @Test
+    fun `a 25 fps project steps 40 ms per frame and its timecode counts frames 0 to 24`() {
+        // Issue #56: PAL timelines.
+        val timebase = Project(frameRate = 25).timelineTimebase
+
+        assertEquals("25 fps", timebase.frameRateLabel)
+        assertEquals(40L, timebase.timeMsAt(1L))
+        assertEquals(1_000L, timebase.timeMsAt(25L))
+        assertEquals(40L, timebase.snapMs(55L))
+        assertEquals(80L, timebase.addFrames(40L, 1L))
+        assertEquals("00:00:00:24", timebase.formatTimecode(960L))
+        assertEquals("00:00:01:00", timebase.formatTimecode(1_000L))
+    }
+
+    @Test
+    fun `a 50 fps project steps 20 ms per frame`() {
+        val timebase = Project(frameRate = 50).timelineTimebase
+
+        assertEquals(20L, timebase.timeMsAt(1L))
+        assertEquals(49L, timebase.frameIndexAtOrBefore(999L))
+        assertEquals("00:00:00:49", timebase.formatTimecode(980L))
+    }
+
+    @Test
+    fun `new projects and exports can be 25 or 50 fps`() {
+        assertTrue(25 in TimelineTimebase.FRAME_RATE_CHOICES)
+        assertTrue(50 in TimelineTimebase.FRAME_RATE_CHOICES)
+        assertEquals(TimelineTimebase.FRAME_RATE_CHOICES.sorted(), TimelineTimebase.FRAME_RATE_CHOICES)
+    }
+
+    @Test
+    fun `an opened project exports at its own timeline rate`() {
+        assertEquals(25, initialExportFrameRate(Project(frameRate = 25), settingsDefault = 30))
+        assertEquals(50, initialExportFrameRate(Project(frameRate = 50), settingsDefault = 30))
+        assertEquals(
+            30,
+            initialExportFrameRate(Project(frameRateNumerator = 30_000, frameRateDenominator = 1_001), settingsDefault = 24),
+        )
+        // Not loaded yet: the Settings default stands in until it is.
+        assertEquals(24, initialExportFrameRate(null, settingsDefault = 24))
+    }
+
+    @Test
     fun `frame indexes match exact rational math at every rounding`() {
         val timebases = listOf(
             TimelineTimebase.NTSC_23_976,

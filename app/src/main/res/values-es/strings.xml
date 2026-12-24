@@ -638,7 +638,7 @@
     <string name="settings_default_resolution">Resolución predeterminada</string>
     <string name="settings_default_resolution_description">Se utiliza para renderizados nuevos hasta que lo anule.</string>
     <string name="settings_default_frame_rate">Velocidad de fotogramas predeterminada</string>
-    <string name="settings_default_frame_rate_description">Establece la cadencia de reproducción para nuevas entregas.</string>
+    <string name="settings_default_frame_rate_description">Velocidad de fotogramas de la línea de tiempo en proyectos nuevos. La exportación empieza con la misma.</string>
     <string name="settings_default_aspect_ratio">Relación de aspecto predeterminada</string>
     <string name="settings_default_aspect_ratio_description">Se aplica cuando inicias un nuevo proyecto o plantilla.</string>
     <string name="settings_default_codec">Códec predeterminado</string>

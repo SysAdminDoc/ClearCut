@@ -218,8 +218,8 @@ fun SettingsScreen(
                 label = stringResource(R.string.settings_default_frame_rate),
                 description = stringResource(R.string.settings_default_frame_rate_description),
                 value = "${settings.defaultFrameRate}fps",
-                options = listOf("24fps", "30fps", "60fps"),
-                onSelected = { idx -> viewModel.setFrameRate(listOf(24, 30, 60)[idx]) }
+                options = TimelineTimebase.FRAME_RATE_CHOICES.map { "${it}fps" },
+                onSelected = { idx -> viewModel.setFrameRate(TimelineTimebase.FRAME_RATE_CHOICES[idx]) }
             )
             SettingsDropdown(
                 icon = Icons.Default.CropSquare,

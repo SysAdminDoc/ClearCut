@@ -728,6 +728,8 @@ class EditorViewModel @Inject constructor(
     private var recoveryOpenComplete = false
     private var autoSaveBlockedByRecovery = false
     private var recoveryCommitInProgress = false
+    /** Set once the opened project has loaded; its timeline rate seeds the export rate. */
+    private var openedProject: Project? = null
     private var latestSettings: AppSettings? = null
     private var lastAutoSaveRunning: Boolean? = null
     private var lastAutoSaveIntervalSec: Int? = null
@@ -1058,7 +1060,16 @@ class EditorViewModel @Inject constructor(
                 return@launch
             }
             openResult.project?.let { project ->
-                _state.update { it.copy(project = project) }
+                openedProject = project
+                _state.update { s ->
+                    s.copy(project = project).copyExport { export ->
+                        export.copy(
+                            config = s.exportConfig.copy(
+                                frameRate = initialExportFrameRate(project, s.exportConfig.frameRate)
+                            )
+                        )
+                    }
+                }
             }
 
             // Restore auto-save AFTER Room load to avoid race condition.
@@ -1196,7 +1207,9 @@ class EditorViewModel @Inject constructor(
                             export.copy(
                                 config = s.exportConfig.copy(
                                     resolution = settings.defaultResolution,
-                                    frameRate = settings.defaultFrameRate,
+                                    // Whichever of this and the project load runs second
+                                    // must not undo the project's own rate.
+                                    frameRate = initialExportFrameRate(openedProject, settings.defaultFrameRate),
                                     quality = quality,
                                     codec = videoCodecForSetting(settings.defaultCodec)
                                 )
