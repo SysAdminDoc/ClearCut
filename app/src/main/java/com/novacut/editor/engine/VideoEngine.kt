@@ -1828,6 +1828,7 @@ class VideoEngine @Inject constructor(
                 hasMultipleVideoSequences = visualTrackSequences.size > 1,
                 hdrMode = colorPlan.hdrMode,
                 compositorLayers = visualTrackSequences.map { it.compositorLayer },
+                pinOutputSize = !trimOptimizationEnabled,
             )
         )
 

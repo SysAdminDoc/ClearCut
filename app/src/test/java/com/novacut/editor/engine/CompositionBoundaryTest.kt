@@ -2,6 +2,8 @@ package com.novacut.editor.engine
 
 import android.net.FakeUri
 import androidx.media3.common.C
+import androidx.media3.common.util.Size
+import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItemSequence
 import com.novacut.editor.model.Clip
@@ -50,6 +52,26 @@ class CompositionBoundaryTest {
         assertEquals(1, composition.sequences.size)
         assertFalse(composition.transmuxAudio)
         assertTrue(composition.sequences.single() === sequence)
+    }
+
+    @Test
+    fun aSingleTrackExportThatOpensOnAGapKeepsTheTargetSize() {
+        val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO))
+            .addGap(1_000L)
+            .build()
+        val request = CompositionBuildRequest(
+            sequences = listOf(sequence),
+            hasAudioTracks = false,
+            hasEmbeddedVisualAudio = false,
+            targetWidth = 852,
+            targetHeight = 480,
+            pinOutputSize = true,
+        )
+
+        val pinned = CompositionBuilder.build(request).effects.videoEffects.single() as Presentation
+        // Media3's gap filler is a 16x16 frame; the encoder must still see the target size.
+        assertEquals(Size(852, 480), pinned.configure(16, 16))
+        assertTrue(CompositionBuilder.build(request.copy(pinOutputSize = false)).effects.videoEffects.isEmpty())
     }
 
     @Test

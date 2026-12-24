@@ -2,8 +2,10 @@ package com.novacut.editor.engine
 
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
 
 @UnstableApi
 internal data class CompositionBuildRequest(
@@ -17,6 +19,12 @@ internal data class CompositionBuildRequest(
     val hdrMode: ColorHdrMode? = null,
     val compositorLayers: List<ClearCutCompositorLayer> = emptyList(),
     val allowAudioTransmux: Boolean = true,
+    /**
+     * Export only. One video sequence has no compositor, so Media3 sizes the encoder
+     * from the first frame it sees. A timeline that opens on a gap hands it a 16x16
+     * blank frame and the whole export came out 128 pixels wide.
+     */
+    val pinOutputSize: Boolean = false,
 )
 
 /** The only owner of Media3 composition assembly shared by preview and export. */
@@ -34,6 +42,19 @@ internal object CompositionBuilder {
                     outputWidth = request.targetWidth,
                     outputHeight = request.targetHeight,
                     layers = request.compositorLayers,
+                )
+            )
+        } else if (request.pinOutputSize && request.targetWidth > 0 && request.targetHeight > 0) {
+            builder.setEffects(
+                Effects(
+                    /* audioProcessors= */ emptyList(),
+                    listOf(
+                        Presentation.createForWidthAndHeight(
+                            request.targetWidth,
+                            request.targetHeight,
+                            Presentation.LAYOUT_SCALE_TO_FIT,
+                        )
+                    ),
                 )
             )
         }

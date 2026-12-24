@@ -6,6 +6,7 @@
 - Picking a different mask while dragging a mask handle now closes that drag as its own undo step and saves it. The drag used to stay open, so mask edits after it recorded no undo step and weren't saved until the next handle drag.
 - Vertical exports no longer fail their own final check. Media3 writes a 9:16 video as a landscape picture with a rotation flag, and the check compared the stored sides with the size you asked for, so a fine 1080x1920 file was thrown out as 1920x1080. It now reads the size the way a player shows it.
 - A failed export reports its error once. The export loop saw the failed state after the error had already been reported and reported it again as a bare Exception, which is what ended up in the copied report.
+- A timeline that starts with a gap exports at the size you picked. Media3 fills the gap with tiny blank frames and sized the encoder from the first one, so the whole export came out 128 pixels wide.
 
 ## v3.82.0
 
