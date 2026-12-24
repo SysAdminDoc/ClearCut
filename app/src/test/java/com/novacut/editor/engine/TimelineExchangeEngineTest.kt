@@ -730,6 +730,41 @@ class TimelineExchangeEngineTest {
     }
 
     @Test
+    fun edlMarksAReversedClipWithANegativeM2RateAndReadsItBack() {
+        val forward = clip("forward", "file:///Beach.mp4", 2_000L)
+        val reversed = clip("reversed", "file:///Waves.mp4", 4_000L, timelineStartMs = 2_000L, isReversed = true)
+            .copy(trimStartMs = 1_000L, trimEndMs = 3_000L)
+        val tracks = listOf(Track(type = TrackType.VIDEO, index = 0, clips = listOf(forward, reversed)))
+
+        val edl = engine.exportToEdl(tracks, "Reverse", TimelineTimebase(24))
+
+        // The negative rate starts on the last frame of the range, one before the source out.
+        val expected = listOf(
+            "TITLE: Reverse",
+            "FCM: NON-DROP FRAME",
+            "",
+            "001  BEACH    V     C        00:00:00:00 00:00:02:00 00:00:00:00 00:00:02:00",
+            "* FROM CLIP NAME: Beach.mp4",
+            "",
+            "002  WAVES    V     C        00:00:01:00 00:00:03:00 00:00:02:00 00:00:04:00",
+            "M2   WAVES" + " ".repeat(9) + "-024.0" + " ".repeat(16) + "00:00:02:23",
+            "* FROM CLIP NAME: Waves.mp4",
+            "",
+        ).joinToString("\n", postfix = "\n")
+        assertEquals(expected, edl)
+        assertTrue(
+            TimelineExchangeValidator()
+                .validateExport(TimelineExchangeEngine.TimelineExchangeFormat.EDL_CMX3600, tracks, emptyList(), frameRate = 24)
+                .issues.none { it.message.startsWith("Reverse playback") }
+        )
+
+        val imported = engine.importFromEdl(edl, TimelineTimebase(24), ::testUri).tracks.single().clips
+        assertEquals(listOf(false, true), imported.map { it.isReversed })
+        assertEquals(listOf(1f, 1f), imported.map { it.speed })
+        assertEquals(1_000L to 3_000L, imported[1].trimStartMs to imported[1].trimEndMs)
+    }
+
+    @Test
     fun edlExportPicksTheFrameCodeModeFromTheTimebase() {
         val at5994 = engine.exportToEdl(conformTracks(), "Rates", TimelineTimebase.NTSC_59_94)
         assertTrue(at5994.lines().contains("FCM: DROP FRAME"))

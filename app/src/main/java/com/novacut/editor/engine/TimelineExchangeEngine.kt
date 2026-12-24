@@ -1260,7 +1260,7 @@ class TimelineExchangeEngine @Inject constructor(
         var fcmDropFrame = false
         val dropFrameTimebase = edlDropFrameTimebase(edl, timebase)
         val eventPattern = EDL_EVENT_LINE
-        val speedPattern = Regex("^\\s*M2\\s+\\S+\\s+([0-9]+(?:\\.[0-9]+)?)")
+        val speedPattern = Regex("^\\s*M2\\s+\\S+\\s+(-?[0-9]+(?:\\.[0-9]+)?)")
         val fcmPattern = Regex("^\\s*FCM:\\s*(NON[- ]?DROP|DROP)(?:\\s+FRAME)?\\s*$", RegexOption.IGNORE_CASE)
         for (line in edl.lineSequence()) {
             val fcm = fcmPattern.matchEntire(line)
@@ -1329,9 +1329,11 @@ class TimelineExchangeEngine @Inject constructor(
             val speed = speedPattern.find(line)
             if (speed != null && currentClips != null && currentIndex >= 0) {
                 val fps = speed.groupValues[1].toFloatOrNull()
-                if (fps != null && fps.isFinite() && fps > 0f) {
+                // A negative rate plays the event's source range backwards.
+                if (fps != null && fps.isFinite() && fps != 0f) {
                     currentClips[currentIndex] = currentClips[currentIndex].copy(
-                        speed = (fps / currentTimebase.nominalFramesPerSecond.toFloat()).coerceIn(0.01f, 100f)
+                        speed = (kotlin.math.abs(fps) / currentTimebase.nominalFramesPerSecond.toFloat()).coerceIn(0.01f, 100f),
+                        isReversed = fps < 0f,
                     )
                 }
                 continue
@@ -1542,9 +1544,25 @@ class TimelineExchangeEngine @Inject constructor(
                     index + 1, reel, channel, transition, sourceIn, sourceOut, timecode(recordInMs), recordOut,
                 )
             )
-            if (kotlin.math.abs(safeSpeed - 1f) > 0.001f) {
+            if (kotlin.math.abs(safeSpeed - 1f) > 0.001f || clip.isReversed) {
+                // A reversed clip plays at a negative rate from the last frame of its range,
+                // so the entry timecode is the frame it starts on: one before the source out.
+                val sign = if (clip.isReversed) "-" else " "
+                val entry = if (clip.isReversed) {
+                    EdlTimecode.format(
+                        maxOf(msToFrames(sourceOutMs, timebase) - 1L, msToFrames(sourceInMs, timebase)),
+                        fps,
+                        dropFrame,
+                    )
+                } else {
+                    sourceIn
+                }
                 sb.appendLine(
-                    String.format(Locale.US, "M2   %-8s       %05.1f                %s", reel, fps * safeSpeed, sourceIn)
+                    String.format(
+                        Locale.US,
+                        "M2   %-8s      %s%05.1f                %s",
+                        reel, sign, fps * safeSpeed, entry,
+                    )
                 )
             }
             val fileName = clip.sourceUri.lastPathSegment?.substringAfterLast('/') ?: "unknown"

@@ -315,7 +315,8 @@ class TimelineExchangeValidator @Inject constructor() {
             )
         }
 
-        if (clip.isReversed && format != TimelineExchangeFormat.OTIO) {
+        // OTIO keeps the flag and an EDL writes a negative M2 rate; FCPXML has no reverse yet.
+        if (clip.isReversed && format != TimelineExchangeFormat.OTIO && format != TimelineExchangeFormat.EDL_CMX3600) {
             issues += Issue(
                 Severity.WARNING,
                 path = clipPath,
