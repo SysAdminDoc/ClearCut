@@ -607,8 +607,6 @@ python scripts/verify_otio_exports.py app/build/exports
 
 # Release APKs (requires keystore.properties or env vars)
 ./gradlew assembleRelease
-# Play bundle. Run this separately so bundle packaging does not inherit APK splits.
-./gradlew bundleRelease
 
 # Managed-device startup/editor performance gate
 ./gradlew :baselineprofile:pixel6Api37BenchmarkReleaseAndroidTest :baselineprofile:collectNonMinifiedReleaseBaselineProfile

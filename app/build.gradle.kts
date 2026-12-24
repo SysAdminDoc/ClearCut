@@ -22,9 +22,6 @@ fun resolveSigningSecret(vararg keys: String): String? {
 }
 
 val runtimeNoticeGeneratedDir = layout.buildDirectory.dir("generated/source/runtimeNotices")
-val bundleTaskRequested = gradle.startParameter.taskNames.any { taskName ->
-    taskName.substringAfterLast(':').startsWith("bundle", ignoreCase = true)
-}
 
 android {
     namespace = "com.novacut.editor"
@@ -119,15 +116,14 @@ android {
     // copy of all four, which is why the published artifact is ~350 MB while a
     // device only ever loads one ABI. Per-ABI APKs cut what a user downloads by
     // roughly three quarters; the universal APK is still produced for anyone who
-    // cannot determine their ABI or who sideloads across devices.
+    // cannot determine their ABI or who sideloads across devices. Releases ship
+    // APKs only: no app bundle is built or published, since nothing installs one.
     splits {
         abi {
-            isEnable = !bundleTaskRequested
-            if (!bundleTaskRequested) {
-                reset()
-                include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-                isUniversalApk = true
-            }
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = true
         }
     }
 
