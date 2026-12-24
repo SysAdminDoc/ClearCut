@@ -2122,6 +2122,13 @@ class EditorViewModel @Inject constructor(
         showToast(text(R.string.vm_mute_range_applied_toast, result.changedClipCount))
     }
 
+    /** The editor left the screen. Playback pauses where it is, and a voiceover keeps what it recorded. */
+    fun onEditorStopped() {
+        pauseIfPlaying()
+        if (_state.value.isRecordingVoiceover) stopVoiceover()
+        ttsEngine.stopPreview()
+    }
+
     // Panel mutual exclusion — atomic dismiss-and-show in single state update
     private fun pauseIfPlaying() {
         if (playbackCoordinator.isPlaybackRequested()) {

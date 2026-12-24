@@ -412,6 +412,7 @@ fun EditorScreen(
 
     ImmersivePreviewSystemUi(isImmersive = isImmersivePreview)
     Android15HdrHeadroomWindow(hasHdrContent = hasHdrPreviewContent)
+    OnEditorStopped(viewModel::onEditorStopped)
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()

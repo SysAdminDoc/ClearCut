@@ -242,7 +242,7 @@ Before release, check audio focus on a physical device:
 
 ### Manual QA: Android 17 audio hardening
 
-On an Android 17 Beta 3+ device or emulator, turn on loud audio-hardening failures before checking editor audio paths:
+On an Android 17 device or emulator, turn on loud audio-hardening failures before checking editor audio paths:
 
 ```bash
 adb shell cmd audio set-hardening throw
@@ -250,6 +250,8 @@ adb logcat | grep AudioHardening
 ```
 
 With the editor activity visible, run TTS preview, start and stop a voiceover recording, then start an export. TTS preview and voiceover should still require visible editor interaction, and export should stay in the `mediaProcessing` foreground service without starting TextToSpeech, MediaRecorder, audio playback or audio-focus APIs from `ExportService`.
+
+Then start preview playback and press Home. Playback should pause within a second (`adb shell dumpsys audio` lists no active player for the app) and still be paused on return. A voiceover running when you leave stops and keeps what it recorded.
 
 ### Dependency freshness
 
