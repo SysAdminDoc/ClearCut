@@ -302,7 +302,10 @@ class ProcessExitRecorderTest {
 
         recorder.recordHeapDump(HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_OOM, 0, null, foreign.path), nowEpochMs = 1_000L)
         recorder.recordHeapDump(HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_OOM, 0, null, older.path), nowEpochMs = 2_000L)
-        recorder.recordHeapDump(HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_ANOMALY, 0, null, newer.path), nowEpochMs = 3_000L)
+        recorder.recordHeapDump(
+            HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_ANOMALY, 0, null, newer.path, tag = "anomaly_memory_limit"),
+            nowEpochMs = 3_000L,
+        )
         recorder.recordHeapDump(
             HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_ANOMALY, 1, "rate limited for /data/user/0/com.novacut.editor/files", null),
             nowEpochMs = 4_000L,
@@ -319,7 +322,7 @@ class ProcessExitRecorderTest {
         val dumps = JSONObject(raw).getJSONArray("heapDumps")
         assertEquals(4, dumps.length())
         dumps.getJSONObject(0).let { failed ->
-            assertEquals("MEMORY_LIMIT", failed.getString("trigger"))
+            assertEquals("ANOMALY", failed.getString("trigger"))
             assertEquals("RATE_LIMIT_SYSTEM", failed.getString("result"))
             assertTrue(failed.isNull("fileName"))
             assertEquals(0L, failed.getLong("sizeBytes"))
@@ -327,7 +330,9 @@ class ProcessExitRecorderTest {
             assertFalse(failed.getString("errorMessage").contains("/data/user"))
         }
         dumps.getJSONObject(1).let { kept ->
-            assertEquals("MEMORY_LIMIT", kept.getString("trigger"))
+            assertEquals("ANOMALY", kept.getString("trigger"))
+            assertEquals("HEAP_DUMP", kept.getString("kind"))
+            assertEquals("anomaly_memory_limit", kept.getString("anomaly"))
             assertEquals("OK", kept.getString("result"))
             assertEquals("anomaly-2.hprof", kept.getString("fileName"))
             assertEquals(10L, kept.getLong("sizeBytes"))
@@ -339,6 +344,29 @@ class ProcessExitRecorderTest {
             recorder.recordHeapDump(HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_OOM, 2, null, null), nowEpochMs = 5_000L + index)
         }
         assertEquals(8, JSONObject(recorder.buildDiagnosticJson()).getJSONArray("heapDumps").length())
+    }
+
+    @Test
+    fun anAnomalyProfileIsLabeledByWhatItHoldsAndNeverPassesForAHeapDump() {
+        val history = historyFileInAppData()
+        val profiling = File(history.parentFile.parentFile, "profiling").apply { mkdirs() }
+        val heapDump = File(profiling, "oom.perfetto-trace").apply { writeText("heap dump") }
+        val binder = File(profiling, "binder.perfetto-trace").apply { writeText("stack samples") }
+        val recorder = ProcessExitRecorder.forFile(history, FakeProcessExitSource())
+
+        recorder.recordHeapDump(HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_OOM, 0, null, heapDump.path), nowEpochMs = 1_000L)
+        recorder.recordHeapDump(
+            HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_ANOMALY, 0, null, binder.path, tag = "anomaly_binder_spam"),
+            nowEpochMs = 2_000L,
+        )
+
+        assertTrue("A profile of another kind leaves the heap dump in place", heapDump.isFile)
+        assertTrue(binder.isFile)
+        assertEquals(heapDump.absolutePath, recorder.latestHeapDumpFile()?.absolutePath)
+        val newest = JSONObject(recorder.buildDiagnosticJson()).getJSONArray("heapDumps").getJSONObject(0)
+        assertEquals("ANOMALY", newest.getString("trigger"))
+        assertEquals("ANOMALY_PROFILE", newest.getString("kind"))
+        assertEquals("anomaly_binder_spam", newest.getString("anomaly"))
     }
 
     @Test

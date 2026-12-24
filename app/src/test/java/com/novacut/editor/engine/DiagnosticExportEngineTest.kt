@@ -348,7 +348,10 @@ class DiagnosticExportBundlePrivacyTest {
             parentFile?.mkdirs()
             writeBytes(ByteArray(64 * 1024) { (it % 251).toByte() })
         }
-        recorder.recordHeapDump(HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_ANOMALY, 0, null, dump.path), nowEpochMs = 1_000L)
+        recorder.recordHeapDump(
+            HeapDumpResult(ProcessExitRecorder.TRIGGER_TYPE_ANOMALY, 0, null, dump.path, tag = "anomaly_memory_limit"),
+            nowEpochMs = 1_000L,
+        )
         val engine = DiagnosticExportEngine(
             context = context,
             crashRecordStore = CrashRecordStore(context),

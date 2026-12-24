@@ -40,12 +40,16 @@ data class DeviceMemory(
     val lowRamDevice: Boolean,
 )
 
-/** What ProfilingManager handed back for a heap dump trigger. */
+/**
+ * What ProfilingManager handed back for an out-of-memory or anomaly trigger. [tag] is the
+ * result's tag, which for an anomaly names the kind of anomaly.
+ */
 data class HeapDumpResult(
     val triggerType: Int,
     val errorCode: Int,
     val errorMessage: String?,
     val filePath: String?,
+    val tag: String? = null,
 )
 
 interface ProcessExitSource {
@@ -156,15 +160,20 @@ class ProcessExitRecorder private constructor(
         AppLog.d(TAG, "Heap dump triggers ${if (registered) "registered" else "not available on this Android version"}")
     }
 
-    /** Notes a ProfilingManager result and keeps only the newest dump file, since they run to hundreds of megabytes. */
+    /**
+     * Notes a ProfilingManager result and keeps only the newest file of each kind (heap dump
+     * or anomaly profile), since they run to hundreds of megabytes.
+     */
     @Synchronized
     fun recordHeapDump(result: HeapDumpResult, nowEpochMs: Long = System.currentTimeMillis()) {
         val dump = result.filePath
             ?.let(::File)
             ?.takeIf { result.errorCode == PROFILING_ERROR_NONE && it.isFile }
+        val kind = profileKind(result.triggerType, result.tag)
         val previous = readHeapDumpIndex()
+        val sameKind = previous.filter { entryKind(it) == kind }
         if (dump != null) {
-            previous.mapNotNull { it.optStringOrNull("path") }
+            sameKind.mapNotNull { it.optStringOrNull("path") }
                 .map(::File)
                 .filter { it.absolutePath != dump.absolutePath && isInsideAppData(it) }
                 .forEach { stale -> runCatching { stale.delete() } }
@@ -172,20 +181,27 @@ class ProcessExitRecorder private constructor(
         val entry = JSONObject()
             .put("receivedAtEpochMs", nowEpochMs.coerceAtLeast(0L))
             .put("trigger", heapDumpTriggerName(result.triggerType))
+            .put("kind", kind)
+            .put("anomaly", result.tag?.takeIf { result.triggerType == TRIGGER_TYPE_ANOMALY }?.let(::sanitizeShort) ?: JSONObject.NULL)
             .put("result", profilingErrorName(result.errorCode))
             .put("errorMessage", result.errorMessage?.let(::sanitizeShort) ?: JSONObject.NULL)
             .put("fileName", dump?.name?.let(::sanitizeShort) ?: JSONObject.NULL)
             .put("sizeBytes", dump?.length() ?: 0L)
             .put("path", dump?.absolutePath ?: JSONObject.NULL)
         val kept = (listOf(entry) + previous.map { old ->
-            old.apply { if (dump != null) put("path", JSONObject.NULL) }
+            old.apply { if (dump != null && old in sameKind) put("path", JSONObject.NULL) }
         }).take(MAX_HEAP_DUMP_RECORDS)
         writeUtf8TextAtomically(heapDumpIndexFile, JSONArray(kept).toString(2))
     }
 
-    /** The newest heap dump still on disk, for a diagnostic ZIP the user opted into. */
+    /** The newest heap dump still on disk, for a diagnostic ZIP the user opted into. Anomaly profiles never count. */
     fun latestHeapDumpFile(): File? = readHeapDumpIndex()
+        .filter { entryKind(it) == KIND_HEAP_DUMP }
         .firstNotNullOfOrNull { entry -> entry.optStringOrNull("path")?.let(::File)?.takeIf { it.isFile } }
+
+    // Records from before kinds were kept: only an out-of-memory dump was surely a heap dump.
+    private fun entryKind(entry: JSONObject): String = entry.optStringOrNull("kind")
+        ?: if (entry.optStringOrNull("trigger") == heapDumpTriggerName(TRIGGER_TYPE_OOM)) KIND_HEAP_DUMP else KIND_ANOMALY_PROFILE
 
     private fun readHeapDumpIndex(): List<JSONObject> {
         if (!heapDumpIndexFile.isFile) return emptyList()
@@ -327,7 +343,9 @@ class ProcessExitRecorder private constructor(
             val profiling = context.getSystemService(ProfilingManager::class.java) ?: return false
             profiling.registerForAllProfilingResults(Executors.newSingleThreadExecutor()) { result: ProfilingResult ->
                 if (result.triggerType in HEAP_DUMP_TRIGGERS) {
-                    onResult(HeapDumpResult(result.triggerType, result.errorCode, result.errorMessage, result.resultFilePath))
+                    onResult(
+                        HeapDumpResult(result.triggerType, result.errorCode, result.errorMessage, result.resultFilePath, result.tag),
+                    )
                 }
             }
             profiling.addProfilingTriggers(HEAP_DUMP_TRIGGERS.map { ProfilingTrigger.Builder(it).build() })
@@ -449,8 +467,24 @@ class ProcessExitRecorder private constructor(
 
         internal fun heapDumpTriggerName(trigger: Int): String = when (trigger) {
             TRIGGER_TYPE_OOM -> "OUT_OF_MEMORY_ERROR"
-            TRIGGER_TYPE_ANOMALY -> "MEMORY_LIMIT"
+            TRIGGER_TYPE_ANOMALY -> "ANOMALY"
             else -> "TRIGGER_$trigger"
+        }
+
+        internal const val KIND_HEAP_DUMP = "HEAP_DUMP"
+        internal const val KIND_ANOMALY_PROFILE = "ANOMALY_PROFILE"
+
+        /**
+         * What a result holds. An out-of-memory error always brings a Java heap dump. An
+         * anomaly's artifact depends on the anomaly: a memory-limit breach brings a heap dump,
+         * binder spam a stack-sampling profile, so only an anomaly whose tag names memory counts
+         * as a heap dump.
+         */
+        internal fun profileKind(trigger: Int, tag: String?): String = when {
+            trigger == TRIGGER_TYPE_OOM -> KIND_HEAP_DUMP
+            trigger == TRIGGER_TYPE_ANOMALY &&
+                tag?.lowercase(java.util.Locale.ROOT)?.let { "mem" in it || "heap" in it } == true -> KIND_HEAP_DUMP
+            else -> KIND_ANOMALY_PROFILE
         }
 
         internal fun profilingErrorName(code: Int): String = when (code) {
