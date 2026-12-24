@@ -3368,10 +3368,12 @@
     <plurals name="vm_reframed_timeline">
         <item quantity="one">Reframed %1$d of %2$d clip to %3$s.</item>
         <item quantity="other">Reframed %1$d of %2$d clips to %3$s.</item>
+        <item quantity="many">Reframed %1$d of %2$d clips to %3$s.</item>
     </plurals>
     <plurals name="vm_reframed_timeline_busiest">
         <item quantity="one">%1$d had no face to follow, so it\'s cropped around the busiest part of the shot.</item>
         <item quantity="other">%1$d had no face to follow, so they\'re cropped around the busiest part of the shot.</item>
+        <item quantity="many">%1$d had no face to follow, so they\'re cropped around the busiest part of the shot.</item>
     </plurals>
     <string name="vm_reframe_timeline_no_consent">Each clip is cropped around the busiest part of its shot. Turn on On-device AI in Settings so it follows faces.</string>
     <string name="vm_reframe_timeline_no_face_model">Each clip is cropped around the busiest part of its shot, because the face model didn\'t download. Try again when you\'re online.</string>
