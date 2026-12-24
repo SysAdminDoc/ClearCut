@@ -65,7 +65,7 @@ internal class ExportCaptionOverlay(
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
         val frame = frameAt(presentationTimeUs) ?: return blank
         lastBitmap?.takeIf { frame == lastFrame }?.let { return it }
-        val bitmap = CaptionBitmapRenderer.render(frame, frameWidth, frameHeight) ?: blank
+        val bitmap = CaptionBitmapRenderer.render(frame, frameWidth, frameHeight)?.let(::straightAlphaReplacement) ?: blank
         lastFrame = frame
         lastBitmap = bitmap
         return bitmap

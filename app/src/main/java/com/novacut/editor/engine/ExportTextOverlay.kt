@@ -138,6 +138,17 @@ internal class ExportTextOverlay(
         return text
     }
 
+    private val straightText = StraightAlphaOverlayBitmap()
+
+    // Media3 rasterizes the text premultiplied, and its blend would darken the glyph edges.
+    override fun getBitmap(presentationTimeUs: Long): android.graphics.Bitmap =
+        straightText.of(super.getBitmap(presentationTimeUs))
+
+    override fun release() {
+        super.release()
+        straightText.release()
+    }
+
     override fun getVertexTransformation(presentationTimeUs: Long): FloatArray {
         val timeMs = presentationTimeUs / 1000L
         if (timeMs < relStartMs || timeMs > relEndMs) {

@@ -48,8 +48,10 @@ internal class ExportAnimatedImageOverlay private constructor(
             canvas.scale(scaleX, scaleY)
             movie.draw(canvas, 0f, 0f)
         }
-        return frameBitmap
+        return straightFrame.of(frameBitmap)
     }
+
+    private val straightFrame = StraightAlphaOverlayBitmap()
 
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
         return if (ExportImageOverlay.isActiveAt(presentationTimeUs, relStartUs, relEndUs)) {
@@ -62,6 +64,7 @@ internal class ExportAnimatedImageOverlay private constructor(
     override fun release() {
         super.release()
         try { if (!frameBitmap.isRecycled) frameBitmap.recycle() } catch (_: Exception) {}
+        straightFrame.release()
     }
 
     companion object {

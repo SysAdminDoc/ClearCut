@@ -120,8 +120,10 @@ internal class Media3LottieTextureOverlay(
             ?: throw VideoFrameProcessingException(
                 IllegalStateException("Media3 Lottie overlay used before configure()")
             )
-        return activeDelegate.getBitmap(animationPresentationTimeUs(presentationTimeUs))
+        return straightFrame.of(activeDelegate.getBitmap(animationPresentationTimeUs(presentationTimeUs)))
     }
+
+    private val straightFrame = StraightAlphaOverlayBitmap()
 
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
         return if (lottieOverlayAlphaScale(presentationTimeUs, overlayStartUs, overlayDurationUs) > 0f) {
@@ -134,6 +136,7 @@ internal class Media3LottieTextureOverlay(
     override fun release() {
         delegate?.release()
         delegate = null
+        straightFrame.release()
         super.release()
     }
 

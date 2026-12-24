@@ -61,7 +61,7 @@ internal class ExportImageOverlay private constructor(
             outputFrameWidth: Int,
         ): ExportImageOverlay? {
             val bitmap = loadBitmap(context, overlay.sourceUri) ?: return null
-            val scaled = scaleBitmapToOutputWidth(bitmap, overlay.scale, outputFrameWidth)
+            val scaled = straightAlphaReplacement(scaleBitmapToOutputWidth(bitmap, overlay.scale, outputFrameWidth))
             val settings = StaticOverlaySettings.Builder()
                 .setAlphaScale(overlay.opacity.coerceIn(0f, 1f))
                 .setOverlayFrameAnchor(0f, 0f)

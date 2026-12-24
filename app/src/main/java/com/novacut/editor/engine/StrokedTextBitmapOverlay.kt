@@ -184,7 +184,7 @@ internal class StrokedTextBitmapOverlay(
         }
         fillLayout.draw(canvas)
         canvas.restore()
-        return bmp
+        return straightAlphaReplacement(bmp)
     }
 
     private fun applyAlpha(color: Int, alpha: Float): Int {
