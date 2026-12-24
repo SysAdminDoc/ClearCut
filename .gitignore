@@ -51,6 +51,9 @@ research/
 !docs/models.md
 !docs/privacy-policy.md
 !docs/translations.md
+!docs/interchange.md
+!docs/export.md
+!docs/effects-and-color.md
 
 # AI config
 CODEX_CHANGELOG.md

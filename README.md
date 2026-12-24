@@ -69,11 +69,11 @@ Android won't install an update signed with a different key over an existing ins
 | Timeline | Video, audio, overlay, text and adjustment tracks. Trim, split, slip and slide, ripple delete, clip grouping, magnetic snapping, colored markers and 50 levels of undo |
 | Speed and motion | Speed from 0.1x to 100x with ramp curves and 14 presets. Keyframes for position, scale, rotation, opacity and volume with 12 easing curves |
 | Effects and transitions | 37 GPU transitions, 38 video effects, 18 blend modes and chroma key. Rectangle, ellipse, freehand and gradient masks with feathering and motion tracking |
-| Color | Lift, gamma and gain wheels, RGB curves, an HSL qualifier, `.cube` and `.3dl` LUT import, color matching between clips, plus a histogram, waveform and vectorscope |
+| Color | Lift, gamma, gain and offset wheels, RGB curves, an HSL qualifier, `.cube` and `.3dl` LUT import, color matching between clips, plus a histogram, waveform and vectorscope |
 | Audio | A mixer with pan, mute, solo and VU meters, 15 audio effects, voiceover recording, beat detection, auto-duck, EBU R128 loudness normalization and DeepFilterNet 3 noise reduction |
 | Text and captions | Animated text, 10 animated title templates, caption styles, English auto captions, and SRT, VTT and ASS subtitle export |
 | Export | H.264 on every device, with HEVC, AV1 and VP9 when the phone has a hardware encoder for them. 480p to 4K, 9 platform presets, file-size targets, GIF, frame grabs, audio-only and stem exports. Every finished file is read back and checked against the settings you picked |
-| Timeline interchange | Export to OpenTimelineIO, FCPXML, CMX 3600 EDL or ClearCut's edit-decision JSON. Incoming files open in a guarded import preview that shows what carries over and relinks media before anything changes |
+| Timeline interchange | Export to OpenTimelineIO, FCPXML, CMX 3600 EDL or ClearCut's edit-decision JSON. Opening one of those files shows a guarded import preview of what would carry over and which media is missing, but an imported timeline can't be applied to a project yet |
 | Projects | Autosave, version snapshots, templates, a 30-day trash, proxies for heavy footage, and Archive Transfer for moving a project to another device |
 | Languages | English and Spanish, through Android 13+ per-app language settings |
 
@@ -103,6 +103,9 @@ Everything marked Yes runs on the phone. Some tools need a model download first,
 
 ## Docs
 
+- [Export](docs/export.md): presets, codecs, containers, stream-safe files and the check every export gets
+- [Effects and color](docs/effects-and-color.md): every effect, transition, blend mode, mask and grading tool
+- [Timeline interchange](docs/interchange.md): what OTIO, FCPXML, EDL and edit-decision JSON keep and drop
 - [Privacy policy](docs/privacy-policy.md): what ClearCut stores and the few things that leave your phone
 - [AI models](docs/models.md): every model, where it comes from and what it needs
 - [Translating ClearCut](docs/translations.md): how to add or fix a language

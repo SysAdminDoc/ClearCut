@@ -50,7 +50,7 @@ class TrackedFilesAuditTest {
     /**
      * Sanity check: the public local-build/release contract files must remain
      * tracked. Planning and research markdown are intentionally local-only; the
-     * README is the only tracked markdown file in this repo.
+     * README, CHANGELOG and the public docs/ pages are the only tracked markdown.
      */
     @Test
     fun requiredPublicFilesRemainTracked() {
@@ -83,6 +83,9 @@ class TrackedFilesAuditTest {
             "docs/models.md",
             "docs/privacy-policy.md",
             "docs/translations.md",
+            "docs/interchange.md",
+            "docs/export.md",
+            "docs/effects-and-color.md",
         )
         val trackedPrivateMarkdown = tracked.filter { path ->
             path.endsWith(".md") && path !in releaseContractMarkdown
