@@ -26,12 +26,21 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "gradle" / "libs.versions.toml"
 SNAPSHOT = ROOT / "scripts" / "dependency_freshness_snapshot.json"
+WRAPPER = ROOT / "gradle" / "wrapper" / "gradle-wrapper.properties"
 USER_AGENT = "ClearCut-dependency-freshness/1"
 STABLE_VERSION = re.compile(r"^\d+(?:\.\d+)*$")
 REVIEW_HORIZON_DAYS = 30
 
 
+# Keys pinned outside libs.versions.toml, with the file that holds the pin.
+NON_CATALOG_KEYS = {"gradleWrapper"}
+
 SOURCE_SPECS: dict[str, dict[str, str]] = {
+    "gradleWrapper": {
+        "coordinate": "gradle/wrapper/gradle-wrapper.properties",
+        "metadataSource": "https://services.gradle.org/versions/all",
+        "source": "https://gradle.org/releases/",
+    },
     "agp": {
         "coordinate": "com.android.tools.build:gradle",
         "metadataSource": "https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/maven-metadata.xml",
@@ -184,24 +193,50 @@ def parse_catalog() -> dict[str, str]:
             match = assignment.match(line)
             if match:
                 versions[match.group(1)] = match.group(2)
+    versions["gradleWrapper"] = wrapper_version()
     missing = [key for key in SOURCE_SPECS if key not in versions]
     if missing:
         raise RuntimeError(f"Version catalog is missing tracked keys: {', '.join(missing)}")
     return versions
 
 
+def wrapper_version() -> str:
+    """The Gradle version the wrapper downloads."""
+    match = re.search(r"gradle-(\d+(?:\.\d+)+)-(?:bin|all)\.zip", WRAPPER.read_text(encoding="utf-8"))
+    if not match:
+        raise RuntimeError(f"Could not read the Gradle version from {WRAPPER}")
+    return match.group(1)
+
+
+def gradle_release_versions(payload: bytes) -> set[str]:
+    """Final releases from services.gradle.org/versions/all (no snapshots, nightlies, RCs or broken builds)."""
+    excluded = ("snapshot", "nightly", "releaseNightly", "activeRc", "broken")
+    return {
+        item["version"]
+        for item in json.loads(payload)
+        if not any(item.get(flag) for flag in excluded)
+        and not item.get("rcFor")
+        and not item.get("milestoneFor")
+        and STABLE_VERSION.fullmatch(item.get("version", ""))
+    }
+
+
 def stable_versions(metadata_url: str) -> list[str]:
     request = urllib.request.Request(metadata_url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            root = ET.fromstring(response.read())
+            payload = response.read()
+        if metadata_url.startswith("https://services.gradle.org/"):
+            values = gradle_release_versions(payload)
+        else:
+            root = ET.fromstring(payload)
+            values = {
+                version.text.strip()
+                for version in root.findall(".//version")
+                if version.text and STABLE_VERSION.fullmatch(version.text.strip())
+            }
     except Exception as exc:  # pragma: no cover - network failures are CLI errors
         raise RuntimeError(f"Could not read authoritative metadata {metadata_url}: {exc}") from exc
-    values = {
-        version.text.strip()
-        for version in root.findall(".//version")
-        if version.text and STABLE_VERSION.fullmatch(version.text.strip())
-    }
     if not values:
         raise RuntimeError(f"Authoritative metadata has no stable versions: {metadata_url}")
     return sorted(values, key=lambda value: tuple(int(part) for part in value.split(".")))
@@ -222,22 +257,7 @@ def probe_command(key: str, candidate: str) -> str:
 
 def default_hold(key: str, pinned: str, latest: str) -> tuple[str, str]:
     command = probe_command(key, latest)
-    if key == "agp":
-        reason = (
-            f"The catalog remains on AGP {pinned}; authoritative metadata reports {latest}, "
-            "but the current wrapper/toolchain lane is not ready for the candidate's Gradle requirement."
-        )
-        unblock = (
-            f"Update the wrapper and toolchain for {latest}, then run `{command}`; keep the "
-            "catalog change only if the full local probe passes."
-        )
-    elif key == "lifecycle":
-        reason = (
-            f"Lifecycle {latest} is stable, but its Compose compileSdk path requires AGP 9.2.0 "
-            "or newer and the candidate has not passed the local lint/build probe."
-        )
-        unblock = f"Move the AGP lane to the required version, then run `{command}` before changing this pin."
-    elif key == "room":
+    if key == "room" and "androidx-room3-runtime" not in CATALOG.read_text(encoding="utf-8"):
         reason = (
             f"Room {latest} is on the new androidx.room3 coordinate with breaking API changes; "
             "a version-only catalog edit would not be a valid migration."
@@ -327,7 +347,12 @@ def refresh(reviewed_on: str) -> dict[str, Any]:
                 "version": pinned if state == "current" else None,
                 "command": candidate_command,
             }
-        if old.get("pinnedVersion") == pinned and old.get("state") == state:
+        # A hand-written reason describes one candidate; a newer stable release makes it stale.
+        if (
+            old.get("pinnedVersion") == pinned
+            and old.get("state") == state
+            and old.get("latestStable") == latest
+        ):
             reason = old.get("reason", "")
             unblock = old.get("unblockCondition", "")
         else:
@@ -398,7 +423,8 @@ def main() -> int:
         print(f"dependency freshness refresh failed: {exc}", file=sys.stderr)
         return 1
     temporary = SNAPSHOT.with_suffix(".tmp")
-    temporary.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    # newline="\n": text mode on Windows would otherwise write CRLF into an LF file.
+    temporary.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8", newline="\n")
     temporary.replace(SNAPSHOT)
     print(f"refreshed {len(snapshot['dependencies'])} dependency lanes in {SNAPSHOT.relative_to(ROOT)}")
     for key, entry in snapshot["dependencies"].items():

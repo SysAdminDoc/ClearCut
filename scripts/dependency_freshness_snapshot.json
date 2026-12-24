@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewedOn": "2026-10-05",
+  "reviewedOn": "2026-12-24",
   "refreshCommand": "python scripts/refresh_dependency_freshness.py",
   "probeCommand": "python scripts/probe_dependency_upgrade.py --dependency <key> --version <candidate>",
   "policy": {
@@ -23,7 +23,7 @@
       "source": "https://developer.android.com/build/releases/agp-9-2-0-release-notes",
       "requiresGradle": "9.4.1",
       "note": "AGP 9.2.0 is a stable release; its release notes require Gradle 9.4.1.",
-      "reviewedOn": "2026-10-05"
+      "reviewedOn": "2026-12-24"
     },
     "lifecycle_2_11_0": {
       "version": "2.11.0",
@@ -31,7 +31,7 @@
       "source": "https://developer.android.com/jetpack/androidx/releases/lifecycle",
       "requiresAgp": "9.2.0",
       "note": "Lifecycle 2.11.0 is stable and its release notes require AGP 9.2.0 for the Compose compileSdk update.",
-      "reviewedOn": "2026-10-05"
+      "reviewedOn": "2026-12-24"
     },
     "room3_0_0": {
       "version": "3.0.0",
@@ -39,20 +39,42 @@
       "source": "https://developer.android.com/jetpack/androidx/releases/room3",
       "coordinate": "androidx.room3:room3-runtime",
       "note": "Room 3.0.0 is stable on the new androidx.room3 coordinate and is a migration, not a version-only edit to Room 2.x.",
-      "reviewedOn": "2026-10-05"
+      "reviewedOn": "2026-12-24"
     }
   },
   "dependencies": {
+    "gradleWrapper": {
+      "coordinate": "gradle/wrapper/gradle-wrapper.properties",
+      "pinnedVersion": "9.9.4",
+      "latestStable": "9.9.4",
+      "source": "https://gradle.org/releases/",
+      "metadataSource": "https://services.gradle.org/versions/all",
+      "reviewedOn": "2026-12-24",
+      "state": "current",
+      "reason": "The catalog pin matches the latest stable version returned by authoritative metadata.",
+      "unblockCondition": "Run `python scripts/refresh_dependency_freshness.py` before changing this pin.",
+      "compatibilityProbe": {
+        "status": "baseline",
+        "version": "9.9.4",
+        "command": "python scripts/probe_dependency_upgrade.py --dependency gradleWrapper --version 9.9.4"
+      },
+      "candidateDecision": {
+        "action": "adopt",
+        "candidateVersion": "9.9.4",
+        "releaseChannel": "stable",
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency gradleWrapper --version 9.9.4"
+      }
+    },
     "agp": {
       "coordinate": "com.android.tools.build:gradle",
       "pinnedVersion": "9.4.1",
-      "latestStable": "9.4.1",
-      "source": "https://developer.android.com/build/releases/agp-9-4-0-release-notes",
+      "latestStable": "9.5.3",
+      "source": "https://developer.android.com/build/releases/agp-9-3-0-release-notes",
       "metadataSource": "https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
-      "state": "current",
-      "reason": "Adopted 9.4.1 with Gradle 9.8.0 (wrapper checksum pinned from the published distribution hash) after a passing strict probe on 2026-10-05. Lint detector audit: the source detectors stay enabled, and lintQa, lintDebug and lintVitalRelease ran with no LintError (no detector crash), no errors, and 470 warnings plus 7 hints on lintDebug; :app:assembleRelease passed under strict verification.",
-      "unblockCondition": "Run `python scripts/refresh_dependency_freshness.py` before changing this pin.",
+      "reviewedOn": "2026-12-24",
+      "state": "held",
+      "reason": "The catalog pin 9.4.1 is below the 9.5.3 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency agp --version 9.5.3` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "9.4.1",
@@ -61,23 +83,23 @@
         "gradleCommand": "gradlew.bat :app:testQaUnitTest :app:lintQa :app:assembleQa --no-daemon --max-workers=1 --dependency-verification strict -Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -Dorg.gradle.workers.max=1"
       },
       "candidateDecision": {
-        "action": "adopt",
-        "candidateVersion": "9.4.1",
+        "action": "hold",
+        "candidateVersion": "9.5.3",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency agp --version 9.4.1"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency agp --version 9.5.3"
       },
       "lintReviewRequired": true
     },
     "kotlin": {
       "coordinate": "org.jetbrains.kotlin:kotlin-gradle-plugin",
       "pinnedVersion": "2.4.10",
-      "latestStable": "2.4.20",
+      "latestStable": "2.5.0",
       "source": "https://kotlinlang.org/docs/releases.html",
       "metadataSource": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "The catalog pin 2.4.10 is below the 2.4.20 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
-      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency kotlin --version 2.4.20` and retain the new pin only after the local compatibility probe passes.",
+      "reason": "The catalog pin 2.4.10 is below the 2.5.0 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency kotlin --version 2.5.0` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "baseline",
         "version": "2.4.10",
@@ -85,22 +107,22 @@
       },
       "candidateDecision": {
         "action": "hold",
-        "candidateVersion": "2.4.20",
+        "candidateVersion": "2.5.0",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency kotlin --version 2.4.20"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency kotlin --version 2.5.0"
       },
       "lintReviewRequired": true
     },
     "ksp": {
       "coordinate": "com.google.devtools.ksp:symbol-processing-gradle-plugin",
       "pinnedVersion": "2.3.11",
-      "latestStable": "2.3.12",
+      "latestStable": "2.3.16",
       "source": "https://github.com/google/ksp/releases",
       "metadataSource": "https://repo1.maven.org/maven2/com/google/devtools/ksp/symbol-processing-gradle-plugin/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "The catalog pin 2.3.11 is below the 2.3.12 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
-      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency ksp --version 2.3.12` and retain the new pin only after the local compatibility probe passes.",
+      "reason": "The catalog pin 2.3.11 is below the 2.3.16 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency ksp --version 2.3.16` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "2.3.11",
@@ -110,22 +132,22 @@
       },
       "candidateDecision": {
         "action": "hold",
-        "candidateVersion": "2.3.12",
+        "candidateVersion": "2.3.16",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency ksp --version 2.3.12"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency ksp --version 2.3.16"
       },
       "lintReviewRequired": true
     },
     "composeBom": {
       "coordinate": "androidx.compose:compose-bom",
       "pinnedVersion": "2026.08.00",
-      "latestStable": "2026.09.00",
+      "latestStable": "2026.12.00",
       "source": "https://developer.android.com/develop/ui/compose/bom/bom-mapping",
       "metadataSource": "https://dl.google.com/dl/android/maven2/androidx/compose/compose-bom/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "The catalog pin 2026.08.00 is below the 2026.09.00 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
-      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency composeBom --version 2026.09.00` and retain the new pin only after the local compatibility probe passes.",
+      "reason": "The catalog pin 2026.08.00 is below the 2026.12.00 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency composeBom --version 2026.12.00` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "2026.08.00",
@@ -135,22 +157,22 @@
       },
       "candidateDecision": {
         "action": "hold",
-        "candidateVersion": "2026.09.00",
+        "candidateVersion": "2026.12.00",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency composeBom --version 2026.09.00"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency composeBom --version 2026.12.00"
       },
       "lintReviewRequired": true
     },
     "media3": {
       "coordinate": "androidx.media3:media3-exoplayer",
       "pinnedVersion": "1.11.1",
-      "latestStable": "1.11.1",
+      "latestStable": "1.11.2",
       "source": "https://developer.android.com/jetpack/androidx/releases/media3",
       "metadataSource": "https://dl.google.com/dl/android/maven2/androidx/media3/media3-exoplayer/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
-      "state": "current",
-      "reason": "The catalog pin matches the latest stable version after a passing local compatibility probe.",
-      "unblockCondition": "Run `python scripts/refresh_dependency_freshness.py` before changing this pin.",
+      "reviewedOn": "2026-12-24",
+      "state": "held",
+      "reason": "The catalog pin 1.11.1 is below the 1.11.2 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency media3 --version 1.11.2` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "1.11.1",
@@ -159,32 +181,32 @@
         "gradleCommand": "gradlew.bat :app:testQaUnitTest :app:lintQa :app:assembleQa --no-daemon --max-workers=1 --dependency-verification strict -Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -Dorg.gradle.workers.max=1"
       },
       "candidateDecision": {
-        "action": "adopt",
-        "candidateVersion": "1.11.1",
+        "action": "hold",
+        "candidateVersion": "1.11.2",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency media3 --version 1.11.1"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency media3 --version 1.11.2"
       }
     },
     "hilt": {
       "coordinate": "com.google.dagger:hilt-android",
       "pinnedVersion": "2.60.1",
-      "latestStable": "2.60.1",
+      "latestStable": "2.61",
       "source": "https://dagger.dev/releases/",
       "metadataSource": "https://repo1.maven.org/maven2/com/google/dagger/hilt-android/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
-      "state": "current",
-      "reason": "The catalog pin matches the latest stable version returned by authoritative metadata.",
-      "unblockCondition": "Run `python scripts/refresh_dependency_freshness.py` before changing this pin.",
+      "reviewedOn": "2026-12-24",
+      "state": "held",
+      "reason": "The catalog pin 2.60.1 is below the 2.61 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency hilt --version 2.61` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "baseline",
         "version": "2.60.1",
         "command": "python scripts/probe_dependency_upgrade.py --dependency hilt --version 2.60.1"
       },
       "candidateDecision": {
-        "action": "adopt",
-        "candidateVersion": "2.60.1",
+        "action": "hold",
+        "candidateVersion": "2.61",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency hilt --version 2.60.1"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency hilt --version 2.61"
       }
     },
     "room": {
@@ -193,10 +215,10 @@
       "latestStable": "3.0.3",
       "source": "https://developer.android.com/jetpack/androidx/releases/room3",
       "metadataSource": "https://dl.google.com/dl/android/maven2/androidx/room3/room3-runtime/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "Room 3.0.3 is on the new androidx.room3 coordinate with breaking API changes; a version-only catalog edit would not be a valid migration.",
-      "unblockCondition": "Complete the Room 3 coordinate/API migration, then run `python scripts/probe_dependency_upgrade.py --dependency room --version 3.0.3` before updating the catalog.",
+      "reason": "The catalog pin 3.0.1 is below the 3.0.3 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency room --version 3.0.3` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "3.0.1",
@@ -217,7 +239,7 @@
       "latestStable": "2.7.1",
       "source": "https://developer.android.com/jetpack/androidx/releases/sqlite",
       "metadataSource": "https://dl.google.com/dl/android/maven2/androidx/sqlite/sqlite-framework/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
       "reason": "The catalog pin 2.7.0 is below the 2.7.1 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
       "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency sqlite --version 2.7.1` and retain the new pin only after the local compatibility probe passes.",
@@ -238,13 +260,13 @@
     "coreKtx": {
       "coordinate": "androidx.core:core-ktx",
       "pinnedVersion": "1.19.0",
-      "latestStable": "1.19.1",
+      "latestStable": "1.20.0",
       "source": "https://developer.android.com/jetpack/androidx/releases/core",
       "metadataSource": "https://dl.google.com/dl/android/maven2/androidx/core/core-ktx/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "The catalog pin 1.19.0 is below the 1.19.1 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
-      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency coreKtx --version 1.19.1` and retain the new pin only after the local compatibility probe passes.",
+      "reason": "The catalog pin 1.19.0 is below the 1.20.0 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency coreKtx --version 1.20.0` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "1.19.0",
@@ -254,21 +276,21 @@
       },
       "candidateDecision": {
         "action": "hold",
-        "candidateVersion": "1.19.1",
+        "candidateVersion": "1.20.0",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency coreKtx --version 1.19.1"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency coreKtx --version 1.20.0"
       }
     },
     "activity": {
       "coordinate": "androidx.activity:activity-compose",
       "pinnedVersion": "1.13.0",
-      "latestStable": "1.13.0",
+      "latestStable": "1.13.1",
       "source": "https://developer.android.com/jetpack/androidx/releases/activity",
       "metadataSource": "https://dl.google.com/dl/android/maven2/androidx/activity/activity-compose/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
-      "state": "current",
-      "reason": "The catalog pin matches the latest stable version returned by authoritative metadata.",
-      "unblockCondition": "Run `python scripts/refresh_dependency_freshness.py` before changing this pin.",
+      "reviewedOn": "2026-12-24",
+      "state": "held",
+      "reason": "The catalog pin 1.13.0 is below the 1.13.1 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency activity --version 1.13.1` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "1.13.0",
@@ -277,10 +299,10 @@
         "gradleCommand": "gradlew.bat :app:testQaUnitTest :app:lintQa :app:assembleQa --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1024m -Dorg.gradle.workers.max=1"
       },
       "candidateDecision": {
-        "action": "adopt",
-        "candidateVersion": "1.13.0",
+        "action": "hold",
+        "candidateVersion": "1.13.1",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency activity --version 1.13.0"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency activity --version 1.13.1"
       }
     },
     "coroutines": {
@@ -289,7 +311,7 @@
       "latestStable": "1.11.0",
       "source": "https://github.com/Kotlin/kotlinx.coroutines/releases",
       "metadataSource": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "current",
       "reason": "The catalog pin matches the latest stable version returned by authoritative metadata.",
       "unblockCondition": "Run `python scripts/refresh_dependency_freshness.py` before changing this pin.",
@@ -308,23 +330,23 @@
     "lifecycle": {
       "coordinate": "androidx.lifecycle:lifecycle-runtime-ktx",
       "pinnedVersion": "2.10.0",
-      "latestStable": "2.11.0",
+      "latestStable": "2.11.1",
       "source": "https://developer.android.com/jetpack/androidx/releases/lifecycle",
       "metadataSource": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-ktx/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "Lifecycle 2.11.0 is stable, but its Compose compileSdk path requires AGP 9.2.0 or newer and the candidate has not passed the local lint/build probe.",
-      "unblockCondition": "Move the AGP lane to the required version, then run `python scripts/probe_dependency_upgrade.py --dependency lifecycle --version 2.11.0` before changing this pin.",
+      "reason": "The catalog pin 2.10.0 is below the 2.11.1 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency lifecycle --version 2.11.1` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "not-run",
         "version": null,
-        "command": "python scripts/probe_dependency_upgrade.py --dependency lifecycle --version 2.11.0"
+        "command": "python scripts/probe_dependency_upgrade.py --dependency lifecycle --version 2.11.1"
       },
       "candidateDecision": {
         "action": "hold",
-        "candidateVersion": "2.11.0",
+        "candidateVersion": "2.11.1",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency lifecycle --version 2.11.0"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency lifecycle --version 2.11.1"
       },
       "lintReviewRequired": true
     },
@@ -334,7 +356,7 @@
       "latestStable": "2.10.2",
       "source": "https://developer.android.com/jetpack/androidx/releases/navigation",
       "metadataSource": "https://dl.google.com/dl/android/maven2/androidx/navigation/navigation-compose/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
       "reason": "The catalog pin 2.9.8 is below the 2.10.2 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
       "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency navigation --version 2.10.2` and retain the new pin only after the local compatibility probe passes.",
@@ -353,13 +375,13 @@
     "coil": {
       "coordinate": "io.coil-kt.coil3:coil-compose",
       "pinnedVersion": "3.5.0",
-      "latestStable": "3.6.3",
+      "latestStable": "3.7.0",
       "source": "https://github.com/coil-kt/coil/releases",
       "metadataSource": "https://repo1.maven.org/maven2/io/coil-kt/coil3/coil-compose/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "The catalog pin 3.5.0 is below the 3.6.3 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
-      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency coil --version 3.6.3` and retain the new pin only after the local compatibility probe passes.",
+      "reason": "The catalog pin 3.5.0 is below the 3.7.0 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency coil --version 3.7.0` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "3.5.0",
@@ -369,21 +391,21 @@
       },
       "candidateDecision": {
         "action": "hold",
-        "candidateVersion": "3.6.3",
+        "candidateVersion": "3.7.0",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency coil --version 3.6.3"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency coil --version 3.7.0"
       }
     },
     "okhttp": {
       "coordinate": "com.squareup.okhttp3:okhttp",
       "pinnedVersion": "5.5.0",
-      "latestStable": "5.5.0",
+      "latestStable": "5.5.1",
       "source": "https://square.github.io/okhttp/changelogs/changelog/",
       "metadataSource": "https://repo1.maven.org/maven2/com/squareup/okhttp3/okhttp/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
-      "state": "current",
-      "reason": "The catalog pin matches the latest stable version returned by authoritative metadata.",
-      "unblockCondition": "Run `python scripts/refresh_dependency_freshness.py` before changing this pin.",
+      "reviewedOn": "2026-12-24",
+      "state": "held",
+      "reason": "The catalog pin 5.5.0 is below the 5.5.1 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency okhttp --version 5.5.1` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "5.5.0",
@@ -392,10 +414,10 @@
         "gradleCommand": "gradlew.bat :app:testQaUnitTest :app:lintQa :app:assembleQa --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx2048m -Dorg.gradle.workers.max=1"
       },
       "candidateDecision": {
-        "action": "adopt",
-        "candidateVersion": "5.5.0",
+        "action": "hold",
+        "candidateVersion": "5.5.1",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency okhttp --version 5.5.0"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency okhttp --version 5.5.1"
       }
     },
     "lottieCompose": {
@@ -404,7 +426,7 @@
       "latestStable": "6.7.1",
       "source": "https://github.com/airbnb/lottie-android/releases",
       "metadataSource": "https://repo1.maven.org/maven2/com/airbnb/android/lottie-compose/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "current",
       "reason": "The catalog pin matches the latest stable version returned by authoritative metadata.",
       "unblockCondition": "Run `python scripts/refresh_dependency_freshness.py` before changing this pin.",
@@ -423,13 +445,13 @@
     "onnxruntime": {
       "coordinate": "com.microsoft.onnxruntime:onnxruntime-android",
       "pinnedVersion": "1.28.0",
-      "latestStable": "1.30.0",
+      "latestStable": "1.32.0",
       "source": "https://github.com/microsoft/onnxruntime/releases",
       "metadataSource": "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "Adopted 1.28.0 on 2026-10-05: the strict-verification probe passed, all four per-ABI APKs stay inside their size budgets (compressed growth 0.9 to 1.5 MB per ABI), 16 KB alignment holds on arm64-v8a and x86_64, and on an API 35 x86_64 emulator LaMa inpainting runs through XNNPACK and Whisper transcribes the spoken acceptance clip. 1.29.0 and 1.30.0 are held on size: 1.30.0 grows the compressed native payload by 3.8 to 6.2 MB per ABI, past the 2 MB per-ABI growth budget.",
-      "unblockCondition": "Ship a reduced-operator ONNX Runtime build covering only the operators of the pinned Whisper, LaMa and upscale models, or raise the per-ABI growth budget deliberately, then run `python scripts/probe_dependency_upgrade.py --dependency onnxruntime --version 1.30.0`, the APK size check, and the on-device Whisper and inpainting fixtures before moving the pin.",
+      "reason": "ONNX Runtime 1.32.0 is newer than the pinned 1.28.0; every ONNX Runtime release changes the native payload in all four ABIs, so it needs the per-ABI size review and the on-device Whisper and inpaint fixtures before adoption.",
+      "unblockCondition": "Complete the per-ABI size and model-output review, then run `python scripts/probe_dependency_upgrade.py --dependency onnxruntime --version 1.32.0` and retain the candidate only when the APK budget and on-device fixtures stay green.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "1.28.0",
@@ -439,21 +461,21 @@
       },
       "candidateDecision": {
         "action": "hold",
-        "candidateVersion": "1.30.0",
+        "candidateVersion": "1.32.0",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency onnxruntime --version 1.30.0"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency onnxruntime --version 1.32.0"
       }
     },
     "mediapipe": {
       "coordinate": "com.google.mediapipe:tasks-vision",
       "pinnedVersion": "1.0.0",
-      "latestStable": "1.0.0",
+      "latestStable": "1.5.0",
       "source": "https://github.com/google-ai-edge/mediapipe/releases",
       "metadataSource": "https://dl.google.com/dl/android/maven2/com/google/mediapipe/tasks-vision/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
-      "state": "current",
-      "reason": "The catalog pin matches the latest stable version returned by authoritative metadata.",
-      "unblockCondition": "Run `python scripts/refresh_dependency_freshness.py` before changing this pin.",
+      "reviewedOn": "2026-12-24",
+      "state": "held",
+      "reason": "The catalog pin 1.0.0 is below the 1.5.0 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency mediapipe --version 1.5.0` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "passed",
         "version": "1.0.0",
@@ -462,44 +484,44 @@
         "gradleCommand": "gradlew.bat :app:testQaUnitTest :app:lintQa :app:assembleQa --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1024m -Dorg.gradle.workers.max=1"
       },
       "candidateDecision": {
-        "action": "adopt",
-        "candidateVersion": "1.0.0",
+        "action": "hold",
+        "candidateVersion": "1.5.0",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency mediapipe --version 1.0.0"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency mediapipe --version 1.5.0"
       }
     },
     "protobufJavalite": {
       "coordinate": "com.google.protobuf:protobuf-javalite",
       "pinnedVersion": "4.27.5",
-      "latestStable": "4.36.2",
+      "latestStable": "4.37.1",
       "source": "https://github.com/protocolbuffers/protobuf/releases",
       "metadataSource": "https://repo1.maven.org/maven2/com/google/protobuf/protobuf-javalite/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "The pin stays on protobuf 4.27.5 to cover MediaPipe's transitive 4.26.1 and GHSA-735f-pc8j-v9w8 without claiming that 4.35.1's gencode/runtime enforcement is compatible with MediaPipe 0.10.35 generated classes.",
-      "unblockCondition": "After MediaPipe ships a build with a protobuf floor at or above 4.35, run `python scripts/probe_dependency_upgrade.py --dependency protobufJavalite --version 4.35.1` and the generated-code tests before changing this pin.",
+      "reason": "The pin stays on protobuf 4.27.5; authoritative metadata reports 4.37.1, but MediaPipe's generated classes and the advisory floor have not been validated against that runtime.",
+      "unblockCondition": "Move MediaPipe's generated-code floor first, then run `python scripts/probe_dependency_upgrade.py --dependency protobufJavalite --version 4.37.1` and the protobuf/MediaPipe fixtures before changing this pin.",
       "compatibilityProbe": {
         "status": "not-run",
         "version": null,
-        "command": "python scripts/probe_dependency_upgrade.py --dependency protobufJavalite --version 4.36.2"
+        "command": "python scripts/probe_dependency_upgrade.py --dependency protobufJavalite --version 4.37.1"
       },
       "candidateDecision": {
         "action": "hold",
-        "candidateVersion": "4.36.2",
+        "candidateVersion": "4.37.1",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency protobufJavalite --version 4.36.2"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency protobufJavalite --version 4.37.1"
       }
     },
     "robolectric": {
       "coordinate": "org.robolectric:robolectric",
       "pinnedVersion": "4.16.1",
-      "latestStable": "4.17",
+      "latestStable": "4.18.1",
       "source": "https://github.com/robolectric/robolectric/releases",
       "metadataSource": "https://repo1.maven.org/maven2/org/robolectric/robolectric/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "held",
-      "reason": "The catalog pin 4.16.1 is below the 4.17 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
-      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency robolectric --version 4.17` and retain the new pin only after the local compatibility probe passes.",
+      "reason": "The catalog pin 4.16.1 is below the 4.18.1 stable version reported by authoritative metadata; no compatibility probe has approved the change.",
+      "unblockCondition": "Run `python scripts/probe_dependency_upgrade.py --dependency robolectric --version 4.18.1` and retain the new pin only after the local compatibility probe passes.",
       "compatibilityProbe": {
         "status": "baseline",
         "version": "4.16.1",
@@ -507,9 +529,9 @@
       },
       "candidateDecision": {
         "action": "hold",
-        "candidateVersion": "4.17",
+        "candidateVersion": "4.18.1",
         "releaseChannel": "stable",
-        "probe": "python scripts/probe_dependency_upgrade.py --dependency robolectric --version 4.17"
+        "probe": "python scripts/probe_dependency_upgrade.py --dependency robolectric --version 4.18.1"
       }
     },
     "androidxBenchmark": {
@@ -518,7 +540,7 @@
       "latestStable": "1.5.0",
       "source": "https://developer.android.com/jetpack/androidx/releases/benchmark",
       "metadataSource": "https://dl.google.com/dl/android/maven2/androidx/benchmark/benchmark-junit4/maven-metadata.xml",
-      "reviewedOn": "2026-10-05",
+      "reviewedOn": "2026-12-24",
       "state": "pre-release",
       "reason": "The catalog intentionally uses pre-release 1.5.0-beta01; stable metadata stops at 1.4.1.",
       "unblockCondition": "Wait for the stable 1.5.x benchmark line, then run `python scripts/probe_dependency_upgrade.py --dependency androidxBenchmark --version 1.4.1` before changing this pin.",

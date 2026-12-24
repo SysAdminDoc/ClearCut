@@ -153,11 +153,14 @@ def main() -> int:
         snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
         if args.dependency not in snapshot["dependencies"]:
             raise RuntimeError(f"dependency is not tracked by the freshness snapshot: {args.dependency}")
-        actual = catalog.get(args.dependency)
+        if args.dependency == "gradleWrapper":
+            actual = ".".join(str(part) for part in wrapper_gradle_version())
+            staged_in = "gradle/wrapper/gradle-wrapper.properties (URL and distributionSha256Sum)"
+        else:
+            actual = catalog.get(args.dependency)
+            staged_in = "gradle/libs.versions.toml"
         if actual != args.version:
-            raise RuntimeError(
-                f"stage {args.version} in gradle/libs.versions.toml first; catalog currently has {actual}"
-            )
+            raise RuntimeError(f"stage {args.version} in {staged_in} first; it currently has {actual}")
         preflight(args.dependency, args.version, catalog)
     except (OSError, json.JSONDecodeError, KeyError, RuntimeError) as exc:
         print(f"dependency compatibility probe blocked: {exc}", file=sys.stderr)

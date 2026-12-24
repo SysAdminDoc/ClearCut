@@ -49,6 +49,7 @@ class DependencyFreshnessTest {
         "protobufJavalite",
         "robolectric",
         "androidxBenchmark",
+        "gradleWrapper",
     )
 
     @Test
@@ -101,7 +102,8 @@ class DependencyFreshnessTest {
             snapshotAgeDays <= reviewHorizonDays,
         )
 
-        val catalog = parseCatalogVersions(root)
+        // The wrapper pin lives in gradle-wrapper.properties, not the catalog.
+        val catalog = parseCatalogVersions(root) + ("gradleWrapper" to wrapperGradleVersion(root))
         val dependencies = snapshot.getJSONObject("dependencies")
         trackedVersionKeys.forEach { key ->
             assertTrue("Snapshot is missing tracked dependency '$key'.", dependencies.has(key))
@@ -217,6 +219,13 @@ class DependencyFreshnessTest {
             "Tracked dependency keys missing from libs.versions.toml: $missing",
             missing.isEmpty(),
         )
+    }
+
+    private fun wrapperGradleVersion(root: File): String {
+        val properties = File(root, "gradle/wrapper/gradle-wrapper.properties").readText()
+        return requireNotNull(Regex("""gradle-(\d+(?:\.\d+)+)-(?:bin|all)\.zip""").find(properties)) {
+            "gradle-wrapper.properties names no Gradle distribution"
+        }.groupValues[1]
     }
 
     private fun parseCatalogVersions(root: File): Map<String, String> {
