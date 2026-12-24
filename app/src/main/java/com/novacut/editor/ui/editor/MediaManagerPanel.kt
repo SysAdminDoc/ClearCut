@@ -1363,6 +1363,16 @@ private fun MediaDiagnosticCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = semanticColors.subtext,
                         )
+                        track.longestSyncFrameIntervalMs?.let { gapMs ->
+                            Text(
+                                text = stringResource(
+                                    R.string.media_diagnostics_keyframe_spacing,
+                                    com.novacut.editor.ui.export.secondsText(gapMs / 1000f),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = semanticColors.subtext,
+                            )
+                        }
                     }
                 }
 

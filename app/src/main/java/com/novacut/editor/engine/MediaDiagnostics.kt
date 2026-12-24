@@ -53,6 +53,8 @@ data class MediaTrackDiagnostic(
     val syncFrameScanTruncated: Boolean = false,
     val firstSyncFrameMs: Long? = null,
     val lastSyncFrameMs: Long? = null,
+    /** Longest gap between sync frames: how far a trim may have to re-encode to reach a keyframe. */
+    val longestSyncFrameIntervalMs: Long? = null,
     val timestampRisk: String? = null,
 ) {
     val isVideo: Boolean get() = mediaType == "video"
@@ -107,6 +109,7 @@ internal data class MediaTimestampStats(
     val lastSyncFrameUs: Long? = null,
     val syncFrameCount: Int = 0,
     val scanTruncated: Boolean = false,
+    val longestSyncFrameIntervalUs: Long? = null,
 )
 
 internal fun timestampRiskFor(
@@ -307,6 +310,7 @@ class MediaDiagnosticsProbe @Inject constructor(
             syncFrameScanTruncated = stats.scanTruncated,
             firstSyncFrameMs = stats.firstSyncFrameUs?.div(1000L),
             lastSyncFrameMs = stats.lastSyncFrameUs?.div(1000L),
+            longestSyncFrameIntervalMs = stats.longestSyncFrameIntervalUs?.div(1000L),
             timestampRisk = timestampRiskFor(stats, isVideo),
         )
     }
@@ -327,6 +331,7 @@ class MediaDiagnosticsProbe @Inject constructor(
         var lastSyncFrameUs: Long? = null
         var syncFrameCount = 0
         var scanTruncated = false
+        val spacing = KeyframeSpacing()
         try {
             while (true) {
                 val sampleTimeUs = extractor.sampleTime
@@ -340,6 +345,7 @@ class MediaDiagnosticsProbe @Inject constructor(
                     syncFrameCount++
                     if (firstSyncFrameUs == null) firstSyncFrameUs = sampleTimeUs
                     lastSyncFrameUs = sampleTimeUs
+                    spacing.addSyncSample(sampleTimeUs)
                 }
                 if (sampleCount >= MAX_SAMPLES_TO_SCAN) {
                     scanTruncated = true
@@ -358,6 +364,7 @@ class MediaDiagnosticsProbe @Inject constructor(
             lastSyncFrameUs = lastSyncFrameUs,
             syncFrameCount = syncFrameCount,
             scanTruncated = scanTruncated,
+            longestSyncFrameIntervalUs = spacing.longestUs,
         )
     }
 

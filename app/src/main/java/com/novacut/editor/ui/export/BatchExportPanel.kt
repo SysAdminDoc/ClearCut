@@ -671,6 +671,10 @@ private fun ExportConfig.describeForQueue(): String = buildString {
                 append(" • ")
                 append(stringResource(R.string.export_constant_frame_rate_pill))
             }
+            keyframeIntervalSeconds?.let { seconds ->
+                append(" • ")
+                append(stringResource(R.string.export_contract_keyframes_every, secondsText(seconds)))
+            }
         }
     }
 }

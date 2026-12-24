@@ -56,6 +56,8 @@ object TrimEdgePlanner {
         if (!config.allowStreamCopy || resumeRequested) return false
         // CFR requests need the rendered path so the chosen rate is in the output samples.
         if (config.forceConstantFrameRate) return false
+        // Copied samples keep the source's keyframes, so a fixed interval needs the rendered path.
+        if (config.keyframeIntervalSeconds != null) return false
         // Copied samples keep the source metadata, so scrub and opt-in metadata policies need a render.
         if (config.scrubMetadata) return false
         if (config.preserveSourceLocationMetadata || config.preserveSourceStreamMetadata) return false

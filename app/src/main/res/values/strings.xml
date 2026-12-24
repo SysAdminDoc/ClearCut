@@ -2185,6 +2185,7 @@
     <string name="media_diagnostics_video_details">%1$s · %2$s · %3$s</string>
     <string name="media_diagnostics_sync_frames">%1$d sync frames</string>
     <string name="media_diagnostics_sync_frames_approx">%1$d+ sync frames</string>
+    <string name="media_diagnostics_keyframe_spacing">Keyframes up to %1$s s apart</string>
     <string name="media_diagnostics_timestamp_risk">Timestamp risk: %1$s</string>
     <string name="media_diagnostics_color_risk">Color risk: %1$s</string>
     <string name="media_diagnostics_previous_sync">Previous sync frame</string>
@@ -3840,6 +3841,13 @@
     <string name="export_contract_no_audio">no audio</string>
     <string name="export_contract_companion">%1$s: %2$s</string>
     <string name="export_contract_fallback_also">Also made with a fallback encoder or path</string>
+    <string name="export_contract_field_keyframe_interval">Keyframe interval</string>
+    <string name="export_contract_seconds">%1$s s</string>
+    <string name="export_contract_keyframes_every">keyframes every %1$s s</string>
+    <string name="export_keyframe_interval_title">Keyframe interval</string>
+    <string name="export_keyframe_interval_auto">Automatic (%1$s s)</string>
+    <string name="export_keyframe_interval_description">Shorter intervals seek faster and make the file cheaper to trim again later, since less has to be re-encoded around each cut. They spend more of the bitrate on keyframes, so the picture can soften a little. Automatic uses %1$s s and lets Fast Trim keep the source\'s own keyframes. A fixed interval re-encodes the whole video.</string>
+    <string name="export_keyframe_interval_preset_cap">Platform presets keep keyframes %1$s s apart or closer so the video streams and seeks smoothly.</string>
     <string name="timeline_export_blocked_title">%1$s export blocked</string>
     <string name="timeline_export_blocked_body">ClearCut found a timeline issue that would make the handoff unreliable.</string>
     <string name="timeline_export_notes_title">%1$s exported with notes</string>

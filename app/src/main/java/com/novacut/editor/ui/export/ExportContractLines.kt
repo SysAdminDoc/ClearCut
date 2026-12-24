@@ -101,6 +101,7 @@ private fun observedSummary(observed: ExportObservation): String = listOfNotNull
     observed.audioMimeType?.let(::codecLabel),
     sizeText(observed.width, observed.height),
     observed.frameRate?.let { stringResource(R.string.export_contract_fps, frameRateText(it)) },
+    observed.keyframeIntervalSeconds?.let { stringResource(R.string.export_contract_keyframes_every, secondsText(it)) },
     observed.container,
 ).joinToString(" · ")
 
@@ -113,6 +114,7 @@ private fun fieldLabel(field: ExportContractField): String = stringResource(
         ExportContractField.SIZE -> R.string.export_contract_field_size
         ExportContractField.FRAME_RATE -> R.string.export_contract_field_frame_rate
         ExportContractField.FAST_START -> R.string.export_contract_field_fast_start
+        ExportContractField.KEYFRAME_INTERVAL -> R.string.export_contract_field_keyframe_interval
     }
 )
 
@@ -129,6 +131,9 @@ private fun requestedValue(contract: ExportContractReport, field: ExportContract
     ExportContractField.FAST_START -> stringResource(
         if (contract.requestedFastStart) R.string.export_contract_on else R.string.export_contract_off
     )
+    ExportContractField.KEYFRAME_INTERVAL -> contract.requestedKeyframeIntervalSeconds?.let {
+        stringResource(R.string.export_contract_seconds, secondsText(it))
+    }
 } ?: stringResource(R.string.export_contract_unknown)
 
 @Composable
@@ -145,6 +150,10 @@ private fun observedValue(observed: ExportObservation, field: ExportContractFiel
     ExportContractField.FAST_START -> observed.fastStart?.let {
         stringResource(if (it) R.string.export_contract_on else R.string.export_contract_off)
     }
+    // The spacing the encoder really used, which is what a refused request shows here.
+    ExportContractField.KEYFRAME_INTERVAL -> observed.keyframeIntervalSeconds?.let {
+        stringResource(R.string.export_contract_seconds, secondsText(it))
+    }
 } ?: stringResource(R.string.export_contract_unknown)
 
 private fun codecLabel(mimeType: String): String =
@@ -157,3 +166,9 @@ private fun sizeText(width: Int?, height: Int?): String? =
 
 private fun frameRateText(frameRate: Float): String =
     if (frameRate % 1f == 0f) frameRate.toInt().toString() else String.format(Locale.US, "%.2f", frameRate)
+
+/** Keyframe spacing to a tenth of a second, without a trailing ".0". */
+internal fun secondsText(seconds: Float): String {
+    val tenths = kotlin.math.round(seconds * 10f) / 10f
+    return if (tenths % 1f == 0f) tenths.toInt().toString() else String.format(Locale.US, "%.1f", tenths)
+}

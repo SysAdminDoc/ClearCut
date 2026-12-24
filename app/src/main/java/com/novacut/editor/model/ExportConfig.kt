@@ -64,12 +64,34 @@ data class ExportConfig(
     // the two opt-in flags below are ignored while scrubbing is enabled.
     val scrubMetadata: Boolean = false,
     val preserveSourceLocationMetadata: Boolean = false,
-    val preserveSourceStreamMetadata: Boolean = false
+    val preserveSourceStreamMetadata: Boolean = false,
+    /**
+     * Seconds between video keyframes. Null is automatic: re-encoded video uses the
+     * encoder default ([DEFAULT_KEYFRAME_INTERVAL_SECONDS]) and the fast-trim paths keep
+     * the source's own keyframes. A fixed value re-encodes the whole picture so every
+     * keyframe follows it, which is why it turns the copy paths off.
+     */
+    val keyframeIntervalSeconds: Float? = null,
 ) {
     init {
         require(videoBitrate > 0) { "Bitrate must be positive" }
         require(audioBitrate > 0) { "Audio bitrate must be positive" }
+        require(keyframeIntervalSeconds == null || keyframeIntervalSeconds > 0f) {
+            "Keyframe interval must be positive"
+        }
     }
+
+    /** The interval handed to the video encoder. */
+    val encoderKeyframeIntervalSeconds: Float
+        get() = keyframeIntervalSeconds ?: DEFAULT_KEYFRAME_INTERVAL_SECONDS
+
+    /** Stream copy and trim reuse keep source frames, so CFR and a fixed keyframe interval need a full render. */
+    val fastTrimAvailable: Boolean
+        get() = !forceConstantFrameRate && keyframeIntervalSeconds == null
+
+    /** A platform preset caps the interval so its stream-safe delivery keeps seeking smoothly. */
+    fun allowsKeyframeInterval(seconds: Float): Boolean =
+        platformPreset?.let { seconds <= it.maxKeyframeIntervalSeconds } ?: true
 
     /** Apply every delivery setting from a platform preset in one data-driven operation. */
     fun withPlatformPreset(preset: PlatformPreset): ExportConfig = copy(
@@ -78,6 +100,7 @@ data class ExportConfig(
         frameRate = preset.frameRate,
         codec = preset.codec,
         platformPreset = preset,
+        keyframeIntervalSeconds = keyframeIntervalSeconds?.takeIf { it <= preset.maxKeyframeIntervalSeconds },
     )
 
     /** Use the selected delivery ratio, or the project canvas for a custom export. */
@@ -128,6 +151,12 @@ data class ExportConfig(
         // priority over picture quality for long timelines.
         const val MIN_TARGET_VIDEO_BITRATE = 250_000
         const val MIN_TARGET_AUDIO_BITRATE = 64_000
+
+        /** Media3's own encoder default, used whenever the interval is automatic. */
+        const val DEFAULT_KEYFRAME_INTERVAL_SECONDS = 1f
+        /** Longest interval a stream-safe platform preset allows. */
+        const val STREAM_SAFE_MAX_KEYFRAME_INTERVAL_SECONDS = 2f
+        val KEYFRAME_INTERVAL_CHOICES: List<Float> = listOf(0.5f, 1f, 2f, 4f)
 
         fun youtube1080() = ExportConfig(
             resolution = Resolution.FHD_1080P, frameRate = 30, quality = ExportQuality.HIGH,
@@ -258,6 +287,8 @@ enum class PlatformPreset(
     val codec: VideoCodec,
     /** Platform delivery targets require progressive MP4 metadata placement. */
     val requiresStreamSafeMp4: Boolean = true,
+    /** Longest keyframe interval the export sheet offers while this preset is selected. */
+    val maxKeyframeIntervalSeconds: Float = ExportConfig.STREAM_SAFE_MAX_KEYFRAME_INTERVAL_SECONDS,
 ) {
     YOUTUBE_1080(
         "YouTube 1080p", Resolution.FHD_1080P, AspectRatio.RATIO_16_9, 30, VideoCodec.H264

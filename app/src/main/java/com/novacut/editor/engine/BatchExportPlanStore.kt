@@ -329,6 +329,8 @@ private fun exportConfigToJson(config: ExportConfig): JSONObject = JSONObject().
     put("scrubMetadata", config.scrubMetadata)
     put("preserveSourceLocationMetadata", config.preserveSourceLocationMetadata)
     put("preserveSourceStreamMetadata", config.preserveSourceStreamMetadata)
+    // Written only when fixed, so an automatic config keeps the fingerprint it always had.
+    config.keyframeIntervalSeconds?.let { put("keyframeIntervalSeconds", it.toDouble()) }
 }
 
 private fun exportConfigFromJson(json: JSONObject?): ExportConfig? {
@@ -404,6 +406,9 @@ private fun exportConfigFromJson(json: JSONObject?): ExportConfig? {
             scrubMetadata = json.optBoolean("scrubMetadata", false),
             preserveSourceLocationMetadata = json.optBoolean("preserveSourceLocationMetadata", false),
             preserveSourceStreamMetadata = json.optBoolean("preserveSourceStreamMetadata", false),
+            // Plans saved before the setting existed, or holding a value it never offered, stay automatic.
+            keyframeIntervalSeconds = json.optDouble("keyframeIntervalSeconds", Double.NaN).toFloat()
+                .takeIf { it in ExportConfig.KEYFRAME_INTERVAL_CHOICES },
         )
     }.getOrNull()
 }

@@ -34,6 +34,7 @@ ClearCut doesn't upload anything. When an export finishes, you can open it in an
 - **Codec**: H.264 works on every phone. HEVC, AV1 and VP9 show up only when the phone has a hardware encoder for them.
 - **Quality**: Small File, Balanced or Best Quality, which set the video bitrate.
 - **Audio**: AAC, at 256 kbps unless a file-size target needs less. Opus and FLAC aren't offered, because their export path isn't verified yet.
+- **Keyframe interval**: `Automatic` uses 1 second and lets Fast Trim keep the source's keyframes. A fixed 0.5, 1, 2 or 4 seconds re-encodes the whole video, so Fast Trim and smart trim are off for it. Shorter spacing seeks faster and leaves less to re-encode when the file is trimmed again. Longer spacing puts more of the bitrate into the picture. Platform presets offer 2 seconds or less.
 - **Constant frame rate**: turns variable-frame-rate phone footage into a steady rate before the render.
 - **Range**: export part of the timeline instead of all of it.
 - **File name**: a template with `{name}`, `{date}`, `{time}`, `{res}`, `{codec}`, `{fps}`, `{preset}` and `{duration}`.
@@ -101,6 +102,7 @@ When the file is written, ClearCut reads it back and compares it with what you a
 - The frame rate, within half a frame per second.
 - The container (MP4 or WebM).
 - For presets, the stream-safe layout.
+- With a fixed keyframe interval, the longest gap between keyframes in the file, within half the setting. Encoders are free to ignore the request, so the history row shows the spacing the file really has.
 
 Export history shows one verdict per file.
 

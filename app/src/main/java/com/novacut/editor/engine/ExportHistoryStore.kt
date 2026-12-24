@@ -50,7 +50,7 @@ enum class ExportContractDisposition {
 enum class ExportOutputKind { VIDEO, AUDIO, GIF, IMAGE }
 
 /** A requested property the finished file didn't match. */
-enum class ExportContractField { CONTAINER, VIDEO_CODEC, AUDIO_CODEC, SIZE, FRAME_RATE, FAST_START }
+enum class ExportContractField { CONTAINER, VIDEO_CODEC, AUDIO_CODEC, SIZE, FRAME_RATE, FAST_START, KEYFRAME_INTERVAL }
 
 /** What a finished file holds, read from the file itself. Null means it couldn't be read. */
 data class ExportObservation(
@@ -64,6 +64,8 @@ data class ExportObservation(
     val frameRate: Float? = null,
     val durationMs: Long? = null,
     val fastStart: Boolean? = null,
+    /** Longest gap between keyframes in the file, which is the interval the encoder really used. */
+    val keyframeIntervalSeconds: Float? = null,
 )
 
 /** A stem after the first that came out unreadable ([failure]) or different ([mismatches]). */
@@ -91,6 +93,8 @@ data class ExportContractReport(
     val requestedMaxWidth: Int? = null,
     val requestedFrameRate: Int? = null,
     val requestedFastStart: Boolean = false,
+    /** A fixed keyframe interval the export asked for; null when it was left automatic. */
+    val requestedKeyframeIntervalSeconds: Float? = null,
     /** The timeline had audible audio, so the file must carry an audio track. */
     val requestedAudioTrack: Boolean = false,
     val expectedDurationMs: Long? = null,
@@ -167,10 +171,20 @@ data class ExportContractReport(
             add(ExportContractField.FRAME_RATE)
         }
         if (requestedFastStart && observed.fastStart == false) add(ExportContractField.FAST_START)
+        // Scene cuts only shorten gaps, so the longest one tracks the setting. A file too short
+        // for two keyframes has nothing to compare.
+        val keyframes = observed.keyframeIntervalSeconds
+        if (requestedKeyframeIntervalSeconds != null && keyframes != null &&
+            kotlin.math.abs(keyframes - requestedKeyframeIntervalSeconds) >
+            maxOf(CONTRACT_KEYFRAME_TOLERANCE_SECONDS, requestedKeyframeIntervalSeconds / 2f)
+        ) {
+            add(ExportContractField.KEYFRAME_INTERVAL)
+        }
     }
 }
 
 private const val CONTRACT_FRAME_RATE_TOLERANCE = 0.5f
+private const val CONTRACT_KEYFRAME_TOLERANCE_SECONDS = 0.25f
 private const val CONTRACT_NOTE_MAX_CHARS = 600
 
 data class ExportHistoryEntry(
@@ -413,6 +427,7 @@ internal fun requestedExportContract(
                 requestedHeight = safe.height,
                 requestedFrameRate = config.frameRate,
                 requestedFastStart = config.requiresStreamSafeOutput(extension),
+                requestedKeyframeIntervalSeconds = config.keyframeIntervalSeconds,
                 requestedAudioTrack = timelineHasAudio,
                 expectedDurationMs = duration,
             )
@@ -458,6 +473,7 @@ internal fun inspectExportOutput(file: File, contract: ExportContractReport): Ex
                 frameRate = result.frameRate.takeIf { result.hasVideo && it > 0f },
                 durationMs = result.durationMs.takeIf { it > 0L },
                 fastStart = result.fastStart.takeIf { result.container == ExportContainer.MP4 },
+                keyframeIntervalSeconds = if (result.valid && result.hasVideo) KeyframeSpacing.ofVideoFile(file) else null,
             )
         }
         ExportOutputKind.GIF, ExportOutputKind.IMAGE -> ImageHeader.read(file)?.let { header ->
@@ -615,6 +631,7 @@ private fun ExportContractReport.toJson(): JSONObject = JSONObject().apply {
     putNullable("requestedMaxWidth", requestedMaxWidth)
     putNullable("requestedFrameRate", requestedFrameRate)
     put("requestedFastStart", requestedFastStart)
+    putNullable("requestedKeyframeIntervalSeconds", requestedKeyframeIntervalSeconds?.toDouble())
     put("requestedAudioTrack", requestedAudioTrack)
     putNullable("expectedDurationMs", expectedDurationMs)
     putNullable("fallbackSummary", fallbackSummary)
@@ -631,6 +648,7 @@ private fun ExportContractReport.toJson(): JSONObject = JSONObject().apply {
             putNullable("frameRate", observed.frameRate?.toDouble())
             putNullable("durationMs", observed.durationMs)
             putNullable("fastStart", observed.fastStart)
+            putNullable("keyframeIntervalSeconds", observed.keyframeIntervalSeconds?.toDouble())
         }
     })
     put("mismatches", JSONArray(mismatches.map { it.name }))
@@ -660,6 +678,7 @@ private fun exportContractFromJson(json: JSONObject): ExportContractReport? {
             frameRate = o.optNullableDouble("frameRate")?.toFloat(),
             durationMs = o.optNullableLong("durationMs"),
             fastStart = if (o.has("fastStart") && !o.isNull("fastStart")) o.optBoolean("fastStart") else null,
+            keyframeIntervalSeconds = o.optNullableDouble("keyframeIntervalSeconds")?.toFloat()?.takeIf { it > 0f },
         )
     }
     val disposition = ExportContractDisposition.entries.firstOrNull { it.name == json.optString("disposition") }
@@ -680,6 +699,8 @@ private fun exportContractFromJson(json: JSONObject): ExportContractReport? {
         requestedMaxWidth = json.optNullableInt("requestedMaxWidth"),
         requestedFrameRate = json.optNullableInt("requestedFrameRate"),
         requestedFastStart = json.optBoolean("requestedFastStart"),
+        requestedKeyframeIntervalSeconds = json.optNullableDouble("requestedKeyframeIntervalSeconds")
+            ?.toFloat()?.takeIf { it > 0f },
         requestedAudioTrack = json.optBoolean("requestedAudioTrack"),
         expectedDurationMs = json.optNullableLong("expectedDurationMs"),
         fallbackSummary = json.optNullableString("fallbackSummary"),

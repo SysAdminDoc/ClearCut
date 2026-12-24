@@ -2782,6 +2782,8 @@ class VideoEngine @Inject constructor(
                         .setRequestedVideoEncoderSettings(
                             VideoEncoderSettings.Builder()
                                 .setBitrate(config.videoBitrate)
+                                // Encoders may ignore this; history reads the real spacing back from the file.
+                                .setiFrameIntervalSeconds(config.encoderKeyframeIntervalSeconds)
                                 .build()
                         )
                         .setRequestedAudioEncoderSettings(

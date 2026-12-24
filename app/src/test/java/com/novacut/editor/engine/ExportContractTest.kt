@@ -8,6 +8,7 @@ import com.novacut.editor.model.PlatformPreset
 import com.novacut.editor.model.Track
 import com.novacut.editor.model.TrackType
 import com.novacut.editor.model.VideoCodec
+import com.novacut.editor.model.requiresStreamSafeOutput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -459,5 +460,77 @@ class ExportContractTest {
         assertEquals(ExportObservation(valid = true, container = "PNG", width = 1920, height = 1080), observation)
         val notImage = temp.newFile("sheet2.png").apply { writeText("plain text") }
         assertFalse(inspectExportOutput(notImage, requestedExportContract(ExportConfig(exportAsGif = true), "gif", 0L)).valid)
+    }
+
+    @Test
+    fun aFixedKeyframeIntervalIsRequestedAndTheFileRecordsTheIntervalTheEncoderUsed() {
+        // Automatic asks for nothing, so whatever spacing the file holds is recorded but never a difference.
+        val automatic = requestedExportContract(ExportConfig(), "mp4", 10_000L)
+        assertNull(automatic.requestedKeyframeIntervalSeconds)
+        assertTrue(automatic.evaluate(exactVideo.copy(keyframeIntervalSeconds = 3f)).mismatches.isEmpty())
+        assertEquals(1f, ExportConfig().encoderKeyframeIntervalSeconds)
+        assertEquals(4f, ExportConfig(keyframeIntervalSeconds = 4f).encoderKeyframeIntervalSeconds)
+
+        // An encoder that ignores a 4 s request and writes 1 s keyframes is recorded at 1 s.
+        val output = temp.newFile("gop.mp4").apply { writeBytes(ByteArray(64)) }
+        val entry = buildExportHistoryEntry(
+            projectId = "project",
+            projectName = "Gop",
+            status = ExportHistoryStatus.COMPLETE,
+            startedAtEpochMs = 100L,
+            finishedAtEpochMs = 200L,
+            outputFile = output,
+            config = ExportConfig(keyframeIntervalSeconds = 4f),
+            timelineDurationMs = 10_000L,
+        )
+        assertEquals(4f, entry.contract?.requestedKeyframeIntervalSeconds)
+        val historyFile = temp.root.resolve("history.json")
+        ExportHistoryStore(historyFile, inspectOutput = { _, _ -> exactVideo.copy(keyframeIntervalSeconds = 1f) }).append(entry)
+        val restored = ExportHistoryStore(historyFile).read().single().contract!!
+        assertEquals(4f, restored.requestedKeyframeIntervalSeconds)
+        assertEquals(1f, restored.observed?.keyframeIntervalSeconds)
+        assertEquals(listOf(ExportContractField.KEYFRAME_INTERVAL), restored.mismatches)
+        assertEquals(ExportContractDisposition.DEGRADED, restored.disposition)
+
+        // Scene cuts and frame timing near the setting aren't a difference.
+        val honored = requestedExportContract(ExportConfig(keyframeIntervalSeconds = 2f), "mp4", 10_000L)
+        assertTrue(honored.evaluate(exactVideo.copy(keyframeIntervalSeconds = 2.07f)).mismatches.isEmpty())
+
+        // A fixed interval re-encodes everything, so no copy path keeps the source's keyframes.
+        val fixed = ExportConfig(keyframeIntervalSeconds = 2f)
+        assertFalse(fixed.fastTrimAvailable)
+        assertFalse(TrimEdgePlanner.fastCopyAllowed(fixed, 0, 0, resumeRequested = false))
+        assertTrue(TrimEdgePlanner.fastCopyAllowed(ExportConfig(), 0, 0, resumeRequested = false))
+        assertEquals("fixed keyframe interval requested", MixedRenderExportPlanner.rejectionReason(emptyList(), fixed))
+    }
+
+    @Test
+    fun everyPlatformPresetStaysStreamSafeWithEachKeyframeIntervalItOffers() {
+        PlatformPreset.entries.forEach { preset ->
+            // A longer interval picked before the preset drops back to automatic.
+            val picked = ExportConfig(keyframeIntervalSeconds = 4f).withPlatformPreset(preset)
+            assertNull(preset.name, picked.keyframeIntervalSeconds)
+            assertTrue(preset.name, picked.encoderKeyframeIntervalSeconds <= preset.maxKeyframeIntervalSeconds)
+            assertTrue(preset.name, preset.maxKeyframeIntervalSeconds <= ExportConfig.STREAM_SAFE_MAX_KEYFRAME_INTERVAL_SECONDS)
+            val offered = ExportConfig.KEYFRAME_INTERVAL_CHOICES.filter(picked::allowsKeyframeInterval)
+            assertFalse(preset.name, 4f in offered)
+            offered.forEach { seconds ->
+                val config = picked.copy(keyframeIntervalSeconds = seconds)
+                assertEquals(preset, config.platformPreset)
+                assertTrue(config.requiresStreamSafeOutput("mp4"))
+                val contract = requestedExportContract(config, "mp4", 10_000L)
+                assertTrue(contract.requestedFastStart)
+                assertEquals(seconds, contract.requestedKeyframeIntervalSeconds)
+                assertNull(streamSafeContractFailure(ExportContainer.MP4, fastStart = true, requireFastStart = true))
+                val held = contract.evaluate(exactVideo.copy(keyframeIntervalSeconds = seconds))
+                assertFalse(ExportContractField.KEYFRAME_INTERVAL in held.mismatches)
+                assertFalse(ExportContractField.FAST_START in held.mismatches)
+            }
+        }
+        // Without a preset every choice is offered.
+        assertEquals(
+            ExportConfig.KEYFRAME_INTERVAL_CHOICES,
+            ExportConfig.KEYFRAME_INTERVAL_CHOICES.filter(ExportConfig()::allowsKeyframeInterval),
+        )
     }
 }

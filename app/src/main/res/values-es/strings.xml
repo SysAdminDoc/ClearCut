@@ -2084,6 +2084,7 @@
     <string name="media_diagnostics_video_details">%1$s · %2$s · %3$s</string>
     <string name="media_diagnostics_sync_frames">%1$d fotogramas de sincronización</string>
     <string name="media_diagnostics_sync_frames_approx">%1$d+ fotogramas de sincronización</string>
+    <string name="media_diagnostics_keyframe_spacing">Fotogramas clave separados hasta %1$s s</string>
     <string name="media_diagnostics_timestamp_risk">Riesgo de marcas de tiempo: %1$s</string>
     <string name="media_diagnostics_color_risk">Riesgo de color: %1$s</string>
     <string name="media_diagnostics_previous_sync">Fotograma de sincronización anterior</string>
@@ -3565,6 +3566,13 @@
     <string name="export_contract_no_audio">sin audio</string>
     <string name="export_contract_companion">%1$s: %2$s</string>
     <string name="export_contract_fallback_also">También se hizo con un codificador o una ruta alternativa</string>
+    <string name="export_contract_field_keyframe_interval">Intervalo de fotogramas clave</string>
+    <string name="export_contract_seconds">%1$s s</string>
+    <string name="export_contract_keyframes_every">fotogramas clave cada %1$s s</string>
+    <string name="export_keyframe_interval_title">Intervalo de fotogramas clave</string>
+    <string name="export_keyframe_interval_auto">Automático (%1$s s)</string>
+    <string name="export_keyframe_interval_description">Los intervalos más cortos permiten buscar más rápido y hacen que volver a recortar el archivo después cueste menos, porque se recodifica menos alrededor de cada corte. Dedican más tasa de bits a los fotogramas clave, por lo que la imagen puede perder algo de nitidez. Automático usa %1$s s y permite que Recorte rápido conserve los fotogramas clave del original. Un intervalo fijo recodifica todo el video.</string>
+    <string name="export_keyframe_interval_preset_cap">Los ajustes de plataforma mantienen los fotogramas clave a %1$s s o menos de distancia para que el video se transmita y se pueda buscar sin problemas.</string>
     <string name="timeline_export_blocked_title">Exportación %1$s bloqueada</string>
     <string name="timeline_export_blocked_body">ClearCut encontró un problema en la línea de tiempo que haría poco fiable el traspaso.</string>
     <string name="timeline_export_notes_title">%1$s exportado con notas</string>

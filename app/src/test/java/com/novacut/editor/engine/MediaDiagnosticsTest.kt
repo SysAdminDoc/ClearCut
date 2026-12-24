@@ -83,4 +83,16 @@ class MediaDiagnosticsTest {
         assertNull(nearestSyncFrameMs(syncFrames, 2_001L, SyncFrameDirection.NEXT))
         assertTrue(nearestSyncFrameMs(emptyList(), 0L, SyncFrameDirection.NEXT) == null)
     }
+
+    @Test
+    fun keyframeSpacingIsTheLongestGapBetweenSyncSamples() {
+        val spacing = KeyframeSpacing()
+        spacing.addSyncSample(0L)
+        // One keyframe has nothing to measure against.
+        assertNull(spacing.longestSeconds)
+        // Repeated or out-of-order times are skipped rather than read as negative gaps.
+        listOf(1_000_000L, 1_400_000L, 3_400_000L, 3_400_000L, 2_000_000L, 4_400_000L).forEach(spacing::addSyncSample)
+        assertEquals(2_000_000L, spacing.longestUs)
+        assertEquals(2f, spacing.longestSeconds!!, 0.0001f)
+    }
 }

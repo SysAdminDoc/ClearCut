@@ -1355,6 +1355,7 @@ fun ExportSheet(
                         }
                     }
                 }
+                ExportKeyframeIntervalChoice(config, onConfigChanged)
 
                 ExportToggleRow(
                     icon = Icons.Default.Speed,
@@ -1398,8 +1399,8 @@ fun ExportSheet(
                     icon = Icons.Default.Speed,
                     title = stringResource(R.string.export_fast_trim),
                     description = stringResource(R.string.export_fast_trim_description),
-                    checked = config.allowStreamCopy && !config.forceConstantFrameRate,
-                    enabled = !config.forceConstantFrameRate,
+                    checked = config.allowStreamCopy && config.fastTrimAvailable,
+                    enabled = config.fastTrimAvailable,
                     onCheckedChange = { onConfigChanged(config.copy(allowStreamCopy = it)) },
                     accent = ClearCutAccents.Green
                 )
@@ -2003,7 +2004,7 @@ internal fun ExportHistoryRow(
 }
 
 @Composable
-private fun ExportChoiceGroup(
+internal fun ExportChoiceGroup(
     title: String,
     accent: Color,
     content: @Composable ColumnScope.() -> Unit
@@ -2711,7 +2712,7 @@ private fun ExportStateCard(
 }
 
 @Composable
-private fun exportChipColors(accent: Color): androidx.compose.material3.SelectableChipColors {
+internal fun exportChipColors(accent: Color): androidx.compose.material3.SelectableChipColors {
     val semanticColors = LocalClearCutColors.current
     return FilterChipDefaults.filterChipColors(
         containerColor = semanticColors.panelRaised,

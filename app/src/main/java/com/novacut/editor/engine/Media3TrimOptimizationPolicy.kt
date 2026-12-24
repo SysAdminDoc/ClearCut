@@ -131,7 +131,9 @@ object Media3TrimOptimizationPolicy {
             config.subtitleFormat != null ||
             config.watermark != null || config.chapters.isNotEmpty() ||
             config.includeChapterMarkers || config.colorPolicy.keepsHdr ||
-            config.forceConstantFrameRate
+            config.forceConstantFrameRate ||
+            // The transmuxed middle keeps the source's keyframes, so a fixed interval needs a full encode.
+            config.keyframeIntervalSeconds != null
         ) {
             return Decision(false, Reason.SPECIAL_EXPORT)
         }
