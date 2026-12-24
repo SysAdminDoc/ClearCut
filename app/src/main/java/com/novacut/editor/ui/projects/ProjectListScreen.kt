@@ -113,7 +113,14 @@ fun ProjectListScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            viewModel.importTemplate(uri)
+            viewModel.importPickedDocument(uri)
+        }
+    }
+    val bundleFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.previewFcpxmlBundleFolder(uri)
         }
     }
     val crashReportLauncher = rememberLauncherForActivityResult(
@@ -175,6 +182,7 @@ fun ProjectListScreen(
                 onSortModeChanged = viewModel::setSortMode,
                 onCreateProject = { showTemplateSheet = true },
                 onImportTemplate = importTemplate,
+                onOpenBundleFolder = { bundleFolderLauncher.launch(null) },
                 onSettings = onSettings,
                 showSearch = showCollectionControls,
                 showSortControls = showCollectionControls && projects.isNotEmpty(),
@@ -668,6 +676,7 @@ private fun ProjectHomeHero(
     onSortModeChanged: (SortMode) -> Unit,
     onCreateProject: () -> Unit,
     onImportTemplate: () -> Unit,
+    onOpenBundleFolder: () -> Unit,
     onSettings: () -> Unit,
     showSearch: Boolean,
     showSortControls: Boolean,
@@ -738,6 +747,24 @@ private fun ProjectHomeHero(
             enabled = actionsEnabled,
             primaryTestTag = ClearCutTestTags.PROJECTS_CREATE_PROJECT
         )
+
+        TextButton(
+            onClick = onOpenBundleFolder,
+            enabled = actionsEnabled,
+            shape = RoundedCornerShape(Radius.md),
+            colors = ButtonDefaults.textButtonColors(contentColor = LocalClearCutColors.current.subtext)
+        ) {
+            Icon(
+                imageVector = Icons.Default.FolderOpen,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(Spacing.xs))
+            Text(
+                text = stringResource(R.string.projects_open_fcpxml_bundle_folder),
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
 
         if (showSearch) {
             OutlinedTextField(

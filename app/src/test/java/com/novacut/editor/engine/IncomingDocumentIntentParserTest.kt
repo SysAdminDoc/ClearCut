@@ -248,6 +248,10 @@ class IncomingDocumentIntentParserTest {
             IncomingDocumentIntentParser.classify("project.zip", "application/zip")
         )
         assertEquals(
+            IncomingDocumentKind.TIMELINE_FCPXMLD,
+            IncomingDocumentIntentParser.classify("Cut.fcpxmld.zip", "application/zip")
+        )
+        assertEquals(
             IncomingDocumentKind.STYLE_PACK,
             IncomingDocumentIntentParser.classify("captions.ncstyle", "application/octet-stream")
         )

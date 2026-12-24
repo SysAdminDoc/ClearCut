@@ -2,6 +2,7 @@ package com.novacut.editor.engine
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,7 +39,12 @@ class IncomingDocumentImportRouter @Inject constructor(
     private val stabilizationProfileManager: StabilizationProfileManager,
 ) {
     suspend fun preview(item: IncomingDocumentItem): IncomingDocumentImportPreview = withContext(Dispatchers.IO) {
-        val readability = validateReadable(item)
+        // A picked bundle folder is a tree grant with no bytes of its own; its reader
+        // applies the bundle's own listing and size limits instead.
+        val isBundleFolder = item.kind == IncomingDocumentKind.TIMELINE_FCPXMLD &&
+            item.uri.scheme == "content" &&
+            DocumentsContract.isTreeUri(item.uri)
+        val readability = if (isBundleFolder) null else validateReadable(item)
         if (readability != null) return@withContext readability
 
         when (item.kind) {
@@ -52,6 +58,7 @@ class IncomingDocumentImportRouter @Inject constructor(
             IncomingDocumentKind.PROJECT_ARCHIVE -> previewProjectArchive(item)
             IncomingDocumentKind.TIMELINE_OTIO,
             IncomingDocumentKind.TIMELINE_FCPXML,
+            IncomingDocumentKind.TIMELINE_FCPXMLD,
             IncomingDocumentKind.TIMELINE_EDL,
             IncomingDocumentKind.EDIT_DECISION_JSON -> previewTimelineImport(item)
             IncomingDocumentKind.CAPTION_SRT,
@@ -79,6 +86,7 @@ class IncomingDocumentImportRouter @Inject constructor(
             IncomingDocumentKind.PROJECT_ARCHIVE,
             IncomingDocumentKind.TIMELINE_OTIO,
             IncomingDocumentKind.TIMELINE_FCPXML,
+            IncomingDocumentKind.TIMELINE_FCPXMLD,
             IncomingDocumentKind.TIMELINE_EDL,
             IncomingDocumentKind.EDIT_DECISION_JSON,
             IncomingDocumentKind.CAPTION_SRT,
@@ -370,13 +378,19 @@ class IncomingDocumentImportRouter @Inject constructor(
     private suspend fun previewTimelineImport(item: IncomingDocumentItem): IncomingDocumentImportPreview {
         val format = when (item.kind) {
             IncomingDocumentKind.TIMELINE_OTIO -> TimelineImportEngine.Format.OTIO
-            IncomingDocumentKind.TIMELINE_FCPXML -> TimelineImportEngine.Format.FCPXML
+            IncomingDocumentKind.TIMELINE_FCPXML,
+            IncomingDocumentKind.TIMELINE_FCPXMLD -> TimelineImportEngine.Format.FCPXML
             IncomingDocumentKind.TIMELINE_EDL -> TimelineImportEngine.Format.EDL
             IncomingDocumentKind.EDIT_DECISION_JSON -> TimelineImportEngine.Format.EDIT_DECISION_JSON
             else -> null
         } ?: return invalid(item, "Unknown timeline interchange format.")
         val fidelity = timelineImportEngine.roundTripFidelity(format)
-        val result = timelineImportEngine.import(item.uri, format = format)
+        val result = if (item.kind == IncomingDocumentKind.TIMELINE_FCPXMLD) {
+            timelineImportEngine.importFcpxmlBundle(item.uri)
+        } else {
+            timelineImportEngine.import(item.uri, format = format)
+        }
+        val label = if (item.kind == IncomingDocumentKind.TIMELINE_FCPXMLD) item.kind.displayName else format.displayName
         val report = result.fidelityReport
         val reportIssues = report?.issues.orEmpty().map { issue ->
             "${issue.severity.name.lowercase().replaceFirstChar { it.uppercase() }}: ${issue.message}"
@@ -393,11 +407,11 @@ class IncomingDocumentImportRouter @Inject constructor(
             item = item,
             status = status,
             title = if (schemaTooNew) {
-                "${format.displayName} requires a newer ClearCut version"
+                "$label requires a newer ClearCut version"
             } else if (report?.canProceed == true) {
-                "${format.displayName} import preview ready"
+                "$label import preview ready"
             } else {
-                "${format.displayName} import needs review"
+                "$label import needs review"
             },
             body = if (schemaTooNew) {
                 "This edit-decision file was rejected before any timeline state was created. Export it with a compatible ClearCut schema version."

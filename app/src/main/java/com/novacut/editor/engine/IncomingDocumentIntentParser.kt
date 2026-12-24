@@ -60,6 +60,11 @@ enum class IncomingDocumentKind(
         targetAction = "Review timeline-import status",
         maxBytes = 25_000_000L,
     ),
+    TIMELINE_FCPXMLD(
+        displayName = "Final Cut Pro XML bundle",
+        targetAction = "Review timeline-import status",
+        maxBytes = FcpxmlBundle.MAX_ARCHIVE_BYTES,
+    ),
     TIMELINE_EDL(
         displayName = "CMX 3600 EDL",
         targetAction = "Review timeline-import status",
@@ -193,6 +198,8 @@ internal object IncomingDocumentIntentParser {
         val lower = normalizedName.lowercase(Locale.US)
         return when {
             lower.endsWith(".clearcut") -> IncomingDocumentKind.PROJECT_ARCHIVE
+            // A Mac zips a bundle it sends anywhere else, so Name.fcpxmld arrives as Name.fcpxmld.zip.
+            lower.endsWith(".fcpxmld") || lower.endsWith(".fcpxmld.zip") -> IncomingDocumentKind.TIMELINE_FCPXMLD
             lower.endsWith(".zip") && mimeType.isZipMimeType() -> IncomingDocumentKind.PROJECT_ARCHIVE
             lower.endsWith(".otio") -> IncomingDocumentKind.TIMELINE_OTIO
             lower.endsWith(".fcpxml") -> IncomingDocumentKind.TIMELINE_FCPXML

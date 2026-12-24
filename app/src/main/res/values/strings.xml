@@ -1279,6 +1279,7 @@
     <string name="project_template_import_invalid">Template file is not readable.</string>
     <string name="project_template_import_too_large">Template file is too large.</string>
     <string name="project_document_import_confirm">Import</string>
+    <string name="projects_open_fcpxml_bundle_folder">Open a Final Cut bundle folder</string>
     <string name="project_document_import_failed">Document import failed</string>
     <string name="project_document_preview_multiple_warning">Only the first recognized document was previewed; open the remaining files one at a time.</string>
     <string name="project_template_export_failed">Template export failed</string>

@@ -1236,6 +1236,7 @@
     <string name="project_template_import_invalid">El archivo de plantilla no es legible.</string>
     <string name="project_template_import_too_large">El archivo de plantilla es demasiado grande.</string>
     <string name="project_document_import_confirm">Importar</string>
+    <string name="projects_open_fcpxml_bundle_folder">Abrir una carpeta de paquete de Final Cut</string>
     <string name="project_document_import_failed">Error al importar el documento</string>
     <string name="project_document_preview_multiple_warning">Solo se obtuvo una vista previa del primer documento reconocido; abra los archivos restantes de uno en uno.</string>
     <string name="project_template_export_failed">Error al exportar la plantilla</string>

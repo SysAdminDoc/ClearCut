@@ -911,15 +911,22 @@ class TimelineExchangeEngine @Inject constructor(
     fun importFromFcpxml(xml: String): ExchangeResult =
         importFromFcpxml(xml, android.net.Uri::parse)
 
-    /** XML parser seam kept injectable so hostile-document tests do not need Android Uri stubs. */
+    /**
+     * XML parser seam kept injectable so hostile-document tests do not need Android Uri stubs.
+     * With a [bundle], a media src resolves only to a file inside that bundle; anything else
+     * stays unresolved and is never opened.
+     */
     internal fun importFromFcpxml(
         xml: String,
         uriParser: (String) -> android.net.Uri?,
+        bundle: FcpxmlBundle.Result.Loaded? = null,
     ): ExchangeResult {
         val warnings = mutableListOf<String>()
         val unresolved = mutableListOf<String>()
         val clips = mutableListOf<Clip>()
         val overlays = mutableListOf<TextOverlay>()
+        val mediaOutsideBundle = linkedSetOf<String>()
+        val mediaInsideArchive = linkedSetOf<String>()
         try {
             val document = secureXmlDocument(xml)
             val formatElement = document.getElementsByTagName("format")
@@ -984,13 +991,21 @@ class TimelineExchangeEngine @Inject constructor(
                         warnings.add("FCPXML $tag has no resolvable media reference: $ref")
                         return
                     }
-                    val uri = uriParser(rawUri)
+                    val bundlePath = bundle?.let { FcpxmlBundle.resolveLocal(rawUri, it.root, it.files) }
+                    val bundleUri = bundlePath?.let { path -> bundle?.entryUri?.invoke(path) }
+                    val uri = bundleUri ?: uriParser(rawUri)
                     if (uri == null) {
                         unresolved += rawUri
                         warnings.add("FCPXML $tag has an invalid media URI")
                         return
                     }
-                    if (!isProbeableUri(uri)) unresolved += rawUri
+                    if (bundle != null && bundleUri == null) {
+                        // Kept on the timeline for relinking, but never opened from here.
+                        unresolved += rawUri
+                        if (bundlePath != null) mediaInsideArchive += bundlePath else mediaOutsideBundle += rawUri
+                    } else if (!isProbeableUri(uri)) {
+                        unresolved += rawUri
+                    }
                     if (durationMs <= 0L) {
                         warnings.add("FCPXML $tag '$name' has non-positive duration")
                         return
@@ -1104,6 +1119,18 @@ class TimelineExchangeEngine @Inject constructor(
                 skipped.forEach { (label, count) ->
                     warnings.add("FCPXML import skipped $count $label element(s): ${fcpxmlSkipReason(label)}")
                 }
+            }
+            if (mediaOutsideBundle.isNotEmpty()) {
+                warnings.add(
+                    "FCPXML bundle names ${mediaOutsideBundle.size} media file(s) that aren't inside the bundle; " +
+                        "ClearCut didn't open them, so relink them before commit"
+                )
+            }
+            if (mediaInsideArchive.isNotEmpty()) {
+                warnings.add(
+                    "FCPXML bundle keeps ${mediaInsideArchive.size} media file(s) inside the archive, which ClearCut " +
+                        "doesn't extract; unzip it and open the bundle folder to use them"
+                )
             }
         } catch (e: Exception) {
             warnings.add("Failed to parse FCPXML: ${e.message ?: e::class.java.simpleName}")

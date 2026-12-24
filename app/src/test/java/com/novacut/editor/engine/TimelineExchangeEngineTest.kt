@@ -508,6 +508,84 @@ class TimelineExchangeEngineTest {
     }
 
     @Test
+    fun fcpxmldBundleImportsItsInfoFcpxmlAndResolvesOnlyFilesInsideTheBundle() {
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE fcpxml>
+            <fcpxml version="1.11">
+              <resources>
+                <format id="r0" frameDuration="1/30s" width="1920" height="1080"/>
+                <asset id="r1" name="B-roll" start="0s" duration="10s" hasVideo="1">
+                  <media-rep kind="original-media" src="Media/b%2Droll.mov"/>
+                </asset>
+                <asset id="r2" name="Interview" start="0s" duration="10s" hasVideo="1">
+                  <media-rep kind="original-media" src="file:///Users/editor/Movies/interview.mov"/>
+                </asset>
+                <asset id="r3" name="Escape" start="0s" duration="10s" hasVideo="1">
+                  <media-rep kind="original-media" src="../Cut.fcpxmld/../secret.mov"/>
+                </asset>
+              </resources>
+              <library><event name="Day"><project name="Cut"><sequence format="r0">
+                <spine>
+                  <asset-clip ref="r1" name="B-roll" offset="0s" duration="2s"/>
+                  <asset-clip ref="r2" name="Interview" offset="2s" duration="2s"/>
+                  <asset-clip ref="r3" name="Escape" offset="4s" duration="2s"/>
+                </spine>
+              </sequence></project></event></library>
+            </fcpxml>
+        """.trimIndent()
+        val archive = zipOf(
+            "Cut.fcpxmld/" to ByteArray(0),
+            "Cut.fcpxmld/Info.fcpxml" to xml.toByteArray(),
+            "Cut.fcpxmld/Media/b-roll.mov" to ByteArray(16),
+            "secret.mov" to ByteArray(16),
+        )
+        val zipped = FcpxmlBundle.readArchive(archive) as FcpxmlBundle.Result.Loaded
+        assertEquals("Cut.fcpxmld/", zipped.root)
+        assertEquals(xml, zipped.xml)
+
+        // The same bundle picked as a folder: its files open in place through the tree.
+        val folder = zipped.copy(entryUri = { path -> testUri("content://tree/document/$path") })
+        val imported = engine.importFromFcpxml(folder.xml, ::testUri, folder)
+        val clips = imported.tracks.single().clips
+        assertEquals(listOf("B-roll", "Interview", "Escape"), clips.map { it.name })
+        assertEquals("content://tree/document/Cut.fcpxmld/Media/b-roll.mov", clips[0].sourceUri.toString())
+        assertEquals(
+            listOf("file:///Users/editor/Movies/interview.mov", "../Cut.fcpxmld/../secret.mov"),
+            imported.unresolvedMediaUris,
+        )
+        assertEquals(
+            listOf("FCPXML bundle names 2 media file(s) that aren't inside the bundle; ClearCut didn't open them, so relink them before commit"),
+            imported.warnings,
+        )
+
+        // From the zip nothing past Info.fcpxml is extracted, so even the bundle's own file stays unresolved.
+        val fromZip = engine.importFromFcpxml(zipped.xml, ::testUri, zipped)
+        assertEquals(3, fromZip.unresolvedMediaUris.size)
+        assertTrue(fromZip.warnings.joinToString("\n"), fromZip.warnings.any { it.startsWith("FCPXML bundle keeps 1 media file(s) inside the archive") })
+    }
+
+    @Test
+    fun fcpxmldArchiveRefusesTraversalLinksAndListingsPastItsLimits() {
+        val info = "Cut.fcpxmld/Info.fcpxml" to "<fcpxml version=\"1.11\"/>".toByteArray()
+        fun refusal(file: java.io.File): String =
+            (FcpxmlBundle.readArchive(file) as FcpxmlBundle.Result.Refused).reason
+
+        assertTrue(refusal(zipOf(info, "../evil.mov" to ByteArray(1))).contains("outside the bundle"))
+        assertTrue(refusal(zipOf(info, "/etc/evil.mov" to ByteArray(1))).contains("absolute path"))
+        val deep = (1..9).joinToString("/") { "d$it" } + "/x.mov"
+        assertTrue(refusal(zipOf(info, deep to ByteArray(1))).contains("nested more than 8"))
+        val crowded = zipOf(info, *Array(FcpxmlBundle.MAX_ENTRIES) { "Cut.fcpxmld/f$it" to ByteArray(0) })
+        assertTrue(refusal(crowded).contains("more than 1000"))
+        val linked = zipOf(info, "Cut.fcpxmld/Media" to "/Users/editor".toByteArray())
+        markUnixSymlink(linked, "Cut.fcpxmld/Media")
+        assertTrue(refusal(linked).contains("contains a link"))
+        assertTrue(refusal(zipOf("Cut.fcpxmld/Notes.txt" to ByteArray(1))).contains("no Info.fcpxml"))
+        val notZip = java.io.File.createTempFile("not-a-bundle", ".zip").apply { deleteOnExit(); writeText("plain text") }
+        assertTrue(refusal(notZip).contains("isn't a zip archive"))
+    }
+
+    @Test
     fun edlFixturePreservesTimingAndDroppedEffectReport() {
         val imported = engine.importFromEdl(
             edl = fixture("edl-lossy.edl"),
@@ -857,6 +935,35 @@ class TimelineExchangeEngineTest {
         checkNotNull(javaClass.getResource("/interchange/$name")) {
             "Missing interchange fixture: $name"
         }.readText()
+
+    private fun zipOf(vararg entries: Pair<String, ByteArray>): java.io.File {
+        val file = java.io.File.createTempFile("bundle", ".zip").apply { deleteOnExit() }
+        java.util.zip.ZipOutputStream(file.outputStream()).use { zip ->
+            entries.forEach { (name, bytes) ->
+                zip.putNextEntry(java.util.zip.ZipEntry(name))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        return file
+    }
+
+    /** Rewrite one central directory record the way a Mac's zip stores a symbolic link. */
+    private fun markUnixSymlink(file: java.io.File, name: String) {
+        val bytes = file.readBytes()
+        val nameBytes = name.toByteArray()
+        fun u16(at: Int) = (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8)
+        val header = (0 until bytes.size - 46).first { at ->
+            bytes[at] == 0x50.toByte() && bytes[at + 1] == 0x4B.toByte() &&
+                bytes[at + 2] == 0x01.toByte() && bytes[at + 3] == 0x02.toByte() &&
+                u16(at + 28) == nameBytes.size &&
+                bytes.copyOfRange(at + 46, at + 46 + nameBytes.size).contentEquals(nameBytes)
+        }
+        bytes[header + 5] = 3 // made by Unix
+        bytes[header + 40] = 0xFF.toByte() // mode 0120777 in the high half of the external attributes
+        bytes[header + 41] = 0xA1.toByte()
+        file.writeBytes(bytes)
+    }
 
     private fun testUri(raw: String): Uri {
         val scheme = raw.substringBefore(':', missingDelimiterValue = "")

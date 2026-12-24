@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import com.novacut.editor.engine.AppLog
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -22,7 +24,10 @@ import com.novacut.editor.engine.CrashRecordStore
 import com.novacut.editor.engine.ProcessExitRecorder
 import com.novacut.editor.engine.IncomingDocumentImportPreview
 import com.novacut.editor.engine.IncomingDocumentImportRouter
+import com.novacut.editor.engine.IncomingDocumentIntentParser
 import com.novacut.editor.engine.IncomingDocumentItem
+import com.novacut.editor.engine.IncomingDocumentKind
+import com.novacut.editor.engine.IncomingDocumentMetadata
 import com.novacut.editor.engine.IncomingMediaItem
 import com.novacut.editor.engine.IncomingMediaKind
 import com.novacut.editor.engine.ProjectAutoSave
@@ -549,6 +554,67 @@ class ProjectListViewModel @Inject constructor(
                 endOperation(operation)
             }
         }
+    }
+
+    /**
+     * The Projects screen's Import picker. Templates install the way they always have; any
+     * other document ClearCut recognizes (a timeline, a zipped Final Cut bundle) gets the
+     * same read-only preview a shared file gets instead of going to the template reader.
+     */
+    fun importPickedDocument(uri: Uri) {
+        viewModelScope.launch {
+            val item = withContext(Dispatchers.IO) {
+                IncomingDocumentIntentParser.parse(
+                    action = Intent.ACTION_VIEW,
+                    dataUri = uri,
+                    streamUris = emptyList(),
+                    clipDataUris = emptyList(),
+                    intentMimeType = null,
+                    hasReadGrant = true,
+                    resolveMetadata = ::pickedDocumentMetadata,
+                ).firstOrNull()
+            }
+            if (item == null || item.kind == IncomingDocumentKind.TEMPLATE) {
+                importTemplate(uri)
+            } else {
+                previewIncomingDocuments(listOf(item))
+            }
+        }
+    }
+
+    /** A Final Cut `.fcpxmld` folder picked with the system folder picker. */
+    fun previewFcpxmlBundleFolder(treeUri: Uri) {
+        val name = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+            ?.substringAfterLast(':')
+            ?.substringAfterLast('/')
+            ?.takeIf { it.isNotBlank() }
+            ?: IncomingDocumentKind.TIMELINE_FCPXMLD.displayName
+        previewIncomingDocuments(
+            listOf(
+                IncomingDocumentItem(
+                    uri = treeUri,
+                    kind = IncomingDocumentKind.TIMELINE_FCPXMLD,
+                    displayName = name,
+                    mimeType = null,
+                    sizeBytes = null,
+                )
+            )
+        )
+    }
+
+    private fun pickedDocumentMetadata(uri: Uri): IncomingDocumentMetadata {
+        val resolver = appContext.contentResolver
+        val size = runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (cursor.moveToFirst() && index >= 0 && !cursor.isNull(index)) cursor.getLong(index) else null
+            }
+        }.getOrNull()
+        return IncomingDocumentMetadata(
+            displayName = resolveMediaDisplayName(appContext, uri),
+            mimeType = runCatching { resolver.getType(uri) }.getOrNull(),
+            sizeBytes = size,
+        )
     }
 
     fun previewIncomingDocuments(items: List<IncomingDocumentItem>) {

@@ -2,6 +2,7 @@ package com.novacut.editor.engine
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.novacut.editor.engine.TimelineExchangeEngine.TimelineExchangeFormat
 import com.novacut.editor.model.Project
 import com.novacut.editor.model.Clip
@@ -10,6 +11,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -119,6 +123,120 @@ class TimelineImportEngine @Inject constructor(
             Format.EDL -> timelineExchangeEngine.importFromEdl(raw, TimelineTimebase(30), uriParser)
             Format.EDIT_DECISION_JSON -> timelineExchangeEngine.importFromEditDecisionJson(raw, uriParser)
         }
+        return preview(parsed, format, mediaRelocation, probeMedia)
+    }
+
+    /**
+     * Read, check and preview a Final Cut Pro `.fcpxmld` bundle: a picked bundle folder
+     * (a tree URI) or the zip a Mac makes when one is sent. Nothing is probed, because the
+     * only media that resolve are files inside the bundle itself.
+     */
+    suspend fun importFcpxmlBundle(
+        uri: Uri,
+        mediaRelocation: Map<String, Uri> = emptyMap(),
+    ): ImportResult = withContext(Dispatchers.IO) {
+        val read = try {
+            if (DocumentsContract.isTreeUri(uri)) readBundleTree(uri) else readBundleArchive(uri)
+        } catch (_: IOException) {
+            FcpxmlBundle.Result.Refused("ClearCut couldn't read it")
+        } catch (_: SecurityException) {
+            FcpxmlBundle.Result.Refused("ClearCut lost permission to read it")
+        } catch (_: IllegalArgumentException) {
+            FcpxmlBundle.Result.Refused("ClearCut couldn't read it")
+        }
+        when (read) {
+            is FcpxmlBundle.Result.Refused -> ImportResult(
+                warnings = listOf("Final Cut Pro XML bundle wasn't imported: ${read.reason}."),
+            )
+            is FcpxmlBundle.Result.Loaded -> importFcpxmlBundle(read, mediaRelocation)
+        }
+    }
+
+    /** Preview a bundle whose listing already passed [FcpxmlBundle]'s checks. */
+    internal suspend fun importFcpxmlBundle(
+        bundle: FcpxmlBundle.Result.Loaded,
+        mediaRelocation: Map<String, Uri> = emptyMap(),
+        uriParser: (String) -> Uri? = Uri::parse,
+    ): ImportResult = preview(
+        parsed = timelineExchangeEngine.importFromFcpxml(bundle.xml, uriParser, bundle),
+        format = Format.FCPXML,
+        mediaRelocation = mediaRelocation,
+        probeMedia = false,
+    )
+
+    private fun readBundleArchive(uri: Uri): FcpxmlBundle.Result {
+        val dir = File(context.cacheDir, "fcpxmld-import")
+        if (!dir.mkdirs() && !dir.isDirectory) return FcpxmlBundle.Result.Refused("ClearCut couldn't make room to read it")
+        val file = File(dir, "bundle-${UUID.randomUUID()}.zip")
+        try {
+            val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { output ->
+                    FcpxmlBundle.copyBounded(input, output, FcpxmlBundle.MAX_ARCHIVE_BYTES)
+                }
+            } ?: return FcpxmlBundle.Result.Refused("ClearCut couldn't read it")
+            if (!copied) {
+                return FcpxmlBundle.Result.Refused(
+                    "the archive is larger than ${FcpxmlBundle.MAX_ARCHIVE_BYTES / (1024L * 1024L)} MB"
+                )
+            }
+            return FcpxmlBundle.readArchive(file)
+        } finally {
+            file.delete()
+        }
+    }
+
+    /**
+     * List a picked bundle folder breadth first, stopping one entry past the count limit
+     * and one level past the depth limit so the listing check can refuse it. The Storage
+     * Access Framework never reports links, so a folder can't smuggle one in.
+     */
+    private fun readBundleTree(treeUri: Uri): FcpxmlBundle.Result {
+        val resolver = context.contentResolver
+        val entries = ArrayList<FcpxmlBundle.Entry>()
+        val documentIds = HashMap<String, String>()
+        val folders = ArrayDeque<Pair<String, String>>()
+        folders.addLast(DocumentsContract.getTreeDocumentId(treeUri) to "")
+        while (folders.isNotEmpty() && entries.size <= FcpxmlBundle.MAX_ENTRIES) {
+            val (folderId, prefix) = folders.removeFirst()
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, folderId)
+            resolver.query(children, BUNDLE_TREE_COLUMNS, null, null, null)?.use { cursor ->
+                while (cursor.moveToNext() && entries.size <= FcpxmlBundle.MAX_ENTRIES) {
+                    val id = cursor.getString(0).orEmpty()
+                    val name = cursor.getString(1).orEmpty()
+                    val isFolder = cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR
+                    val size = if (isFolder || cursor.isNull(3)) 0L else cursor.getLong(3)
+                    val path = prefix + name + if (isFolder) "/" else ""
+                    entries += FcpxmlBundle.Entry(path = path, sizeBytes = size, isDirectory = isFolder)
+                    if (isFolder) {
+                        if (path.count { it == '/' } <= FcpxmlBundle.MAX_DEPTH) folders.addLast(id to path)
+                    } else {
+                        documentIds[path] = id
+                    }
+                }
+            } ?: return FcpxmlBundle.Result.Refused("ClearCut couldn't list the folder")
+        }
+        FcpxmlBundle.checkListing(entries)?.let { return FcpxmlBundle.Result.Refused(it) }
+        val root = FcpxmlBundle.findRoot(documentIds.keys)
+            ?: return FcpxmlBundle.Result.Refused("it has no ${FcpxmlBundle.INFO_FILE} at the top of the bundle")
+        val infoUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentIds.getValue(root + FcpxmlBundle.INFO_FILE))
+        val xml = resolver.openInputStream(infoUri)?.use { FcpxmlBundle.readUtf8(it, FcpxmlBundle.MAX_XML_BYTES) }
+            ?: return FcpxmlBundle.Result.Refused(
+                "its ${FcpxmlBundle.INFO_FILE} is missing or larger than ${FcpxmlBundle.MAX_XML_BYTES / 1_000_000L} MB"
+            )
+        return FcpxmlBundle.Result.Loaded(
+            xml = xml,
+            root = root,
+            files = documentIds.keys.toSet(),
+            entryUri = { path -> documentIds[path]?.let { DocumentsContract.buildDocumentUriUsingTree(treeUri, it) } },
+        )
+    }
+
+    private suspend fun preview(
+        parsed: TimelineExchangeEngine.ExchangeResult,
+        format: Format,
+        mediaRelocation: Map<String, Uri>,
+        probeMedia: Boolean,
+    ): ImportResult {
         val relocated = applyRelocations(parsed, mediaRelocation)
         val relinkReports = if (probeMedia) {
             mediaRelinkProbe.probeClips(relocated.tracks).values.toList()
@@ -211,4 +329,13 @@ class TimelineImportEngine @Inject constructor(
             Format.EDL -> 5_000_000L
             Format.EDIT_DECISION_JSON -> 25_000_000L
         }
+
+    private companion object {
+        val BUNDLE_TREE_COLUMNS = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+        )
+    }
 }
