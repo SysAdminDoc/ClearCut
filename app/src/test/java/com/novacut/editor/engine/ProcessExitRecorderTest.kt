@@ -182,7 +182,7 @@ class ProcessExitRecorderTest {
             recordStartupExitReasons(nowEpochMs = 1_000L)
             startMemoryCapture()
         }
-        assertFalse(AudioDecodeBudget.exceedsBudget(current = 0, incoming = 48_000_000))
+        assertFalse(AudioDecodeBudget.startDecode().exceedsBudget(current = 0, incoming = 48_000_000))
         MemoryBudgetLedger.modelLoaded("onnx:whisper-base.onnx", 145_000_000L)
         MemoryBudgetLedger.modelLoaded("onnx:whisper-base.onnx", 145_000_000L)
         MemoryBudgetLedger.modelLoaded("mediapipe:selfie_segmenter.tflite", 250_000L)
@@ -244,14 +244,14 @@ class ProcessExitRecorderTest {
         val secondKill = snapshot(timestamp = 9_000L, reason = 13, pid = 60, processName = "com.novacut.editor",
             description = "MemoryLimiter:AnonSwap")
         ProcessExitRecorder.forFile(history, FakeProcessExitSource()).startMemoryCapture()
-        AudioDecodeBudget.exceedsBudget(current = 0, incoming = 16_000_000)
+        AudioDecodeBudget.startDecode().exceedsBudget(current = 0, incoming = 16_000_000)
 
         // Android lists the first kill again on every launch after it.
         ProcessExitRecorder.forFile(history, FakeProcessExitSource(records = listOf(firstKill))).apply {
             recordStartupExitReasons(nowEpochMs = 8_000L)
             startMemoryCapture()
         }
-        AudioDecodeBudget.exceedsBudget(current = 0, incoming = 80_000_000)
+        AudioDecodeBudget.startDecode().exceedsBudget(current = 0, incoming = 80_000_000)
         val recorder = ProcessExitRecorder.forFile(history, FakeProcessExitSource(records = listOf(secondKill, firstKill)))
         recorder.recordStartupExitReasons(nowEpochMs = 10_000L)
         val records = recordsByTimestamp(recorder)
@@ -380,14 +380,14 @@ class ProcessExitRecorderTest {
             override fun recentExitRecords(maxRecords: Int) = emptyList<ProcessExitSnapshot>()
         }
         ProcessExitRecorder.forFile(history, olderAndroid).startMemoryCapture()
-        AudioDecodeBudget.exceedsBudget(current = 0, incoming = 16_000_000)
+        AudioDecodeBudget.startDecode().exceedsBudget(current = 0, incoming = 16_000_000)
         assertEquals(16_000_000L, MemoryBudgetLedger.read(budgetFile)?.getLong("pcmSamplesHeld"))
 
         // A platform that throws on registration still gets the ledger.
         ProcessExitRecorder.forFile(history, FakeProcessExitSource(onRegister = { error("no ProfilingManager") }))
             .startMemoryCapture()
         assertNull(MemoryBudgetLedger.read(budgetFile))
-        AudioDecodeBudget.exceedsBudget(current = 0, incoming = 24_000_000)
+        AudioDecodeBudget.startDecode().exceedsBudget(current = 0, incoming = 24_000_000)
         assertEquals(24_000_000L, MemoryBudgetLedger.read(budgetFile)?.getLong("pcmSamplesHeld"))
 
         val dump = File(history.parentFile.parentFile, "profiling/delivered.hprof").apply {
