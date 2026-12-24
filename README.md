@@ -24,6 +24,16 @@ ClearCut is a video editor for Android phones and tablets. You get a multi-track
   <img src="artifacts/clearcut-atelier-editor.png" alt="ClearCut editor with video, audio and text tracks on the timeline" width="360" />
 </p>
 
+## How it compares
+
+Adobe Premiere and CapCut are two of the best-known mobile editors. Going only by what their own pages say, this is where ClearCut differs:
+
+- **Older phones.** Premiere on Android needs Android 13 or later and at least 5 GB of RAM, according to [Adobe's launch post](https://blog.adobe.com/en/publish/2026/09/22/adobe-premiere-expands-android-fast-powerful-easy-mobile-video-editing). ClearCut runs on Android 8.0 and later.
+- **No credits or points.** Premiere's [Play listing](https://play.google.com/store/apps/details?id=com.adobe.premiere&hl=en_US) says you pay for Firefly credits to use its generative AI. CapCut's upgraded Pro plan comes with 1,200 AI points, per its [pricing change page](https://www.capcut.com/help/pricing-change). ClearCut's working AI tools run on the phone and don't use credits of any kind.
+- **Keyframes and beat detection.** Adobe's September 2026 launch post lists both as coming soon for Premiere on Android. ClearCut has both now.
+- **Timeline files.** ClearCut exports OTIO, FCPXML and EDL files that desktop editors can open, at no cost. The [interchange guide](docs/interchange.md) says what each one carries.
+- **Open source.** All of ClearCut's code is on GitHub under the MIT license.
+
 ## Install
 
 GitHub Releases is the only place ClearCut is published. There's no app store listing.
