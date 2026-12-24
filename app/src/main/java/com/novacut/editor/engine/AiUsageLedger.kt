@@ -62,7 +62,9 @@ object AiUsageLedger {
         VOICE_CLONE_LOCAL,            // C.3 XTTS v2 (consent-bearing)
         CAPTION_TRANSLATION_LOCAL,    // MADLAD / Bergamot translation
         BACKGROUND_REMOVAL_LOCAL,     // RVM / MediaPipe selfie segmenter
-        TTS_LOCAL                     // A.8 Piper / system TTS
+        TTS_LOCAL,                    // A.8 Piper / system TTS
+        SMART_CROP_LOCAL,             // Saliency crop to the project frame
+        SMART_REFRAME_LOCAL           // Subject-tracking reframe keyframes
     }
 
     enum class Severity {
@@ -112,11 +114,13 @@ object AiUsageLedger {
         EffectKind.STYLE_TRANSFER_LOCAL,
         EffectKind.UPSCALING_LOCAL,
         EffectKind.FRAME_INTERPOLATION_LOCAL,
-        EffectKind.VOICE_CLONE_LOCAL -> Severity.DISCLOSURE_RECOMMENDED
+        EffectKind.VOICE_CLONE_LOCAL,
+        EffectKind.SMART_REFRAME_LOCAL -> Severity.DISCLOSURE_RECOMMENDED
 
         EffectKind.CAPTION_TRANSLATION_LOCAL,
         EffectKind.BACKGROUND_REMOVAL_LOCAL,
-        EffectKind.TTS_LOCAL -> Severity.INTERNAL_ONLY
+        EffectKind.TTS_LOCAL,
+        EffectKind.SMART_CROP_LOCAL -> Severity.INTERNAL_ONLY
     }
 
     private fun severityRank(severity: Severity): Int = when (severity) {

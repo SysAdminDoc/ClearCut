@@ -3490,58 +3490,77 @@ class EditorViewModel @Inject constructor(
                         .flatMap { it.clips }
                         .firstOrNull(::clipHasVisual)
 
-                if (reframeSourceClip != null && smartReframeEngine.isReady()) {
-                    val config = SmartReframeEngine.ReframeConfig(
-                        targetAspectRatio = targetAspect.toFloat()
-                    )
-                    val result = smartReframeEngine.analyzeForReframe(
-                        reframeSourceClip.sourceUri, config
-                    ) { /* progress tracked via isReframing state */ }
-
-                    if (result != null && result.cropWindows.size >= 2) {
-                        saveUndoState("Smart reframe")
-                        val clipDurationMs = reframeSourceClip.durationMs
-                        val intervalMs = clipDurationMs / (result.cropWindows.size - 1).coerceAtLeast(1)
-                        val posKeyframes = result.cropWindows.flatMapIndexed { i, window ->
-                            val timeMs = (i.toLong() * intervalMs).coerceAtMost(clipDurationMs)
-                            listOf(
-                                Keyframe(
-                                    timeOffsetMs = timeMs,
-                                    property = KeyframeProperty.POSITION_X,
-                                    value = (window.centerX - 0.5f) * 2f
-                                ),
-                                Keyframe(
-                                    timeOffsetMs = timeMs,
-                                    property = KeyframeProperty.POSITION_Y,
-                                    value = (0.5f - window.centerY) * 2f
-                                )
-                            )
-                        }
-                        val existingKf = reframeSourceClip.keyframes.filter {
-                            it.property != KeyframeProperty.POSITION_X &&
-                            it.property != KeyframeProperty.POSITION_Y
-                        }
-                        updateSelectedClip {
-                            it.copy(keyframes = existingKf + posKeyframes)
-                        }
+                val targetRatio = targetAspect.toFloat()
+                var outcome = ReframeOutcome.NO_CLIP
+                val framing = reframeSourceClip?.let { clip ->
+                    val tracked = if (ensureFaceModel()) {
+                        smartReframeEngine.analyzeForReframe(
+                            clip.sourceUri,
+                            SmartReframeEngine.ReframeConfig(targetAspectRatio = targetRatio)
+                        ) { /* progress tracked via isReframing state */ }
+                            ?.let { SmartReframeEngine.framingFor(clip, it, targetRatio) }
+                    } else {
+                        null
                     }
+                    outcome = when {
+                        tracked != null -> ReframeOutcome.FACES
+                        !smartReframeEngine.faceTrackingAllowed() -> ReframeOutcome.NO_CONSENT
+                        else -> ReframeOutcome.NO_FACE_MODEL
+                    }
+                    // Without face tracking, still crop around the busiest part of the frame;
+                    // a fitted clip in a new shape is just letterboxed.
+                    tracked ?: aiFeatures.saliencyFraming(clip, targetRatio)
                 }
 
+                saveUndoState("Smart reframe")
+                if (reframeSourceClip != null && framing != null) {
+                    updateClipById(reframeSourceClip.id) { it.reframed(framing) }
+                }
                 val project = _state.value.project.copy(aspectRatio = targetAspect)
                 _state.update { it.copy(
                     project = project,
                     export = it.export.copy(config = it.exportConfig.copy(aspectRatio = targetAspect)),
                     ai = it.ai.copy(isReframing = false)
                 ) }
+                rebuildPlayerTimeline()
                 saveProject()
-                showToast(text(R.string.vm_reframed_toast, targetAspect.label))
+                if (reframeSourceClip != null && framing != null) {
+                    val faces = outcome == ReframeOutcome.FACES
+                    recordAiUsage(
+                        AiUsageRecordFactory.forClip(
+                            clip = reframeSourceClip,
+                            effectKind = if (faces) {
+                                AiUsageLedger.EffectKind.SMART_REFRAME_LOCAL
+                            } else {
+                                AiUsageLedger.EffectKind.SMART_CROP_LOCAL
+                            },
+                            modelName = if (faces) "MediaPipe BlazeFace" else "ClearCut saliency",
+                        )
+                    )
+                }
+                showToast(text(outcome.messageRes, targetAspect.label))
                 hideSmartReframe()
+            } catch (e: CancellationException) {
+                _state.update { it.copyAi { ai -> ai.copy(isReframing = false) } }
+                throw e
             } catch (e: Exception) {
                 _state.update { it.copyAi { ai -> ai.copy(isReframing = false) } }
                 AppLog.e("EditorViewModel", "Smart reframe failed", e)
                 showToast(text(R.string.editor_reframe_failed_toast))
             }
         }
+    }
+
+    /**
+     * The face model is small (about 230 KB) and nothing else fetches it, so Smart Reframe
+     * downloads it on first use once on-device AI is allowed in Settings.
+     */
+    private suspend fun ensureFaceModel(): Boolean {
+        if (!smartReframeEngine.faceTrackingAllowed()) return false
+        if (smartReframeEngine.isReady()) return true
+        return smartReframeEngine.downloadModel(
+            wifiOnly = settingsRepo.settings.first().aiModelWifiOnly
+        )
     }
 
     // --- Speed Presets ---

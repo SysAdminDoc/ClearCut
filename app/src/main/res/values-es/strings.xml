@@ -339,6 +339,7 @@
     <string name="ai_caption_timing_only_no_new_toast">No hay transcripción disponible y todos los segmentos de voz encontrados ya están marcados en la línea de tiempo.</string>
     <string name="ai_crop_analyze_failed_toast">No se pudo analizar el cuadro para recorte.</string>
     <string name="ai_smart_crop_applied_toast">Recorte inteligente aplicado (%1$.0f%% de confianza).</string>
+    <string name="ai_smart_crop_same_shape_toast">Este clip ya encaja en el cuadro %1$s. Cambia la relación de aspecto o usa Reencuadre inteligente.</string>
     <string name="ai_color_analyze_failed_toast">No se pudo analizar el color.</string>
     <string name="ai_colors_ok_toast">Los colores ya se ven bien.</string>
     <string name="ai_color_corrections_applied_toast">Se aplicaron %1$d correcciones de color.</string>
@@ -3084,6 +3085,8 @@
     <string name="vm_detect_beats_first_toast">Detecte los beats primero</string>
     <string name="vm_beat_split_toast">%1$d clips divididos en marcadores de beat</string>
     <string name="vm_reframed_toast">Reencuadrado a %1$s</string>
+    <string name="vm_reframed_without_faces_toast">Reencuadrado a %1$s alrededor de la zona con más detalle. Activa IA en el dispositivo en Ajustes para que siga las caras.</string>
+    <string name="vm_reframed_no_face_model_toast">Reencuadrado a %1$s sin seguimiento de caras. El modelo de caras no se descargó; inténtalo de nuevo con conexión.</string>
     <string name="vm_speed_preset_applied_toast">Preajuste de velocidad aplicado</string>
     <string name="vm_add_video_clips_first_toast">Agregue clips de video primero</string>
     <string name="vm_auto_edit_created_toast">Edición automática creó %1$d segmentos</string>

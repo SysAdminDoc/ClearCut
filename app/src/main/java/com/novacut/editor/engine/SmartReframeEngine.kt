@@ -4,7 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import com.novacut.editor.ai.reframePanLimits
+import com.novacut.editor.ai.reframePosition
 import com.novacut.editor.engine.AppLog
+import com.novacut.editor.model.Clip
+import com.novacut.editor.model.Keyframe
+import com.novacut.editor.model.KeyframeProperty
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.facedetector.FaceDetector
@@ -18,6 +23,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 enum class ReframeModelState {
     NOT_DOWNLOADED, DOWNLOADING, READY, ERROR
@@ -42,6 +48,13 @@ class SmartReframeEngine @Inject constructor(
         val padding: Float = 0.1f
     )
 
+    /** Fill-frame clip position plus the keyframes that follow the subject. */
+    data class ReframeFraming(
+        val positionX: Float,
+        val positionY: Float,
+        val keyframes: List<Keyframe>,
+    )
+
     data class CropWindow(
         val centerX: Float,
         val centerY: Float,
@@ -52,7 +65,11 @@ class SmartReframeEngine @Inject constructor(
     data class ReframeResult(
         val cropWindows: List<CropWindow>,
         val frameRate: Float,
-        val strategy: ReframeStrategy
+        val strategy: ReframeStrategy,
+        /** Source time of each crop window, in milliseconds. */
+        val sampleTimesMs: List<Long> = emptyList(),
+        /** Displayed width / height of the source (rotation applied), or 0 when unknown. */
+        val sourceAspectRatio: Float = 0f,
     )
 
     private val modelDir = File(context.filesDir, "mediapipe")
@@ -101,6 +118,9 @@ class SmartReframeEngine @Inject constructor(
 
     fun isReady(): Boolean =
         _modelState.value == ReframeModelState.READY && hasVerifiedModelFile()
+
+    /** Face tracking needs the on-device AI consent from Settings before any model work. */
+    fun faceTrackingAllowed(): Boolean = mediaPipeGate.isConsented()
 
     suspend fun downloadModel(
         wifiOnly: Boolean = false,
@@ -205,6 +225,11 @@ class SmartReframeEngine @Inject constructor(
             val sampleCount = ((durationMs / sampleIntervalMs) + 1).toInt().coerceIn(2, 600)
 
             val rawCenters = ArrayList<Pair<Float, Float>>(sampleCount)
+            // A frame that fails to decode is skipped, so each center keeps its own time.
+            val sampleTimes = ArrayList<Long>(sampleCount)
+            // Retriever frames arrive with the container rotation applied, so the first
+            // frame's shape is the displayed shape (the metadata size is the stored one).
+            var displayAspect = 0f
 
             for (i in 0 until sampleCount) {
                 ensureActive()
@@ -215,6 +240,10 @@ class SmartReframeEngine @Inject constructor(
                     timeMs * 1000L,
                     MediaMetadataRetriever.OPTION_CLOSEST
                 ) ?: continue
+                if (displayAspect == 0f && frame.width > 0 && frame.height > 0) {
+                    displayAspect = frame.width.toFloat() / frame.height
+                }
+                sampleTimes.add(timeMs)
 
                 val scaled = if (frame.width > ANALYSIS_SIZE || frame.height > ANALYSIS_SIZE) {
                     val scale = ANALYSIS_SIZE.toFloat() / maxOf(frame.width, frame.height)
@@ -253,7 +282,7 @@ class SmartReframeEngine @Inject constructor(
 
             val smoothed = smoothCropTrajectory(rawCenters, config.smoothingFactor)
 
-            val sourceAspect = videoWidth.toFloat() / videoHeight
+            val sourceAspect = if (displayAspect > 0f) displayAspect else videoWidth.toFloat() / videoHeight
             val targetAspect = config.targetAspectRatio
             val cropW: Float
             val cropH: Float
@@ -291,7 +320,9 @@ class SmartReframeEngine @Inject constructor(
             ReframeResult(
                 cropWindows = cropWindows,
                 frameRate = fps.coerceIn(1f, 120f),
-                strategy = effectiveStrategy
+                strategy = effectiveStrategy,
+                sampleTimesMs = sampleTimes,
+                sourceAspectRatio = sourceAspect,
             )
         } catch (e: Exception) {
             AppLog.e(TAG, "analyzeForReframe failed", e)
@@ -351,6 +382,56 @@ class SmartReframeEngine @Inject constructor(
             return if (maxDrift < 0.02f) SmartReframeEngine.ReframeStrategy.STATIONARY
                 else SmartReframeEngine.ReframeStrategy.PAN
         }
+
+        /**
+         * Turns [result] into a fill-frame framing for [clip]: the position the subject
+         * starts at, plus position keyframes on the axis that has room to pan. Window
+         * times are source times, so each keyframe lands at the timeline offset where
+         * the clip (after trim, speed and reverse) actually shows that moment.
+         */
+        fun framingFor(clip: Clip, result: ReframeResult, targetRatio: Float): ReframeFraming? {
+            val srcRatio = result.sourceAspectRatio
+            if (result.cropWindows.isEmpty() || result.sampleTimesMs.size != result.cropWindows.size) {
+                return null
+            }
+            val samples = result.cropWindows.zip(result.sampleTimesMs)
+            val inClip = samples.mapNotNull { (window, sourceMs) ->
+                clip.sourceTimeToTimelineOffsetMs(sourceMs)?.let { offset ->
+                    offset to reframePosition(window.centerX, window.centerY, srcRatio, targetRatio)
+                }
+            }.sortedBy { it.first }.distinctBy { it.first }
+            val points = inClip.ifEmpty {
+                // A trim shorter than the sample spacing: hold the sample nearest its middle.
+                val middle = clip.timelineOffsetToSourceMs(clip.durationMs / 2)
+                val (window, _) = samples.minBy { abs(it.second - middle) }
+                listOf(0L to reframePosition(window.centerX, window.centerY, srcRatio, targetRatio))
+            }
+            val (maxPanX, maxPanY) = reframePanLimits(srcRatio, targetRatio)
+            val keyframes = buildList {
+                if (maxPanX > 0f) addAll(axisKeyframes(points, KeyframeProperty.POSITION_X) { it.first })
+                if (maxPanY > 0f) addAll(axisKeyframes(points, KeyframeProperty.POSITION_Y) { it.second })
+            }
+            val (startX, startY) = points.first().second
+            return ReframeFraming(positionX = startX, positionY = startY, keyframes = keyframes)
+        }
+
+        private fun axisKeyframes(
+            points: List<Pair<Long, Pair<Float, Float>>>,
+            property: KeyframeProperty,
+            axis: (Pair<Float, Float>) -> Float,
+        ): List<Keyframe> {
+            val values = points.map { (offset, position) -> offset to axis(position) }
+            // A subject that never moves needs no keyframes; the static position holds it.
+            if (values.all { abs(it.second - values.first().second) <= HOLD_EPSILON }) return emptyList()
+            // A point equal to both neighbours adds nothing to a linear path.
+            return values.filterIndexed { i, (_, value) ->
+                i == 0 || i == values.lastIndex ||
+                    abs(value - values[i - 1].second) > HOLD_EPSILON ||
+                    abs(value - values[i + 1].second) > HOLD_EPSILON
+            }.map { (offset, value) -> Keyframe(timeOffsetMs = offset, property = property, value = value) }
+        }
+
+        private const val HOLD_EPSILON = 0.001f
         // Generation-pinned so the artifact cannot silently change under the
         // floating `latest` alias. Validated 2026-07-13: 229,746 bytes,
         // SHA-256 b4578f35...0152f.

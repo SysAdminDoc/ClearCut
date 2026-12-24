@@ -9,6 +9,8 @@ import com.novacut.editor.ai.AiFeatures
 import com.novacut.editor.ai.CaptionEntry
 import com.novacut.editor.ai.CaptionOutcome
 import com.novacut.editor.ai.CaptionSource
+import com.novacut.editor.ai.reframeHasRoom
+import com.novacut.editor.ai.reframePosition
 import com.novacut.editor.engine.*
 
 import com.novacut.editor.model.*
@@ -550,21 +552,55 @@ class AiToolsDelegate(
     }
 
     private suspend fun runSmartCrop(clip: Clip) {
-        val suggestion = withContext(Dispatchers.Default) { aiFeatures.suggestCrop(
-            clip.sourceUri, stateFlow.value.project.aspectRatio.toFloat()
-        ) }
+        val aspect = stateFlow.value.project.aspectRatio
+        val targetRatio = aspect.toFloat()
+        val suggestion = withContext(Dispatchers.Default) {
+            aiFeatures.suggestCrop(clip.sourceUri, targetRatio)
+        }
         val confidence = safeConfidence(suggestion.confidence)
         if (confidence < 0.1f) {
             showToast(text(R.string.ai_crop_analyze_failed_toast))
             return
         }
-        val centerX = safeAiFloat(suggestion.centerX, 0.5f, 0f, 1f)
-        val centerY = safeAiFloat(suggestion.centerY, 0.5f, 0f, 1f)
+        val sourceRatio = safeAiFloat(suggestion.sourceAspectRatio, 0f, 0f, 100f)
+        if (!reframeHasRoom(sourceRatio, targetRatio)) {
+            // Same shape as the project: a fill crop would cut nothing, so say so instead
+            // of reporting a crop that changes nothing on screen.
+            showToast(text(R.string.ai_smart_crop_same_shape_toast, aspect.label))
+            return
+        }
+        val (positionX, positionY) = reframePosition(
+            safeAiFloat(suggestion.centerX, 0.5f, 0f, 1f),
+            safeAiFloat(suggestion.centerY, 0.5f, 0f, 1f),
+            sourceRatio,
+            targetRatio,
+        )
         saveUndoState("AI smart crop")
-        setClipTransform(clip.id, centerX - 0.5f, centerY - 0.5f, null, null, null)
-        // setClipTransform no longer auto-saves (it's called per-tick from drag); AI
-        // tool invocations are one-shot, so persist explicitly after the change.
+        // The crop needs the clip to fill the frame (a fitted clip only letterboxes), at
+        // its own size, with no position keyframes overriding the framing.
+        stateFlow.update { state ->
+            val tracks = state.tracks.map { track ->
+                val idx = track.clips.indexOfFirst { it.id == clip.id }
+                if (idx < 0) return@map track
+                val current = track.clips[idx]
+                val framed = current.copy(
+                    fillFrame = true,
+                    positionX = positionX,
+                    positionY = positionY,
+                    scaleX = 1f,
+                    scaleY = 1f,
+                    keyframes = current.keyframes.filterNot {
+                        it.property == KeyframeProperty.POSITION_X ||
+                            it.property == KeyframeProperty.POSITION_Y
+                    },
+                )
+                track.copy(clips = track.clips.toMutableList().apply { set(idx, framed) })
+            }
+            state.copy(tracks = tracks)
+        }
+        rebuildPlayerTimeline()
         saveProject()
+        recordAiUsageForClip(clip, AiUsageLedger.EffectKind.SMART_CROP_LOCAL, "ClearCut saliency")
         showToast(text(R.string.ai_smart_crop_applied_toast, confidence * 100))
     }
 

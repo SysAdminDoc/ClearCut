@@ -2,16 +2,20 @@ package com.novacut.editor.ai
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import com.novacut.editor.engine.AppLog
 import com.novacut.editor.engine.AudioDecodeBudget
 import com.novacut.editor.engine.CodecInstanceBudget
 import com.novacut.editor.engine.AudioEffectsEngine
+import com.novacut.editor.engine.outputPcmLayout
 import com.novacut.editor.engine.segmentation.SegmentationEngine
 import com.novacut.editor.engine.whisper.WhisperEngine
 import com.novacut.editor.model.TextOverlay
@@ -30,6 +34,9 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 private const val TAG = "AiFeatures"
+
+/** Longest side a photo is decoded at for Smart Crop analysis. */
+private const val STILL_ANALYSIS_MAX_SIDE = 512
 
 /**
  * AI-powered features for ClearCut.
@@ -903,36 +910,89 @@ class AiFeatures @Inject constructor(
     // ---- Smart Crop ----
 
     /**
-     * Analyzes the video to find the visual center of interest using
-     * edge density and luminance weighting (saliency approximation).
+     * Finds the visual center of interest in a video or photo using edge density
+     * and luminance weighting (a saliency approximation), and reports the source's
+     * displayed aspect so a reframe knows how far it can pan.
      */
     suspend fun suggestCrop(
         videoUri: Uri,
         targetAspectRatio: Float
     ): CropSuggestion = withContext(Dispatchers.IO) {
+        val saliency = SaliencyGrid()
         val retrieverLease = CodecInstanceBudget.acquireRetriever(context.contentResolver.getType(videoUri))
         val retriever = retrieverLease.resource
         try {
             retriever.setDataSource(context, videoUri)
             val durationMs = retriever.extractMetadata(
                 MediaMetadataRetriever.METADATA_KEY_DURATION
-            )?.toLongOrNull() ?: return@withContext CropSuggestion()
+            )?.toLongOrNull()
+            if (durationMs != null && durationMs > 0L) {
+                // Analyze 3 frames. Retriever frames arrive with the container
+                // rotation applied, so their shape is the displayed shape.
+                for (i in 0 until 3) {
+                    val timeMs = durationMs * (i * 2 + 1) / 6
+                    val frame = retriever.getFrameAtTime(
+                        timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                    ) ?: continue
+                    try {
+                        saliency.add(frame)
+                    } finally {
+                        frame.recycle()
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Smart crop video analysis failed", e)
+        } finally {
+            retrieverLease.close()
+        }
+        if (saliency.frameCount == 0) {
+            decodeStillForAnalysis(videoUri)?.let { still ->
+                try {
+                    saliency.add(still)
+                } finally {
+                    still.recycle()
+                }
+            }
+        }
+        saliency.suggestion(targetAspectRatio)
+    }
 
-            // Analyze 3 frames
-            var weightedX = 0f
-            var weightedY = 0f
-            var totalWeight = 0f
+    private fun decodeStillForAnalysis(uri: Uri): Bitmap? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // ImageDecoder applies EXIF orientation, so a portrait photo stays portrait.
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val maxSide = max(info.size.width, info.size.height)
+                if (maxSide > STILL_ANALYSIS_MAX_SIDE) {
+                    decoder.setTargetSampleSize(maxSide / STILL_ANALYSIS_MAX_SIDE)
+                }
+            }
+        } else {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply { inSampleSize = 4 })
+            }
+        }
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Smart crop still analysis failed", e)
+        null
+    }
 
-            for (i in 0 until 3) {
-                val timeMs = durationMs * (i * 2 + 1) / 6
-                val frame = retriever.getFrameAtTime(
-                    timeMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-                ) ?: continue
+    /** Edge-density centroid over a 3x3 grid, accumulated one frame at a time. */
+    private inner class SaliencyGrid {
+        private var weightedX = 0f
+        private var weightedY = 0f
+        private var totalWeight = 0f
+        private var sourceAspect = 0f
+        var frameCount = 0
+            private set
 
-                val scaled = Bitmap.createScaledBitmap(frame, 64, 36, true)
-                if (scaled !== frame) frame.recycle()
-
-                // Compute edge density per region (3x3 grid)
+        fun add(frame: Bitmap) {
+            if (frame.width <= 0 || frame.height <= 0) return
+            if (sourceAspect == 0f) sourceAspect = frame.width.toFloat() / frame.height
+            frameCount++
+            val scaled = Bitmap.createScaledBitmap(frame, 64, 36, true)
+            try {
                 val gridW = scaled.width / 3
                 val gridH = scaled.height / 3
                 for (gy in 0 until 3) {
@@ -942,7 +1002,6 @@ class AiFeatures @Inject constructor(
                         for (y in gy * gridH + 1 until min((gy + 1) * gridH, scaled.height - 1)) {
                             for (x in gx * gridW + 1 until min((gx + 1) * gridW, scaled.width - 1)) {
                                 // Simple Sobel edge detection approximation
-                                val c = luminance(scaled.getPixel(x, y))
                                 val l = luminance(scaled.getPixel(x - 1, y))
                                 val r = luminance(scaled.getPixel(x + 1, y))
                                 val t = luminance(scaled.getPixel(x, y - 1))
@@ -953,54 +1012,45 @@ class AiFeatures @Inject constructor(
                         }
                         if (count > 0) {
                             val density = edgeSum / count
-                            val regionCenterX = (gx + 0.5f) / 3f
-                            val regionCenterY = (gy + 0.5f) / 3f
-                            // Apply rule-of-thirds weighting (center-bias + thirds intersections)
+                            // Rule-of-thirds weighting (center bias plus thirds intersections).
                             val thirdsBoost = when {
                                 gx == 1 && gy == 1 -> 1.2f
                                 (gx == 0 || gx == 2) && (gy == 0 || gy == 2) -> 1.1f
                                 else -> 1.0f
                             }
                             val weight = density * thirdsBoost
-                            weightedX += regionCenterX * weight
-                            weightedY += regionCenterY * weight
+                            weightedX += (gx + 0.5f) / 3f * weight
+                            weightedY += (gy + 0.5f) / 3f * weight
                             totalWeight += weight
                         }
                     }
                 }
-                scaled.recycle()
+            } finally {
+                if (scaled !== frame) scaled.recycle()
             }
+        }
 
+        fun suggestion(targetAspectRatio: Float): CropSuggestion {
             val safeRatio = targetAspectRatio.coerceAtLeast(0.01f)
-
+            val height = (1f / safeRatio).coerceAtMost(1f)
+            // Nothing decoded: report no confidence so the caller says the analysis failed.
+            if (frameCount == 0) return CropSuggestion(height = height, confidence = 0f)
             if (totalWeight < 0.001f) {
-                return@withContext CropSuggestion(
+                return CropSuggestion(
                     centerX = 0.5f, centerY = 0.5f,
-                    width = 1f, height = (1f / safeRatio).coerceAtMost(1f),
-                    confidence = 0.3f
+                    width = 1f, height = height,
+                    confidence = 0.3f,
+                    sourceAspectRatio = sourceAspect,
                 )
             }
-
-            val cx = (weightedX / totalWeight).coerceIn(0.2f, 0.8f)
-            val cy = (weightedY / totalWeight).coerceIn(0.2f, 0.8f)
-
-            CropSuggestion(
-                centerX = cx,
-                centerY = cy,
+            return CropSuggestion(
+                centerX = (weightedX / totalWeight).coerceIn(0.2f, 0.8f),
+                centerY = (weightedY / totalWeight).coerceIn(0.2f, 0.8f),
                 width = 1f,
-                height = (1f / safeRatio).coerceAtMost(1f),
-                confidence = min(1f, totalWeight / 3f)
+                height = height,
+                confidence = min(1f, totalWeight / 3f),
+                sourceAspectRatio = sourceAspect,
             )
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Smart crop analysis failed", e)
-            val safeRatio = targetAspectRatio.coerceAtLeast(0.01f)
-            CropSuggestion(
-                centerX = 0.5f, centerY = 0.5f,
-                width = 1f, height = (1f / safeRatio).coerceAtMost(1f),
-                confidence = 0.3f
-            )
-        } finally {
-            retrieverLease.close()
         }
     }
 
@@ -1553,6 +1603,32 @@ internal fun reframePanLimits(srcRatio: Float, tgtRatio: Float): Pair<Float, Flo
 }
 
 /**
+ * Clip position (positionX, positionY) that centers a subject at ([subjectX], [subjectY])
+ * (0..1 of the source, y down) in a fill-frame reframe from [srcRatio] to [tgtRatio].
+ *
+ * The clip transform moves the source inside its own frame before the fill crop, so the
+ * offset that brings a subject to the middle is 1 - 2c on each axis (1.0 = half the frame,
+ * +X right, +Y down). Clamped to [reframePanLimits] so the crop never reaches past an edge.
+ */
+internal fun reframeHasRoom(srcRatio: Float, tgtRatio: Float): Boolean {
+    val (maxPanX, maxPanY) = reframePanLimits(srcRatio, tgtRatio)
+    // Under 1% of the frame is a rounding difference (854x480 against 16:9), not a crop.
+    return max(maxPanX, maxPanY) >= 0.01f
+}
+
+internal fun reframePosition(
+    subjectX: Float,
+    subjectY: Float,
+    srcRatio: Float,
+    tgtRatio: Float,
+): Pair<Float, Float> {
+    val (maxPanX, maxPanY) = reframePanLimits(srcRatio, tgtRatio)
+    val x = (1f - 2f * subjectX.coerceIn(0f, 1f)).coerceIn(-maxPanX, maxPanX)
+    val y = (1f - 2f * subjectY.coerceIn(0f, 1f)).coerceIn(-maxPanY, maxPanY)
+    return x to y
+}
+
+/**
  * In-place iterative radix-2 Cooley-Tukey FFT. [real] and [imag] must be the
  * same power-of-two length. On return they hold the transform. Pure, so it is
  * unit-testable against a reference DFT.
@@ -1682,7 +1758,9 @@ data class CropSuggestion(
     val centerY: Float = 0.5f,
     val width: Float = 1f,
     val height: Float = 1f,
-    val confidence: Float = 0.5f
+    val confidence: Float = 0.5f,
+    /** Displayed width / height of the analyzed source, or 0 when unknown. */
+    val sourceAspectRatio: Float = 0f,
 )
 
 data class ColorCorrection(

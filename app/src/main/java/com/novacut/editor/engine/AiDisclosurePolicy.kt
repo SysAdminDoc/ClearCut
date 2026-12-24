@@ -109,8 +109,12 @@ object AiDisclosurePolicy {
 
         AiUsageLedger.EffectKind.BACKGROUND_REMOVAL_LOCAL -> Scope.IN_SCOPE
 
+        // Matches the tool table above: "smart_reframe" is in scope, "smart_crop" is exempt.
+        AiUsageLedger.EffectKind.SMART_REFRAME_LOCAL -> Scope.IN_SCOPE
+
         AiUsageLedger.EffectKind.CAPTION_TRANSLATION_LOCAL,
-        AiUsageLedger.EffectKind.TTS_LOCAL -> Scope.EXEMPT
+        AiUsageLedger.EffectKind.TTS_LOCAL,
+        AiUsageLedger.EffectKind.SMART_CROP_LOCAL -> Scope.EXEMPT
     }
 
     /**

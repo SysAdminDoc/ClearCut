@@ -354,6 +354,7 @@
     <string name="ai_caption_timing_only_no_new_toast">No transcript available, and every speech segment found is already marked on the timeline.</string>
     <string name="ai_crop_analyze_failed_toast">Could not analyze the frame for crop.</string>
     <string name="ai_smart_crop_applied_toast">Smart crop applied (%1$.0f%% confidence).</string>
+    <string name="ai_smart_crop_same_shape_toast">This clip already fits the %1$s frame. Change the aspect ratio or use Smart Reframe.</string>
     <string name="ai_color_analyze_failed_toast">Could not analyze color.</string>
     <string name="ai_colors_ok_toast">Colors already look good.</string>
     <string name="ai_color_corrections_applied_toast">Applied %1$d color corrections.</string>
@@ -3357,6 +3358,8 @@
     <string name="vm_detect_beats_first_toast">Detect beats first</string>
     <string name="vm_beat_split_toast">Split %1$d clips at beat markers</string>
     <string name="vm_reframed_toast">Reframed to %1$s</string>
+    <string name="vm_reframed_without_faces_toast">Reframed to %1$s around the busiest part of the shot. Turn on On-device AI in Settings so it follows faces.</string>
+    <string name="vm_reframed_no_face_model_toast">Reframed to %1$s without face tracking. The face model didn\'t download, so try again when you\'re online.</string>
     <string name="vm_speed_preset_applied_toast">Speed preset applied</string>
     <string name="vm_add_video_clips_first_toast">Add video clips first</string>
     <string name="vm_auto_edit_created_toast">Auto-edit created %1$d segments</string>

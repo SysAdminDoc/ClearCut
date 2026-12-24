@@ -156,6 +156,9 @@ class C2paExportEngine @Inject constructor() {
         AiUsageLedger.EffectKind.FRAME_INTERPOLATION_LOCAL,
         AiUsageLedger.EffectKind.VOICE_CLONE_LOCAL -> "c2pa.edited"
 
+        AiUsageLedger.EffectKind.SMART_CROP_LOCAL,
+        AiUsageLedger.EffectKind.SMART_REFRAME_LOCAL -> "c2pa.cropped"
+
         AiUsageLedger.EffectKind.CAPTION_TRANSLATION_LOCAL,
         AiUsageLedger.EffectKind.BACKGROUND_REMOVAL_LOCAL,
         AiUsageLedger.EffectKind.TTS_LOCAL -> "c2pa.opinion"
@@ -182,7 +185,9 @@ class C2paExportEngine @Inject constructor() {
 
         AiUsageLedger.EffectKind.CAPTION_TRANSLATION_LOCAL,
         AiUsageLedger.EffectKind.BACKGROUND_REMOVAL_LOCAL,
-        AiUsageLedger.EffectKind.TTS_LOCAL ->
+        AiUsageLedger.EffectKind.TTS_LOCAL,
+        AiUsageLedger.EffectKind.SMART_CROP_LOCAL,
+        AiUsageLedger.EffectKind.SMART_REFRAME_LOCAL ->
             "http://cv.iptc.org/newscodes/digitalsourcetype/minorHumanEdits"
     }
 
