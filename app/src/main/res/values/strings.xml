@@ -434,6 +434,12 @@
     <string name="audio_no_clips_to_normalize">No audio clips to normalize.</string>
     <string name="audio_measuring_loudness_all">Measuring loudness across %1$d clips…</string>
     <string name="audio_normalized_clips">Normalized %1$d clips to %2$.0f LUFS.</string>
+    <string name="audio_normalize_silent_clip">This clip has no sound, so its volume stays as it is.</string>
+    <plurals name="audio_normalize_silent_clips">
+        <item quantity="one">%1$d clip has no sound, so its volume stays as it is.</item>
+        <item quantity="other">%1$d clips have no sound, so their volume stays as it is.</item>
+        <item quantity="many">%1$d clips have no sound, so their volume stays as it is.</item>
+    </plurals>
     <string name="editor_import_failed_toast">Import failed. Check the file and try again.</string>
     <string name="editor_backup_failed_toast">Archive export failed. Check storage access and try again.</string>
     <string name="editor_backup_import_failed_toast">Archive import failed. The current project was left unchanged.</string>

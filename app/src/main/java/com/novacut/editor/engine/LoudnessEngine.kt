@@ -48,20 +48,29 @@ class LoudnessEngine @Inject constructor(
         val loudnessRange: Float      // LRA in LU (dynamic range measure)
     )
 
-    /** Measures the loudness of the first audio track in [uri]. */
+    /**
+     * Measures the loudness of the first audio track in [uri], over source time
+     * [sourceStartMs] to [sourceEndMs] so a trimmed clip is judged by what it plays.
+     */
     suspend fun measureLoudness(
         uri: Uri,
+        sourceStartMs: Long = 0L,
+        sourceEndMs: Long = Long.MAX_VALUE,
         onProgress: (Float) -> Unit = {}
     ): LoudnessMeasurement = withContext(Dispatchers.Default) {
         onProgress(0.1f)
         val decoded = withContext(Dispatchers.IO) { audioEngine.decodeToPcmWithFormat(uri) }
         onProgress(0.3f)
-        val measurement = LoudnessMeter.measure(decoded.samples, decoded.channelCount, decoded.sampleRate) {
+        val samples = pcmSourceRange(decoded.samples, decoded.channelCount, decoded.sampleRate, sourceStartMs, sourceEndMs)
+        val measurement = LoudnessMeter.measure(samples, decoded.channelCount, decoded.sampleRate) {
             ensureActive()
         }
         onProgress(1f)
         measurement
     }
+
+    /** True when nothing in the measured audio rose above the BS.1770 silence gate. */
+    fun isSilent(measurement: LoudnessMeasurement): Boolean = measurement.integratedLufs <= -69.9f
 
     /**
      * Calculate gain adjustment to normalize audio to a target loudness.
@@ -82,6 +91,24 @@ class LoudnessEngine @Inject constructor(
 
         return 10f.pow(finalGainDb / 20f)
     }
+}
+
+/** The interleaved frames of [samples] between source times [startMs] and [endMs]. */
+internal fun pcmSourceRange(
+    samples: ShortArray,
+    channelCount: Int,
+    sampleRate: Int,
+    startMs: Long,
+    endMs: Long,
+): ShortArray {
+    if (channelCount <= 0 || sampleRate <= 0) return samples
+    val frames = samples.size / channelCount
+    fun frameAt(ms: Long): Int = (ms.coerceAtLeast(0L).toDouble() * sampleRate / 1000.0)
+        .coerceAtMost(frames.toDouble()).toInt()
+    val first = frameAt(startMs)
+    val last = frameAt(endMs).coerceAtLeast(first)
+    if (first == 0 && last == frames) return samples
+    return samples.copyOfRange(first * channelCount, last * channelCount)
 }
 
 /**

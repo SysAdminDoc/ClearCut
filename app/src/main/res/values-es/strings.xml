@@ -419,6 +419,12 @@
     <string name="audio_no_clips_to_normalize">No hay clips de audio para normalizar.</string>
     <string name="audio_measuring_loudness_all">Midiendo sonoridad en %1$d clips…</string>
     <string name="audio_normalized_clips">Se normalizaron %1$d clips a %2$.0f LUFS.</string>
+    <string name="audio_normalize_silent_clip">Este clip no tiene sonido, así que su volumen no cambia.</string>
+    <plurals name="audio_normalize_silent_clips">
+        <item quantity="one">%1$d clip no tiene sonido, así que su volumen no cambia.</item>
+        <item quantity="other">%1$d clips no tienen sonido, así que su volumen no cambia.</item>
+        <item quantity="many">%1$d clips no tienen sonido, así que su volumen no cambia.</item>
+    </plurals>
     <string name="editor_import_failed_toast">La importación falló. Revise el archivo e inténtelo de nuevo.</string>
     <string name="editor_backup_failed_toast">La exportación del archivo falló. Revise el acceso al almacenamiento e inténtelo de nuevo.</string>
     <string name="editor_backup_import_failed_toast">La importación del archivo falló. El proyecto actual no cambió.</string>

@@ -268,12 +268,18 @@ class AudioMixerDelegate(
         scope.launch {
             showToast(text(R.string.audio_measuring_loudness))
             try {
-                val measurement = withContext(Dispatchers.IO) { loudnessEngine.measureLoudness(clip.sourceUri) }
+                val measurement = withContext(Dispatchers.IO) {
+                    loudnessEngine.measureLoudness(clip.sourceUri, clip.trimStartMs, clip.trimEndMs)
+                }
 
                 // Re-validate clip still exists after async work
                 val currentClip = stateFlow.value.tracks.flatMap { it.clips }.find { it.id == clipId }
                 if (currentClip == null) {
                     showToast(text(R.string.audio_clip_deleted_during_analysis))
+                    return@launch
+                }
+                if (loudnessEngine.isSilent(measurement)) {
+                    showToast(text(R.string.audio_normalize_silent_clip))
                     return@launch
                 }
 
@@ -286,7 +292,7 @@ class AudioMixerDelegate(
                 stateFlow.update { s ->
                     s.copy(tracks = s.tracks.map { track ->
                         track.copy(clips = track.clips.map { c ->
-                            if (c.id == clipId) c.copy(volume = (c.volume * gain).coerceIn(0f, 2f)) else c
+                            if (c.id == clipId) c.copy(volume = gain.coerceIn(0f, 2f)) else c
                         })
                     })
                 }
@@ -315,9 +321,14 @@ class AudioMixerDelegate(
             showToast(text(R.string.audio_measuring_loudness_all, audioClips.size))
             try {
                 val gains = mutableMapOf<String, Float>()
+                var silent = 0
                 for ((_, clip) in audioClips) {
                     val measurement = withContext(Dispatchers.IO) {
-                        loudnessEngine.measureLoudness(clip.sourceUri)
+                        loudnessEngine.measureLoudness(clip.sourceUri, clip.trimStartMs, clip.trimEndMs)
+                    }
+                    if (loudnessEngine.isSilent(measurement)) {
+                        silent++
+                        continue
                     }
                     gains[clip.id] = loudnessEngine.calculateNormalizationGain(measurement, preset)
                 }
@@ -327,9 +338,10 @@ class AudioMixerDelegate(
                     s.copy(tracks = s.tracks.map { track ->
                         track.copy(clips = track.clips.map { c ->
                             val gain = gains[c.id]
-                            if (gain != null && gain != 1f) {
+                            val volume = gain?.coerceIn(0f, 2f)
+                            if (volume != null && volume != c.volume) {
                                 changed++
-                                c.copy(volume = (c.volume * gain).coerceIn(0f, 2f))
+                                c.copy(volume = volume)
                             } else c
                         })
                     })
@@ -337,6 +349,7 @@ class AudioMixerDelegate(
                 hideAudioNorm()
                 saveProject()
                 showToast(text(R.string.audio_normalized_clips, changed, targetLufs))
+                if (silent > 0) showToast(appContext.resources.getQuantityString(R.plurals.audio_normalize_silent_clips, silent, silent))
             } catch (e: Exception) {
                 showToast(text(R.string.audio_normalization_failed))
             }

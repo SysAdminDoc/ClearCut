@@ -45,6 +45,7 @@
 - Final Cut Pro XML exports keep each clip's speed and reverse, and importing Final Cut Pro XML reads them back. A sped-up or slowed clip used to export at normal speed and took up the wrong length, which pushed every later clip out of place in Final Cut.
 - When you cancel an export, or Android stops it, while ClearCut is preparing reversed clips or a constant frame rate, that preparation now stops right away. It used to keep encoding to the end, and the next item in a batch waited for it.
 - Burning captions into an export now tells you when the file came out in a different codec than you picked, for example MPEG-4 when the phone's H.264 encoder fails, or H.264 for an HEVC export. The note shows when the export finishes and stays in its export history.
+- Normalize audio now measures only the part of the clip that plays, so a clip trimmed to a quiet stretch of a loud recording gets the right gain. A clip with no sound keeps its volume and you're told why, instead of being pushed to the 2x cap. Normalizing a clip again also lands on the target instead of stacking on its earlier volume.
 
 ## v3.82.0
 

@@ -146,6 +146,19 @@ class LoudnessMeterTest {
         assertEquals(20, checks)
     }
 
+    @Test
+    fun aTrimmedRangeIsMeasuredOnItsOwnAndSilenceReadsAsTheGate() {
+        val loudThenQuiet = tone(-10.0 to 10.0, -30.0 to 10.0)
+
+        val quietPart = pcmSourceRange(loudThenQuiet, channelCount = 2, sampleRate = 48_000, startMs = 10_000L, endMs = 20_000L)
+        val loudPart = pcmSourceRange(loudThenQuiet, channelCount = 2, sampleRate = 48_000, startMs = 0L, endMs = 10_000L)
+
+        assertEquals(integrated(tone(-30.0 to 10.0)), integrated(quietPart), 0.1)
+        assertEquals(integrated(tone(-10.0 to 10.0)), integrated(loudPart), 0.1)
+        assertTrue(loudThenQuiet === pcmSourceRange(loudThenQuiet, 2, 48_000, 0L, Long.MAX_VALUE))
+        assertEquals(-70.0, integrated(ShortArray(48_000 * 2 * 5)), 0.0)
+    }
+
     private fun integrated(pcm: ShortArray, channels: Int = 2, sampleRate: Int = 48_000): Double =
         LoudnessMeter.measure(pcm, channels, sampleRate).integratedLufs.toDouble()
 
