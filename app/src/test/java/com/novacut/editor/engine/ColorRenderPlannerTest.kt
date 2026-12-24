@@ -5,6 +5,7 @@ import com.novacut.editor.model.Caption
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.ExportConfig
 import com.novacut.editor.model.ProjectColorPolicy
+import com.novacut.editor.model.ResolvedTimelineExportRange
 import com.novacut.editor.model.SourceColorMetadata
 import com.novacut.editor.model.SourceHdrFormat
 import com.novacut.editor.model.Track
@@ -151,6 +152,23 @@ class ColorRenderPlannerTest {
         assertTrue(ColorPlanIssue.CODEC_CANNOT_CARRY_HDR in opaque.blockers)
         assertFalse(transparent.isBlocked)
         assertEquals(DeliveredColor.HLG, transparent.expected)
+    }
+
+    @Test
+    fun exportRangePlansOnlyTheClipsItKeeps() {
+        val tracks = listOf(track(clip("hlg", 0L, transfer = "HLG"), clip("sdr", 2_000L, transfer = null)))
+        val config = ExportConfig(codec = VideoCodec.HEVC, colorPolicy = keep)
+        val sdrOnly = ResolvedTimelineExportRange(60L, 90L, 2_000L, 3_000L, 1_000L)
+        val coversHlg = ResolvedTimelineExportRange(0L, 30L, 0L, 1_000L, 1_000L)
+
+        val sdrPlan = ColorRenderPlanner.planExport(config, tracks, range = sdrOnly)
+        val hlgPlan = ColorRenderPlanner.planExport(config, tracks, range = coversHlg)
+
+        assertEquals(DeliveredColor.SDR, sdrPlan.expected)
+        assertFalse(sdrPlan.isBlocked)
+        assertEquals(DeliveredColor.HLG, hlgPlan.expected)
+        assertEquals(DeliveredColor.SDR, requestedExportColor(config, tracks, sdrOnly))
+        assertEquals(DeliveredColor.HLG, requestedExportColor(config, tracks, coversHlg))
     }
 
     @Test

@@ -16,6 +16,7 @@ import com.novacut.editor.R
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.ExportConfig
 import com.novacut.editor.model.ProjectColorPolicy
+import com.novacut.editor.model.ResolvedTimelineExportRange
 import com.novacut.editor.model.SourceHdrFormat
 import com.novacut.editor.model.Track
 import com.novacut.editor.model.VideoCodec
@@ -227,14 +228,26 @@ object ColorRenderPlanner {
         return ColorRenderPlan(normalized, ColorHdrMode.KEEP_HDR, hdrTransfers.first(), issues, sdrMode)
     }
 
-    /** The export plan for a whole timeline, as the export sheet and the export preflight both check it. */
+    /** The tracks an export of [range] renders, or [tracks] untouched for a whole-timeline export. */
+    fun exportRangeTracks(tracks: List<Track>, range: ResolvedTimelineExportRange?): List<Track> =
+        if (range == null) tracks else TimelineRangeExportEngine.slice(tracks, range).tracks
+
+    /**
+     * The export plan as the export sheet and the export preflight both check it. With a
+     * [range], only the clips the render keeps are planned, sliced the way the exporter slices them.
+     */
     fun planExport(
         config: ExportConfig,
         tracks: List<Track>,
         overlayEndsMs: List<Long> = emptyList(),
         overlays: HdrOverlaySummary? = null,
         device: HdrDeviceSupport = HdrDeviceSupport.OPEN_GL,
+        range: ResolvedTimelineExportRange? = null,
     ): ColorRenderPlan {
+        val tracks = exportRangeTracks(tracks, range)
+        val overlayEndsMs = if (range == null) overlayEndsMs else {
+            overlayEndsMs.map { (it - range.startMs).coerceIn(0L, range.durationMs) }
+        }
         val composition = CompositionPlanBuilder.build(tracks = tracks, additionalDurationsMs = overlayEndsMs)
         val plan = plan(
             policy = config.colorPolicy,

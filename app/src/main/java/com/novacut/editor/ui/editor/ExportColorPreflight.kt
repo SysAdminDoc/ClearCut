@@ -13,6 +13,7 @@ import com.novacut.editor.engine.messageRes
 import com.novacut.editor.engine.renderCodec
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.ExportConfig
+import com.novacut.editor.model.ResolvedTimelineExportRange
 import com.novacut.editor.model.SourceColorMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,6 +21,12 @@ import kotlinx.coroutines.withContext
 internal data class ExportColorPreflight(
     val blockers: List<String> = emptyList(),
     val warnings: List<String> = emptyList(),
+)
+
+/** The export range this state's config asks for, or null for the whole timeline or a range that can't resolve. */
+internal fun EditorState.resolvedExportRange(): ResolvedTimelineExportRange? = exportConfig.timelineRange?.resolve(
+    timebase = project.timelineTimebase,
+    totalDurationMs = tracks.flatMap { it.clips }.maxOfOrNull { it.timelineStartMs + it.durationMs } ?: 0L,
 )
 
 internal fun EditorState.overlayEndsMs(): List<Long> = listOf(
@@ -75,6 +82,7 @@ internal suspend fun exportColorPreflight(context: Context, state: EditorState):
         overlayEndsMs = state.overlayEndsMs(),
         overlays = overlays,
         device = HdrDeviceSupport.current,
+        range = state.resolvedExportRange(),
     )
     val blockers = plan.blockers.mapTo(mutableListOf()) { context.getString(it.messageRes) }
     if (plan.hdrMode == ColorHdrMode.KEEP_HDR && plan.expected.isHdr) {

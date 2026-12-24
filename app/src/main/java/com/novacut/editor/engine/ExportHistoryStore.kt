@@ -310,7 +310,7 @@ fun buildExportHistoryEntry(
         diagnosticSummary = diagnosticSummary?.takeIf { it.isNotBlank() },
         mediaWarningCount = mediaWarningCount.coerceAtLeast(0),
         mediaBlockingCount = mediaBlockingCount.coerceAtLeast(0),
-        requestedColor = requestedExportColor(config, tracks),
+        requestedColor = requestedExportColor(config, tracks, resolvedRange),
         contract = existingOutput?.takeIf { status == ExportHistoryStatus.COMPLETE }?.let { output ->
             requestedExportContract(
                 config = config,
@@ -482,13 +482,17 @@ internal data class ImageHeader(val format: String, val width: Int, val height: 
 }
 
 /** Null for exports that carry no tagged video track: audio, stems, GIFs, stills and contact sheets. */
-internal fun requestedExportColor(config: ExportConfig, tracks: List<Track>): DeliveredColor? {
+internal fun requestedExportColor(
+    config: ExportConfig,
+    tracks: List<Track>,
+    range: ResolvedTimelineExportRange? = null,
+): DeliveredColor? {
     if (tracks.isEmpty() || config.exportAudioOnly || config.exportStemsOnly || config.exportAsGif ||
         config.captureFrameOnly || config.exportAsContactSheet
     ) {
         return null
     }
-    val plan = CompositionPlanBuilder.build(tracks)
+    val plan = CompositionPlanBuilder.build(ColorRenderPlanner.exportRangeTracks(tracks, range))
     return ColorRenderPlanner.plan(config.colorPolicy, plan.visualTracks, plan.durationMs).expected
 }
 

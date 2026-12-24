@@ -358,13 +358,14 @@ fun ExportSheet(
     val hdrOverlayDecision = remember(effectiveConfig.codec, hdrOverlaySummary) {
         HdrOverlayPolicy.evaluate(hdrRequested = true, codec = effectiveConfig.codec, overlays = hdrOverlaySummary)
     }
-    val colorPlan = remember(effectiveConfig, tracks, textOverlays, imageOverlays, hdrOverlaySummary) {
+    val colorPlan = remember(effectiveConfig, tracks, textOverlays, imageOverlays, hdrOverlaySummary, resolvedRange) {
         ColorRenderPlanner.planExport(
             config = effectiveConfig,
             tracks = tracks,
             overlayEndsMs = listOf(textOverlays.maxOfOrNull { it.endTimeMs } ?: 0L, imageOverlays.maxOfOrNull { it.endTimeMs } ?: 0L),
             overlays = hdrOverlaySummary,
             device = HdrDeviceSupport.current,
+            range = resolvedRange,
         )
     }
     val colorPlanIssue = colorPlan.blockers.firstOrNull() ?: colorPlan.warnings.firstOrNull()

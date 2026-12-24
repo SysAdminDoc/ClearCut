@@ -27,6 +27,7 @@
 - A duplicated project now opens under its "(Copy)" name. It used to open with the original's name, and exporting a timeline file from it wrote over the original project's export.
 - Saying no to the microphone no longer leaves voiceover stuck. The voiceover panel explains why it needs the mic and lets you allow it, and if Android has blocked the request for good it offers Open settings. Come back with the mic on and recording starts.
 - The Captions panel now checks each caption for reading speed, time on screen, line count and length, overlaps, the title-safe area and cues with no length, using Netflix's English defaults with a choice of 20 or 17 (for kids) characters a second. They're warnings only and nothing is rewritten. Tap one to jump to that caption. Exporting subtitles, or a video with a subtitle file, shows the warning count first, and exporting again keeps the captions as they are.
+- Exporting part of the timeline now checks color only for the clips in that part. An HDR clip outside the range no longer turns on Keep HDR warnings or blocks an SDR export, and the export history records the color the range actually asked for.
 
 ## v3.82.0
 
