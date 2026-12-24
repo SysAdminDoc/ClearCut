@@ -1236,6 +1236,8 @@ class ProjectListViewModel @Inject constructor(
     private fun loadCrashReportNotice() {
         crashReportNoticeLoad = viewModelScope.launch {
             _crashReportNotice.value = withContext(Dispatchers.IO) {
+                // The app records last run's exits in the background; this waits for it.
+                processExitRecorder.startupExitReasons()
                 CrashReportNoticePolicy.latest(
                     crashes = crashRecordStore.recentCrashes(),
                     exits = processExitRecorder.readHistoryRecords(),

@@ -38,6 +38,24 @@ class ProcessExitRecorderTest {
     }
 
     @Test
+    fun startupRecordingRunsOnceWhoeverAsksFirstAndReadersSeeIt() {
+        val crash = snapshot(timestamp = 3_000L, reason = 4, pid = 42, processName = "com.novacut.editor")
+        val historyFile = temp.newFile("process-exit-history.json")
+        val recorder = ProcessExitRecorder.forFile(historyFile, FakeProcessExitSource(records = listOf(crash)))
+
+        // The app's background launch and the crash notice load race for it.
+        val results = java.util.Collections.synchronizedList(mutableListOf<List<ProcessExitSnapshot>>())
+        val threads = List(4) { Thread { results += recorder.startupExitReasons() } }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+
+        assertEquals(List(4) { listOf(42) }, results.map { fresh -> fresh.map { it.pid } })
+        assertEquals(listOf(42), recorder.readHistoryRecords().map { it.pid })
+        // Recording again would have found nothing fresh; asking again gives the same answer.
+        assertEquals(listOf(42), recorder.startupExitReasons().map { it.pid })
+    }
+
+    @Test
     fun recordsAndDeduplicatesLatestExitReasons() {
         val duplicate = snapshot(timestamp = 3_000L, reason = 4, pid = 42, processName = "com.novacut.editor")
         val recorder = ProcessExitRecorder.forFile(

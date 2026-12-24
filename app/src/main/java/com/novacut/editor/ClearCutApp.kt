@@ -79,10 +79,13 @@ class ClearCutApp : Application(), Configuration.Provider {
         DebugRuntimePolicy.install()
         registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
         CrashRecordStore(this).installGlobalHandler(VERSION)
-        val freshExits = processExitRecorder.recordStartupExitReasons()
-        // Not backed up: a restore onto another phone shouldn't carry this phone's crash.
-        OnnxSessionFactory.noteStartup(File(noBackupFilesDir, OnnxSessionFactory.SAFE_MODE_FILE), freshExits)
-        processExitRecorder.startMemoryCapture()
+        // Disk work, so it stays off the main thread. The crash notice waits for it.
+        applicationScope.launch {
+            val freshExits = processExitRecorder.startupExitReasons()
+            // Not backed up: a restore onto another phone shouldn't carry this phone's crash.
+            OnnxSessionFactory.noteStartup(File(noBackupFilesDir, OnnxSessionFactory.SAFE_MODE_FILE), freshExits)
+            processExitRecorder.startMemoryCapture()
+        }
         createNotificationChannels()
         applicationScope.launch {
             mediaStorePendingRowSweeper.sweep()

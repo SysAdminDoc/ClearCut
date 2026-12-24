@@ -78,6 +78,15 @@ class ProcessExitRecorder private constructor(
     private val budgetFile: File get() = File(diagnosticsDir, BUDGET_FILE)
     private val heapDumpIndexFile: File get() = File(diagnosticsDir, HEAP_DUMP_INDEX_FILE)
 
+    private val startupExits = lazy(LazyThreadSafetyMode.SYNCHRONIZED) { recordStartupExitReasons() }
+
+    /**
+     * Records what the previous run left, once per process, and returns its fresh exits.
+     * The app starts this off the main thread at launch. Anything that reads the history
+     * calls it first, so it either waits for that run or does the recording itself.
+     */
+    fun startupExitReasons(): List<ProcessExitSnapshot> = startupExits.value
+
     /** Saves the exits Android reports and returns the ones this history hadn't seen yet. */
     fun recordStartupExitReasons(
         nowEpochMs: Long = System.currentTimeMillis(),
@@ -134,7 +143,7 @@ class ProcessExitRecorder private constructor(
     /**
      * Starts this run's memory budget ledger and, on Android 17 and later, asks for
      * a heap dump on an out-of-memory error or a memory-limit kill. Call it after
-     * [recordStartupExitReasons], which reads what the previous run left.
+     * [startupExitReasons], which reads what the previous run left.
      */
     fun startMemoryCapture() {
         MemoryBudgetLedger.install(budgetFile)
