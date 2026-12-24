@@ -3366,6 +3366,10 @@
     <string name="export_failure_stage_refused_fix">Abre los detalles del clip indicado arriba y deshaz la edición que no se pudo renderizar.</string>
     <string name="export_failure_gpu_degraded">No se pudo renderizar fielmente un efecto de GPU, así que se detuvo la exportación.</string>
     <string name="export_failure_gpu_degraded_fix">Quita o simplifica el efecto indicado y vuelve a exportar. Los detalles muestran el efecto afectado y el número de sustituciones.</string>
+    <string name="export_failure_graphics">Los gráficos de este dispositivo no pueden renderizar fotos, así que se detuvo la exportación. Tus archivos están bien.</string>
+    <string name="export_failure_graphics_fix">Quita las fotos de la línea de tiempo y vuelve a exportar, o exporta este proyecto en un teléfono más nuevo. Los videos se exportan con normalidad aquí.</string>
+    <string name="vm_preview_graphics_unsupported_toast">Los gráficos de este dispositivo no pueden mostrar fotos en la vista previa. La foto está bien y los videos se siguen reproduciendo.</string>
+    <string name="editor_photo_graphics_notice_toast">Aviso: los gráficos de este dispositivo no pueden renderizar fotos, así que no se verán ni se exportarán aquí. Los videos funcionan con normalidad.</string>
     <string name="export_failure_unknown_fix">Inténtalo de nuevo y, si se repite, usa «Copiar informe» en la tarjeta de error de exportación.</string>
     <string name="vm_snapshot_deleted_toast">Se eliminó la instantánea «%1$s». Ahora puedes restaurarla.</string>
     <string name="vm_snapshot_restored_toast">Se restauró la instantánea «%1$s».</string>

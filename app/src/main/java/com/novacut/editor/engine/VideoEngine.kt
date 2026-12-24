@@ -425,6 +425,9 @@ class VideoEngine @Inject constructor(
         /** A GPU effect used a visual fallback during export. */
         GPU_EFFECT_DEGRADED,
 
+        /** The GPU couldn't open the OpenGL ES 3 context photo clips need. */
+        GRAPHICS_UNSUPPORTED,
+
         /** No cause was recorded — the only outcome that may use generic copy. */
         UNKNOWN,
     }
@@ -2870,7 +2873,14 @@ class VideoEngine @Inject constructor(
                     // after a newer export replaced this one.
                     if (_exportState.value != ExportState.EXPORTING || activeTransformer !== transformer) return
                     AppLog.e(TAG, "Export failed", exportException)
-                    failExport(ExportFailureCause.ENCODER_FAILED, exportException.message ?: "Export encoding failed")
+                    val failureCause = if (
+                        GraphicsCapability.isMissingEs3Context(exportException, GraphicsCapability.deviceSupportsEs3(context))
+                    ) {
+                        ExportFailureCause.GRAPHICS_UNSUPPORTED
+                    } else {
+                        ExportFailureCause.ENCODER_FAILED
+                    }
+                    failExport(failureCause, exportException.message ?: "Export encoding failed")
                     _exportState.value = ExportState.ERROR
                     _exportProgress.value = 0f
                     activeExportOutputFile = null

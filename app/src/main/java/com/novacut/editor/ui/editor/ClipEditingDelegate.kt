@@ -3,6 +3,7 @@ package com.novacut.editor.ui.editor
 import android.content.Context
 import android.net.Uri
 import com.novacut.editor.engine.AppLog
+import com.novacut.editor.engine.ColorRenderPlanner
 import com.novacut.editor.R
 import com.novacut.editor.engine.MediaImportEngine
 import com.novacut.editor.engine.VideoEngine
@@ -126,6 +127,7 @@ class ClipEditingDelegate(
             // Rebuild through the shared path so preview and normalization stay in sync.
             rebuildPlayerTimeline()
             saveProject()
+            noticePhotoOnGles2(setOf(clipId))
 
             // Notify ViewModel for proxy registration
             onClipAdded?.invoke(clipId, uri)
@@ -179,6 +181,7 @@ class ClipEditingDelegate(
             }
             rebuildPlayerTimeline()
             saveProject()
+            noticePhotoOnGles2(prepared.mapTo(HashSet()) { it.clipId })
             prepared.forEach { insertion ->
                 onClipAdded?.invoke(insertion.clipId, insertion.item.uri)
             }
@@ -186,6 +189,14 @@ class ClipEditingDelegate(
                 showToast(text(R.string.editor_media_sequence_partial_toast, prepared.size, items.size))
             }
         }
+    }
+
+    /** Photos can't render on a GPU without ES 3; say so once, before preview fails on them. */
+    private fun noticePhotoOnGles2(addedClipIds: Set<String>) {
+        val addedPhoto = stateFlow.value.tracks.any { track ->
+            track.clips.any { it.id in addedClipIds && ColorRenderPlanner.looksLikeStill(it) }
+        }
+        PhotoGraphicsNotice.maybeShow(appContext, addedPhoto, showToast)
     }
 
     private suspend fun readMediaInfo(uri: Uri): ImportedMediaInfo = withContext(Dispatchers.IO) {

@@ -1171,7 +1171,8 @@ class EditorViewModel @Inject constructor(
                     showToast(text(R.string.vm_preview_playback_failed_toast), ToastSeverity.Error)
                 },
                 onUnrecoverableError = { error ->
-                    showToast(text(R.string.vm_preview_playback_failed_toast), ToastSeverity.Error)
+                    val es3 = com.novacut.editor.engine.GraphicsCapability.deviceSupportsEs3(appContext)
+                    showToast(text(previewFailureToastRes(error, es3)), ToastSeverity.Error)
                     AppLog.w("EditorViewModel", "Preview playback failed", error)
                 },
                 onFrame = { frame ->

@@ -130,6 +130,9 @@ object ExportRemediation {
             "Free up device storage and export again. If it repeats, share this report."
         failedPhase.equals("output-check", ignoreCase = true) ->
             "The finished file didn't match the export settings. Export again, and share this report if it repeats."
+        failedPhase.equals("graphics", ignoreCase = true) ->
+            "This device's graphics can't render photos. Remove the photos from the timeline, " +
+                "or export the project on a newer phone."
         else -> UNKNOWN
     }
 }
@@ -161,6 +164,9 @@ internal fun exportFailurePhase(
     encodedAnything: Boolean = true,
 ): String {
     val beforeEncoding = if (encodedAnything) "encoder" else "setup"
+    // Media3 files a GL context failure under frame processing, which would send the user
+    // to turn off effects the clip doesn't have.
+    if (cause == VideoEngine.ExportFailureCause.GRAPHICS_UNSUPPORTED) return "graphics"
     return when (error) {
         is ExportStageException -> error.stage
         is ExportVerificationException -> "output-check"

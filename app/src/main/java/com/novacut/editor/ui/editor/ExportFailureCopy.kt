@@ -52,6 +52,9 @@ internal fun exportFailureCopyFor(cause: VideoEngine.ExportFailureCause?): Expor
         VideoEngine.ExportFailureCause.GPU_EFFECT_DEGRADED -> ExportFailureCopy(
             R.string.export_failure_gpu_degraded, R.string.export_failure_gpu_degraded_fix
         )
+        VideoEngine.ExportFailureCause.GRAPHICS_UNSUPPORTED -> ExportFailureCopy(
+            R.string.export_failure_graphics, R.string.export_failure_graphics_fix
+        )
         VideoEngine.ExportFailureCause.UNKNOWN, null -> ExportFailureCopy(
             R.string.export_video_failed_message, R.string.export_failure_unknown_fix
         )
