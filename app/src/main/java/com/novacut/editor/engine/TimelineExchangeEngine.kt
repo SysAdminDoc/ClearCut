@@ -981,19 +981,6 @@ class TimelineExchangeEngine @Inject constructor(
         val mediaInsideArchive = linkedSetOf<String>()
         try {
             val document = secureXmlDocument(xml)
-            val formatElement = document.getElementsByTagName("format")
-                .item(0) as? Element
-            val timebase = formatElement?.getAttribute("frameDuration")
-                ?.takeIf { it.isNotBlank() }
-                ?.let { frameDuration ->
-                    val seconds = parseFcpxmlSeconds(frameDuration)
-                    if (seconds != null && seconds > 0.0) {
-                        timebaseForRate(1.0 / seconds, TimelineTimebase(30))
-                    } else {
-                        TimelineTimebase(30)
-                    }
-                } ?: TimelineTimebase(30)
-
             val assets = mutableMapOf<String, FcpxmlAsset>()
             val assetNodes = document.getElementsByTagName("asset")
             for (index in 0 until assetNodes.length.coerceAtMost(MAX_FCPXML_ASSETS)) {
@@ -1035,6 +1022,7 @@ class TimelineExchangeEngine @Inject constructor(
                     timelineStartMs: Long,
                     trimStartMs: Long,
                     durationMs: Long,
+                    retime: FcpxmlRetime? = null,
                 ) {
                     val asset = assets[ref]
                     val rawUri = asset?.sourceUri.orEmpty()
@@ -1062,8 +1050,9 @@ class TimelineExchangeEngine @Inject constructor(
                         warnings.add("FCPXML $tag '$name' has non-positive duration")
                         return
                     }
-                    val sourceDurationMs = (asset?.sourceDurationMs ?: 0L)
-                        .coerceAtLeast(safeAdd(trimStartMs, durationMs))
+                    val sourceStartMs = retime?.sourceStartMs ?: trimStartMs
+                    val sourceEndMs = retime?.sourceEndMs ?: safeAdd(trimStartMs, durationMs)
+                    val sourceDurationMs = (asset?.sourceDurationMs ?: 0L).coerceAtLeast(sourceEndMs)
                     clips += Clip(
                         id = element.getAttribute("id").trim().ifBlank {
                             java.util.UUID.randomUUID().toString()
@@ -1071,9 +1060,10 @@ class TimelineExchangeEngine @Inject constructor(
                         sourceUri = uri,
                         sourceDurationMs = sourceDurationMs,
                         timelineStartMs = timelineStartMs,
-                        trimStartMs = trimStartMs,
-                        trimEndMs = safeAdd(trimStartMs, durationMs)
-                            .coerceAtMost(sourceDurationMs),
+                        trimStartMs = sourceStartMs,
+                        trimEndMs = sourceEndMs.coerceAtMost(sourceDurationMs),
+                        speed = retime?.speed ?: 1f,
+                        isReversed = retime?.reversed == true,
                         name = name.trim().takeIf { it.isNotBlank() },
                     )
                 }
@@ -1130,7 +1120,8 @@ class TimelineExchangeEngine @Inject constructor(
                         "transition" -> skip(tag)
                         "asset-clip", "video" -> {
                             val ref = element.getAttribute("ref").trim()
-                            addMediaClip(tag, element, ref, element.getAttribute("name"), startMs, localStartMs, durationMs)
+                            val retime = fcpxmlRetime(element, localStartMs, durationMs, warnings)
+                            addMediaClip(tag, element, ref, element.getAttribute("name"), startMs, localStartMs, durationMs, retime)
                             readAnchored(element, baseMs, ref)
                         }
                         "clip" -> {
@@ -1220,6 +1211,73 @@ class TimelineExchangeEngine @Inject constructor(
     private fun fcpxmlChildElements(parent: Element): List<Element> {
         val nodes = parent.childNodes
         return (0 until nodes.length.coerceAtMost(MAX_FCPXML_CHILDREN)).mapNotNull { nodes.item(it) as? Element }
+    }
+
+    /** The media range and constant speed a clip's own time map plays over its retimed span. */
+    internal data class FcpxmlRetime(
+        val sourceStartMs: Long,
+        val sourceEndMs: Long,
+        val speed: Float,
+        val reversed: Boolean,
+    )
+
+    /**
+     * Reads [element]'s `timeMap` over retimed local time [startMs] to [startMs] + [durationMs].
+     * Points map retimed time (`time`) to media time (`value`); between and past them the map
+     * runs on its nearest segment. A curve with several speeds plays at its average here, and
+     * a map that holds one frame has no ClearCut equivalent, so both get a warning.
+     */
+    private fun fcpxmlRetime(
+        element: Element,
+        startMs: Long,
+        durationMs: Long,
+        warnings: MutableList<String>,
+    ): FcpxmlRetime? {
+        val map = (0 until element.childNodes.length)
+            .mapNotNull { element.childNodes.item(it) as? Element }
+            .firstOrNull { it.tagName == "timeMap" } ?: return null
+        val points = (0 until map.childNodes.length)
+            .mapNotNull { map.childNodes.item(it) as? Element }
+            .filter { it.tagName == "timept" }
+            .mapNotNull { point ->
+                val time = parseFcpxmlSeconds(point.getAttribute("time")) ?: return@mapNotNull null
+                val value = parseFcpxmlSeconds(point.getAttribute("value")) ?: return@mapNotNull null
+                (time * 1000.0) to (value * 1000.0)
+            }
+            .sortedBy { it.first }
+            .distinctBy { it.first }
+        val name = element.getAttribute("name").ifBlank { element.tagName }
+        if (points.size < 2 || durationMs <= 0L) {
+            warnings.add("FCPXML clip '$name' has a time map ClearCut can't read, so it plays at normal speed")
+            return null
+        }
+        fun valueAt(timeMs: Double): Double {
+            val index = when (val found = points.indexOfFirst { it.first >= timeMs }) {
+                -1 -> points.lastIndex
+                0 -> 1
+                else -> found
+            }
+            val (t0, v0) = points[index - 1]
+            val (t1, v1) = points[index]
+            return v0 + (timeMs - t0) * (v1 - v0) / (t1 - t0)
+        }
+        val first = valueAt(startMs.toDouble())
+        val last = valueAt((startMs + durationMs).toDouble())
+        val speed = kotlin.math.abs(last - first) / durationMs
+        if (!speed.isFinite() || speed < 0.01) {
+            warnings.add("FCPXML clip '$name' holds a single frame, which ClearCut can't keep, so it plays at normal speed")
+            return null
+        }
+        val slopes = points.zipWithNext { (t0, v0), (t1, v1) -> (v1 - v0) / (t1 - t0) }
+        if (slopes.max() - slopes.min() > 0.01 * speed) {
+            warnings.add("FCPXML clip '$name' changes speed over time. ClearCut plays it at its average speed")
+        }
+        return FcpxmlRetime(
+            sourceStartMs = minOf(first, last).coerceAtLeast(0.0).roundToLong(),
+            sourceEndMs = maxOf(first, last).coerceAtLeast(0.0).roundToLong(),
+            speed = speed.toFloat().coerceIn(0.01f, 100f),
+            reversed = last < first,
+        )
     }
 
     private fun fcpxmlMs(element: Element, attribute: String): Long? =
@@ -1776,11 +1834,29 @@ class TimelineExchangeEngine @Inject constructor(
             val assetIndex = mediaRefs.keys.indexOf(clip.sourceUri.toString())
             val assetId = "r${assetIndex + 1}"
             val offset = msToFcpxmlTime(clip.timelineStartMs, timebase)
-            val start = msToFcpxmlTime(clip.trimStartMs, timebase)
-            val duration = msToFcpxmlTime(clip.trimEndMs - clip.trimStartMs, timebase)
-
-            sb.appendLine("""            <asset-clip ref="$assetId" name="${xmlEscape(clipDisplayName(clip))}" offset="$offset" start="$start" duration="$duration"/>""")
-            spineEndMs = maxOf(spineEndMs, clip.timelineStartMs + (clip.trimEndMs - clip.trimStartMs))
+            val rangeMs = (clip.trimEndMs - clip.trimStartMs).coerceAtLeast(1L)
+            val timelineMs = clip.durationMs.coerceAtLeast(1L)
+            val duration = msToFcpxmlTime(timelineMs, timebase)
+            val opening = """            <asset-clip ref="$assetId" name="${xmlEscape(clipDisplayName(clip))}" offset="$offset""""
+            if (!clip.isReversed && timelineMs == rangeMs) {
+                sb.appendLine("""$opening start="${msToFcpxmlTime(clip.trimStartMs, timebase)}" duration="$duration"/>""")
+            } else {
+                // A time map runs from the clip's retimed local time (`time`) to media time
+                // (`value`), and start and duration are in retimed time. Like Final Cut's own
+                // exports it spans the whole media at one constant speed, which is the trimmed
+                // range over the clip's length on the timeline (a speed ramp's average).
+                val scale = timelineMs.toDouble() / rangeMs
+                val mediaMs = clip.sourceDurationMs.coerceAtLeast(clip.trimEndMs)
+                val localStartMs = if (clip.isReversed) mediaMs - clip.trimEndMs else clip.trimStartMs
+                val firstValueMs = if (clip.isReversed) mediaMs else 0L
+                sb.appendLine("""$opening start="${msToFcpxmlTime((localStartMs * scale).roundToLong(), timebase)}" duration="$duration">""")
+                sb.appendLine("""              <timeMap>""")
+                sb.appendLine("""                <timept time="0s" value="${msToFcpxmlTime(firstValueMs, timebase)}" interp="linear"/>""")
+                sb.appendLine("""                <timept time="${msToFcpxmlTime((mediaMs * scale).roundToLong(), timebase)}" value="${msToFcpxmlTime(mediaMs - firstValueMs, timebase)}" interp="linear"/>""")
+                sb.appendLine("""              </timeMap>""")
+                sb.appendLine("""            </asset-clip>""")
+            }
+            spineEndMs = maxOf(spineEndMs, clip.timelineStartMs + timelineMs)
         }
 
         sb.appendLine("""          </spine>""")
@@ -1911,7 +1987,7 @@ class TimelineExchangeEngine @Inject constructor(
         val type = runCatching {
             TransitionType.valueOf(json.optString("type", "DISSOLVE"))
         }.getOrElse {
-            warnings.add("Unknown transition type '${json.optString("type")}', so a dissolve is used instead")
+            warnings.add("Unknown transition type '${json.optString("type")}}', so a dissolve is used instead")
             TransitionType.DISSOLVE
         }
         val easing = runCatching {
@@ -1941,7 +2017,7 @@ class TimelineExchangeEngine @Inject constructor(
         val type = runCatching {
             TransitionType.valueOf(json.optString("transition_type", "DISSOLVE"))
         }.getOrElse {
-            warnings.add("Unknown OTIO transition '${json.optString("transition_type")}', so a dissolve is used instead")
+            warnings.add("Unknown OTIO transition '${json.optString("transition_type")}}', so a dissolve is used instead")
             TransitionType.DISSOLVE
         }
         val inOffset = json.optJSONObject("in_offset")

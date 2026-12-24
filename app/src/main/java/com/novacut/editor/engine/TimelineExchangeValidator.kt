@@ -315,8 +315,8 @@ class TimelineExchangeValidator @Inject constructor() {
             )
         }
 
-        // OTIO keeps the flag and an EDL writes a negative M2 rate; FCPXML has no reverse yet.
-        if (clip.isReversed && format != TimelineExchangeFormat.OTIO && format != TimelineExchangeFormat.EDL_CMX3600) {
+        // OTIO keeps the flag, an EDL writes a negative M2 rate and FCPXML a falling time map.
+        if (clip.isReversed && format !in REVERSE_FORMATS) {
             issues += Issue(
                 Severity.WARNING,
                 path = clipPath,
@@ -387,5 +387,10 @@ class TimelineExchangeValidator @Inject constructor() {
             TransitionType.FADE_WHITE
         )
         private val PROBEABLE_URI_SCHEMES = setOf("content", "file", "asset", "http", "https")
+        private val REVERSE_FORMATS = setOf(
+            TimelineExchangeFormat.OTIO,
+            TimelineExchangeFormat.EDL_CMX3600,
+            TimelineExchangeFormat.FCPXML,
+        )
     }
 }

@@ -42,6 +42,7 @@
 - EDL imports no longer assume 30 fps. The preview reads the EDL at your default frame rate, says which rate it used, and lets you pick another (23.976 through 60) to read it again before you import, so a 25 fps EDL lands every cut on its frame.
 - Importing a timeline file (OTIO, Final Cut Pro XML, EDL) no longer opens anything inside ClearCut's own storage. A clip that points there shows up as missing media you can relink, and media ClearCut manages for its own projects still comes back as before.
 - Importing a Final Cut bundle from an app that can't list a folder's contents now says so, instead of failing without a reason.
+- Final Cut Pro XML exports keep each clip's speed and reverse, and importing Final Cut Pro XML reads them back. A sped-up or slowed clip used to export at normal speed and took up the wrong length, which pushed every later clip out of place in Final Cut.
 
 ## v3.82.0
 

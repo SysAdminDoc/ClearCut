@@ -222,6 +222,39 @@ class TimelineExchangeEngineTest {
     }
 
     @Test
+    fun fcpxmlKeepsClipSpeedAndReverseThroughATimeMap() {
+        val fast = clip("fast", "file:///media/fast.mp4", 10_000L)
+            .copy(trimStartMs = 2_000L, trimEndMs = 6_000L, speed = 2f)
+        val backwards = clip("back", "file:///media/back.mp4", 10_000L, timelineStartMs = 2_000L, isReversed = true)
+            .copy(trimStartMs = 1_000L, trimEndMs = 4_000L, speed = 0.5f)
+        val after = clip("after", "file:///media/after.mp4", 1_000L, timelineStartMs = 8_000L)
+        val xml = engine.exportToFcpxml(
+            tracks = listOf(Track(type = TrackType.VIDEO, index = 0, clips = listOf(fast, backwards, after))),
+            projectName = "Retime",
+            timebase = TimelineTimebase(30),
+        )
+
+        assertEquals(2, Regex("<timeMap>").findAll(xml).count())
+        assertFalse("clips sit back to back, so no gap", xml.contains("<gap"))
+
+        val imported = engine.importFromFcpxml(xml, ::testUri)
+        assertTrue(imported.warnings.toString(), imported.warnings.isEmpty())
+        val clips = imported.tracks.single().clips.associateBy { it.name }
+        val importedFast = clips.getValue("fast")
+        assertEquals(2f, importedFast.speed, 0.05f)
+        assertFalse(importedFast.isReversed)
+        assertEquals(2_000.0, importedFast.trimStartMs.toDouble(), 34.0)
+        assertEquals(6_000.0, importedFast.trimEndMs.toDouble(), 34.0)
+        val importedBack = clips.getValue("back")
+        assertEquals(0.5f, importedBack.speed, 0.02f)
+        assertTrue(importedBack.isReversed)
+        assertEquals(1_000.0, importedBack.trimStartMs.toDouble(), 34.0)
+        assertEquals(4_000.0, importedBack.trimEndMs.toDouble(), 34.0)
+        assertEquals(2_000.0, importedBack.timelineStartMs.toDouble(), 34.0)
+        assertEquals(1f, clips.getValue("after").speed, 0f)
+    }
+
+    @Test
     fun fcpxmlExportUsesOnlyWhatTheVersion111DtdDeclares() {
         val opening = clip("opening", "file:///media/opening.mp4", 2_000L, name = "Opening")
         val later = clip("later", "file:///media/later.mp4", 1_000L, timelineStartMs = 3_000L, name = "Later")
