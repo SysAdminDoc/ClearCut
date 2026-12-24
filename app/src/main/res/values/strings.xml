@@ -876,6 +876,20 @@
     <string name="audio_volume">Volume</string>
     <string name="audio_record_voiceover">Record Voiceover</string>
     <string name="audio_voiceover">Voiceover</string>
+    <string name="audio_channels_title">Source channels</string>
+    <string name="audio_channels_description">Cameras often record a different mic on each side. Play one side on both speakers, or split the sides into two clips you can mix on their own.</string>
+    <string name="audio_channels_both">Both</string>
+    <string name="audio_channels_left">Left only</string>
+    <string name="audio_channels_right">Right only</string>
+    <string name="audio_channels_split">Split into two mono clips</string>
+    <string name="audio_channels_split_done">The right channel is on a new audio track. This clip now plays the left.</string>
+    <string name="audio_channels_split_unavailable">This clip can\'t be split. Unlock its track first, and compound clips can\'t be split.</string>
+    <string name="audio_channels_source_mono">This source has only one audio channel, so there\'s no right side to use.</string>
+    <plurals name="export_blocker_missing_audio_channel">
+        <item quantity="one">%1$d clip is set to play its right channel, but its source has only one channel. Set it to Both or Left only.</item>
+        <item quantity="other">%1$d clips are set to play their right channel, but their sources have only one channel. Set them to Both or Left only.</item>
+        <item quantity="many">%1$d clips are set to play their right channel, but their sources have only one channel. Set them to Both or Left only.</item>
+    </plurals>
     <string name="audio_mic_permission_required">Microphone permission is needed to record voiceovers.</string>
     <string name="voiceover_mic_explain">ClearCut needs the microphone to record your voiceover. It only listens while you\'re recording.</string>
     <string name="voiceover_mic_allow">Allow microphone</string>

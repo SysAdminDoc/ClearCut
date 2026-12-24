@@ -1,6 +1,7 @@
 package com.novacut.editor.engine
 
 import android.net.Uri
+import com.novacut.editor.model.AudioChannelMapping
 import com.novacut.editor.model.BlendMode
 import com.novacut.editor.model.Caption
 import com.novacut.editor.model.CaptionStyle
@@ -249,6 +250,9 @@ internal object EditDecisionJsonEngine {
                 clip.audioEffects.take(MAX_AUDIO_EFFECTS).forEach { put(AutoSaveState.serializeAudioEffect(it)) }
             })
         }
+        if (clip.audioChannelMapping != AudioChannelMapping.PASS_THROUGH) {
+            put("audioChannelMapping", clip.audioChannelMapping.name)
+        }
         if (clip.isCompound && depth < MAX_COMPOUND_DEPTH) {
             put("isCompound", true)
             put("compoundClips", JSONArray().apply {
@@ -471,6 +475,9 @@ internal object EditDecisionJsonEngine {
             groupId = json.optString("groupId", "").takeIf { it.isNotBlank() },
             clipLabel = enumOrDefault(json.optString("clipLabel"), ClipLabel.NONE) { raw ->
                 warnings += "Unknown clip label '$raw' at track $trackIndex, index $clipIndex; defaulted to none."
+            },
+            audioChannelMapping = enumOrDefault(json.optString("audioChannelMapping"), AudioChannelMapping.PASS_THROUGH) { raw ->
+                warnings += "Unknown audio channel mapping '$raw' at track $trackIndex, index $clipIndex; played both channels."
             },
             captions = parseCaptions(json.optJSONArray("captions"), warnings, trackIndex, clipIndex),
             name = json.optString("name", "").takeIf { it.isNotBlank() }?.take(MAX_TEXT_CHARS),

@@ -1458,6 +1458,9 @@ data class AutoSaveState(
                         clip.audioEffects.forEach { put(serializeAudioEffect(it)) }
                     })
                 }
+                if (clip.audioChannelMapping != AudioChannelMapping.PASS_THROUGH) {
+                    put("audioChannelMapping", clip.audioChannelMapping.name)
+                }
                 if (clip.captions.isNotEmpty()) {
                     put("captions", JSONArray().apply {
                         clip.captions.forEach { put(serializeCaption(it)) }
@@ -1959,6 +1962,7 @@ data class AutoSaveState(
                 audioEffects = (0 until cappedArrayLength(audioFxArr, MAX_AUDIO_EFFECTS_PER_SCOPE, "clip audio effects")).mapNotNull { i ->
                     try { deserializeAudioEffect(audioFxArr.getJSONObject(i)) } catch (e: Exception) { dropped("clip audio effect", i, e) }
                 },
+                audioChannelMapping = AudioChannelMapping.fromStoredName(json.optString("audioChannelMapping", "")),
                 captions = (0 until cappedArrayLength(captionsArr, MAX_CAPTIONS_PER_CLIP, "clip captions")).mapNotNull { i ->
                     try { deserializeCaption(captionsArr.getJSONObject(i)) } catch (e: Exception) { dropped("caption", i, e) }
                 },

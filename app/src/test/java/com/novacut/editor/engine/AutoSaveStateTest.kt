@@ -2,6 +2,7 @@ package com.novacut.editor.engine
 
 import android.net.FakeUri
 import android.net.TestUri
+import com.novacut.editor.model.AudioChannelMapping
 import com.novacut.editor.model.AudioEffect
 import com.novacut.editor.model.AudioEffectType
 import com.novacut.editor.model.Clip
@@ -137,6 +138,36 @@ class AutoSaveStateTest {
         }
         val restoredOld = AutoSaveState.deserialize(oldJson.toString()) { FakeUri }
         assertEquals(0L, restoredOld.tracks.single().timelineOffsetMs)
+    }
+
+    @Test
+    fun clipAudioChannelMapping_roundTripsAndReadsAsBothForOlderDocuments() {
+        val state = AutoSaveState(
+            projectId = "channel-map-project",
+            tracks = listOf(
+                Track(
+                    type = TrackType.AUDIO,
+                    index = 0,
+                    clips = listOf(
+                        Clip(
+                            sourceUri = FakeUri,
+                            sourceDurationMs = 4_000L,
+                            timelineStartMs = 0L,
+                            audioChannelMapping = AudioChannelMapping.RIGHT_TO_STEREO,
+                        )
+                    ),
+                )
+            ),
+        )
+
+        val serialized = JSONObject(state.serialize())
+        val restored = AutoSaveState.deserialize(serialized.toString()) { FakeUri }
+        assertEquals(AudioChannelMapping.RIGHT_TO_STEREO, restored.tracks.single().clips.single().audioChannelMapping)
+
+        serialized.getJSONArray("tracks").getJSONObject(0).getJSONArray("clips").getJSONObject(0)
+            .remove("audioChannelMapping")
+        val restoredOld = AutoSaveState.deserialize(serialized.toString()) { FakeUri }
+        assertEquals(AudioChannelMapping.PASS_THROUGH, restoredOld.tracks.single().clips.single().audioChannelMapping)
     }
 
     @Test

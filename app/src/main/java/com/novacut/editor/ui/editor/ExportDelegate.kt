@@ -203,6 +203,22 @@ class ExportDelegate(
         stateFlow.update { it.copyExport(transform) }
     }
 
+    // A clip set to play its right channel from a source that has only one would otherwise
+    // fail inside the encoder, so the export stops here and names the problem.
+    private suspend fun mappedChannelBlockers(state: EditorState): List<String> {
+        val clips = state.tracks.flatMap { it.clips }.filter { it.audioChannelMapping.requiredSourceChannels > 1 }
+        if (clips.isEmpty()) return emptyList()
+        val counts = withContext(Dispatchers.IO) {
+            clips.mapNotNull { clip ->
+                com.novacut.editor.engine.probeAudioChannelCount(appContext, clip.sourceUri)?.let { clip.id to it }
+            }.toMap()
+        }
+        val missing = com.novacut.editor.engine.clipsMissingMappedChannel(clips, counts).size
+        return if (missing == 0) emptyList() else listOf(
+            appContext.resources.getQuantityString(R.plurals.export_blocker_missing_audio_channel, missing, missing)
+        )
+    }
+
     private suspend fun buildAudioConformance(state: EditorState): com.novacut.editor.engine.AudioConformanceReport? {
         val engine = audioEngine ?: return null
         if (state.tracks.none { it.clips.isNotEmpty() }) return null
@@ -1006,7 +1022,7 @@ class ExportDelegate(
             audioConformance = audioConformance,
             dependencies = projectDependencyManifest(currentState),
             additionalWarnings = renderWarnings,
-            additionalBlockers = colorPreflight.blockers,
+            additionalBlockers = colorPreflight.blockers + mappedChannelBlockers(currentState),
             intentFallbacks = reverseIntentFallbacks(currentState),
         )
         stateFlow.update { state ->

@@ -20,6 +20,8 @@ import com.novacut.editor.R
 import com.novacut.editor.engine.ExportColorConfidenceEngine
 import com.novacut.editor.engine.SmartRenderEngine
 import com.novacut.editor.engine.TrimEdgePreviewer
+import com.novacut.editor.engine.soundingClipId
+import com.novacut.editor.model.AudioChannelMapping
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.Resolution
 import com.novacut.editor.model.Effect
@@ -333,7 +335,19 @@ fun BoxScope.EditorPrimaryPanelHost(
                 onFadeDragEnded = viewModel::endFadeAdjust,
                 onFadeDragStarted = viewModel::beginFadeAdjust,
                 onStartVoiceover = viewModel::showVoiceoverPanel,
-                onClose = viewModel::hideAudioPanel
+                onClose = viewModel::hideAudioPanel,
+                channelMapping = clip?.let { selected ->
+                    val soundingId = soundingClipId(state.tracks, selected.id)
+                    state.tracks.asSequence().flatMap { it.clips }.firstOrNull { it.id == soundingId }?.audioChannelMapping
+                } ?: AudioChannelMapping.PASS_THROUGH,
+                onChannelMappingChanged = { mapping ->
+                    val clipId = state.selectedClipId ?: return@AudioPanel
+                    viewModel.audioMixerDelegate.setClipAudioChannelMapping(clipId, mapping)
+                },
+                onSplitChannelsToMono = {
+                    val clipId = state.selectedClipId ?: return@AudioPanel
+                    viewModel.audioMixerDelegate.splitClipAudioToMono(clipId)
+                }
             )
         }
     }

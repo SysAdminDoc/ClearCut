@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.novacut.editor.R
+import com.novacut.editor.model.AudioChannelMapping
 import com.novacut.editor.model.Clip
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -41,7 +42,10 @@ fun AudioPanel(
     onFadeDragStarted: () -> Unit = {},
     onFadeDragEnded: () -> Unit = {},
     onStartVoiceover: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    channelMapping: AudioChannelMapping = AudioChannelMapping.PASS_THROUGH,
+    onChannelMappingChanged: (AudioChannelMapping) -> Unit = {},
+    onSplitChannelsToMono: () -> Unit = {}
 ) {
     val semanticColors = LocalClearCutColors.current
     PremiumEditorPanel(
@@ -186,6 +190,14 @@ fun AudioPanel(
                 onValueChange = { onFadeOutChanged(it.toLong()) }
             )
         }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        AudioChannelRoutingCard(
+            mapping = channelMapping,
+            onMappingChanged = onChannelMappingChanged,
+            onSplitToMono = onSplitChannelsToMono
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 

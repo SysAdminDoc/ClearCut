@@ -2642,6 +2642,7 @@ class VideoEngine @Inject constructor(
             )
             return@buildList
         }
+        channelMappingProcessor(clip.audioChannelMapping)?.let { add(it) }
 
         val hasKeyframedVolume = clip.keyframes.any { it.property == KeyframeProperty.VOLUME }
         val needsVolume = clip.volume != 1.0f

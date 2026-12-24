@@ -235,6 +235,7 @@ data class Clip(
     val isCompound: Boolean = false,
     val compoundClips: List<Clip> = emptyList(),
     val audioEffects: List<AudioEffect> = emptyList(),
+    val audioChannelMapping: AudioChannelMapping = AudioChannelMapping.PASS_THROUGH,
     val proxyUri: Uri? = null,
     val motionTrackingData: MotionTrackingData? = null,
     val stabilizationData: StabilizationData? = null,

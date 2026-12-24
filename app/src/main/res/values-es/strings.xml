@@ -847,6 +847,20 @@
     <string name="audio_volume">Volumen</string>
     <string name="audio_record_voiceover">Grabar voz en off</string>
     <string name="audio_voiceover">Voz en off</string>
+    <string name="audio_channels_title">Canales de origen</string>
+    <string name="audio_channels_description">Las cámaras suelen grabar un micrófono distinto en cada lado. Reproduzca un lado en ambos altavoces, o separe los lados en dos clips que puede mezclar por separado.</string>
+    <string name="audio_channels_both">Ambos</string>
+    <string name="audio_channels_left">Solo izquierdo</string>
+    <string name="audio_channels_right">Solo derecho</string>
+    <string name="audio_channels_split">Separar en dos clips mono</string>
+    <string name="audio_channels_split_done">El canal derecho está en una pista de audio nueva. Este clip ahora reproduce el izquierdo.</string>
+    <string name="audio_channels_split_unavailable">Este clip no se puede separar. Desbloquee primero su pista, y los clips compuestos no se pueden separar.</string>
+    <string name="audio_channels_source_mono">Este origen tiene un solo canal de audio, así que no hay lado derecho que usar.</string>
+    <plurals name="export_blocker_missing_audio_channel">
+        <item quantity="one">%1$d clip está configurado para reproducir su canal derecho, pero su origen tiene un solo canal. Cámbielo a Ambos o Solo izquierdo.</item>
+        <item quantity="other">%1$d clips están configurados para reproducir su canal derecho, pero sus orígenes tienen un solo canal. Cámbielos a Ambos o Solo izquierdo.</item>
+        <item quantity="many">%1$d clips están configurados para reproducir su canal derecho, pero sus orígenes tienen un solo canal. Cámbielos a Ambos o Solo izquierdo.</item>
+    </plurals>
     <string name="audio_mic_permission_required">Se necesita permiso del micrófono para grabar voces en off.</string>
     <string name="voiceover_mic_explain">ClearCut necesita el micrófono para grabar tu voz en off. Solo escucha mientras grabas.</string>
     <string name="voiceover_mic_allow">Permitir micrófono</string>

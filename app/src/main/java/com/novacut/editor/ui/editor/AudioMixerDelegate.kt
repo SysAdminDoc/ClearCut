@@ -5,8 +5,13 @@ import com.novacut.editor.R
 import com.novacut.editor.engine.AudioMasteringEngine
 import com.novacut.editor.engine.BeatDetectionEngine
 import com.novacut.editor.engine.LoudnessEngine
+import com.novacut.editor.engine.probeAudioChannelCount
+import com.novacut.editor.engine.soundingClipId
+import com.novacut.editor.engine.splitClipToMonoSources
+import com.novacut.editor.model.AudioChannelMapping
 import com.novacut.editor.model.AudioEffect
 import com.novacut.editor.model.AudioEffectType
+import com.novacut.editor.model.Clip
 import com.novacut.editor.model.TrackType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +95,59 @@ class AudioMixerDelegate(
                 if (track.id == trackId) track.copy(pan = pan.coerceIn(-1f, 1f)) else track
             })
         }
+    }
+
+    // --- Source channel routing ---
+    fun setClipAudioChannelMapping(clipId: String, mapping: AudioChannelMapping) {
+        val targetId = soundingClipId(stateFlow.value.tracks, clipId)
+        val clip = findClip(targetId) ?: return
+        if (clip.audioChannelMapping == mapping) return
+        scope.launch {
+            if (!sourceHasChannels(clip, mapping.requiredSourceChannels)) return@launch
+            pauseIfPlaying()
+            saveUndoState("Change audio channels")
+            stateFlow.update { s ->
+                s.copy(tracks = s.tracks.map { track ->
+                    track.copy(clips = track.clips.map {
+                        if (it.id == targetId) it.copy(audioChannelMapping = mapping) else it
+                    })
+                })
+            }
+            refreshPreview()
+            saveProject()
+        }
+    }
+
+    fun splitClipAudioToMono(clipId: String) {
+        val clip = findClip(soundingClipId(stateFlow.value.tracks, clipId)) ?: return
+        scope.launch {
+            if (!sourceHasChannels(clip, 2)) return@launch
+            val split = splitClipToMonoSources(stateFlow.value.tracks, clipId)
+            if (split == null) {
+                showToast(text(R.string.audio_channels_split_unavailable))
+                return@launch
+            }
+            pauseIfPlaying()
+            saveUndoState("Split audio channels")
+            stateFlow.update { it.copy(tracks = split) }
+            refreshPreview()
+            saveProject()
+            showToast(text(R.string.audio_channels_split_done))
+        }
+    }
+
+    private fun findClip(clipId: String): Clip? =
+        stateFlow.value.tracks.asSequence().flatMap { it.clips }.firstOrNull { it.id == clipId }
+
+    // Refuses a mapping the source can't play instead of letting it fall back to the other side.
+    private suspend fun sourceHasChannels(clip: Clip, required: Int): Boolean {
+        if (required <= 1) return true
+        val channels = withContext(Dispatchers.IO) { probeAudioChannelCount(appContext, clip.sourceUri) }
+        if (channels != null && channels < required) {
+            showToast(text(R.string.audio_channels_source_mono))
+            return false
+        }
+        return true
     }
 
     fun toggleTrackSolo(trackId: String) {
