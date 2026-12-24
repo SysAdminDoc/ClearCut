@@ -57,6 +57,7 @@
 - OTIO exports now record the ClearCut version that wrote them instead of a fixed 3.0.0.
 - An adjustment clip that covers only part of a clip now changes just that stretch. Before, its effects spread over the whole clip underneath, in the preview and in the export.
 - The video scopes now read the clip under the playhead. Before, they read the selected clip even when the playhead was somewhere else on the timeline, and the first clip in the project when nothing was selected.
+- The Privacy Dashboard and privacy policy no longer list cloud generative video calls. ClearCut has no such feature, and the row pointed at a consent sheet that doesn't exist.
 
 ## v3.82.0
 

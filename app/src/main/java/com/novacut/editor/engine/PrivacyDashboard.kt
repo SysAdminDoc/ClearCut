@@ -29,7 +29,6 @@ object PrivacyDashboard {
         DIAGNOSTIC_LOGS("Diagnostic logs and export-incident summaries (redacted)"),
         CRASH_RECORDS("Crash records (fatal exception breadcrumbs)"),
         PROCESS_EXIT_HISTORY("Process-death history (ANR, low-memory, native crash)"),
-        CLOUD_GENERATIVE("Cloud generative video calls (consent-gated)"),
         MEDIAPIPE_METRICS("MediaPipe on-device task metrics (Google, consent-gated)"),
         AI_USAGE_LEDGER("AI usage ledger (per-project disclosure history)"),
         OPT_IN_TELEMETRY("Opt-in usage telemetry (Sentry / Glean)"),
@@ -180,15 +179,6 @@ object PrivacyDashboard {
             retentionPolicy = "Android 11+ process-death summaries are stored locally under filesDir/diagnostics/process-exit-history.json, capped to the 16 most recent unique records, and included only in user-triggered diagnostic ZIP exports.",
             collectedByDefault = true,
             controlLocation = "Settings → Diagnostics → Export diagnostic bundle",
-        ),
-        DashboardEntry(
-            category = Category.CLOUD_GENERATIVE,
-            location = StorageLocation.CLOUD_ON_DEMAND,
-            controls = Controls(canExport = false, canDelete = true, hasOptOut = true),
-            collectedBy = listOf("GenerativeVideoPolicy"),
-            retentionPolicy = "Per the provider's policy; disclosed in the consent sheet before each call.",
-            collectedByDefault = false,
-            controlLocation = "Editor → AI Tools → the consent sheet shown before each call",
         ),
         DashboardEntry(
             category = Category.MEDIAPIPE_METRICS,

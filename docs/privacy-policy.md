@@ -34,8 +34,6 @@ URIs in them are redacted.
 
 Only these, and each one requires you to act first:
 
-- **Cloud generative video calls**: off unless you invoke a cloud generative
-  tool, and a consent sheet discloses the provider before each call.
 - **MediaPipe on-device task metrics**: off by default. If you grant consent in
   Settings → Privacy, Google's MediaPipe Tasks SDK uploads anonymous performance
   metrics (app id/version, task and mode, invocation and drop counts, latency,
@@ -79,7 +77,7 @@ system settings.
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROCESSING`, `FOREGROUND_SERVICE_DATA_SYNC` | Keeping an export running when you leave the app |
 | `POST_NOTIFICATIONS` | Export progress and completion notifications |
 | `VIBRATE` | Haptic feedback on timeline edits |
-| `INTERNET`, `ACCESS_NETWORK_STATE` | Model downloads, the optional update check, and consent-gated cloud tools |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | Model downloads, the optional update check, and MediaPipe metrics if you opt in |
 
 Media is read through the Android photo picker and Storage Access Framework, so
 ClearCut requests no broad storage permission and can only see files you pick.

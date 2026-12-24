@@ -88,10 +88,12 @@ class PrivacyDashboardTest {
                 entry.location,
             )
         }
-        // At least CLOUD_GENERATIVE and OPT_IN_TELEMETRY belong here.
+        // MediaPipe metrics and the telemetry placeholder belong here. No cloud generative
+        // path exists, so the dashboard mustn't list one.
         val categoriesInCloud = cloud.map { it.category }.toSet()
-        assertTrue(PrivacyDashboard.Category.CLOUD_GENERATIVE in categoriesInCloud)
+        assertTrue(PrivacyDashboard.Category.MEDIAPIPE_METRICS in categoriesInCloud)
         assertTrue(PrivacyDashboard.Category.OPT_IN_TELEMETRY in categoriesInCloud)
+        assertTrue(PrivacyDashboard.Category.entries.none { it.name.contains("GENERATIVE") })
     }
 
     @Test
