@@ -44,16 +44,42 @@ internal object FcpxmlBundle {
             val files: Set<String>,
             val entryUri: (String) -> android.net.Uri? = { null },
         ) : Result
-        data class Refused(val reason: String) : Result
+        /**
+         * [isBundle] is true once the listing named an Info.fcpxml, so a plain `.zip` that
+         * turns out to hold no bundle can be handled as the project archive it claimed to be.
+         */
+        data class Refused(val reason: String, val isBundle: Boolean = false) : Result
+    }
+
+    /** One child of a folder in a picked bundle tree, as the folder's provider reports it. */
+    data class TreeChild(
+        val documentId: String,
+        val name: String,
+        val isDirectory: Boolean,
+        val sizeBytes: Long,
+    )
+
+    /**
+     * A picked bundle folder. On a phone it's the Storage Access Framework and in tests a
+     * plain map, so the walk and its limits are the same code for both.
+     */
+    interface FolderTree {
+        /** At most [limit] children of [folderId], or null when the folder can't be listed. */
+        fun children(folderId: String, limit: Int): List<TreeChild>?
+        fun open(documentId: String): InputStream?
+        fun uriOf(documentId: String): android.net.Uri?
     }
 
     /** Why a listing isn't safe to read, or null when it's within every limit. */
     fun checkListing(entries: List<Entry>): String? {
         if (entries.size > MAX_ENTRIES) return "it holds more than $MAX_ENTRIES files and folders"
         var expanded = 0L
+        val seen = HashSet<String>()
         for (entry in entries) {
             if (entry.isSymlink) return "it contains a link (${entry.path.take(80)}), which ClearCut doesn't follow"
             pathIssue(entry.path)?.let { return it }
+            // Two entries with one name would let the one that's checked differ from the one that's read.
+            if (!seen.add(entry.path)) return "two entries share the name ${entry.path.take(80)}"
             if (entry.sizeBytes < 0L) return "an entry reports a negative size"
             expanded += entry.sizeBytes
             if (expanded > MAX_EXPANDED_BYTES) {
@@ -107,6 +133,21 @@ internal object FcpxmlBundle {
         return (root + segments.joinToString("/")).takeIf { it in files }
     }
 
+    /**
+     * Files in the bundle the timeline didn't use, by their path inside the bundle. Final
+     * Cut keeps data a `locator` names there, such as object tracking. Mac metadata
+     * (`.DS_Store`, `._` files, `__MACOSX`) isn't counted.
+     */
+    fun unreadFiles(bundle: Result.Loaded, used: Set<String>): List<String> =
+        bundle.files.asSequence()
+            .filter { it.startsWith(bundle.root) && it != bundle.root + INFO_FILE && it !in used }
+            .map { it.removePrefix(bundle.root) }
+            .filterNot { path ->
+                path.startsWith("__MACOSX/") || path.split('/').any { it == ".DS_Store" || it.startsWith("._") }
+            }
+            .sorted()
+            .toList()
+
     /** Check a zip of a bundle and read its Info.fcpxml, extracting nothing else. */
     fun readArchive(file: File): Result {
         if (file.length() > MAX_ARCHIVE_BYTES) {
@@ -117,20 +158,64 @@ internal object FcpxmlBundle {
         } catch (_: IOException) {
             return Result.Refused("it isn't a zip archive ClearCut can read")
         }
-        checkListing(entries)?.let { return Result.Refused(it) }
         val files = entries.filterNot { it.isDirectory }.map { it.path }.toSet()
+        // Looked for before the limits, so a zip that never held a bundle isn't reported as a broken one.
         val root = findRoot(files) ?: return Result.Refused("it has no $INFO_FILE at the top of the bundle")
+        checkListing(entries)?.let { return Result.Refused(it, isBundle = true) }
         val xml: String? = try {
             ZipFile(file).use { zip ->
                 val entry = zip.getEntry(root + INFO_FILE)
-                    ?: return Result.Refused("its $INFO_FILE can't be read")
+                    ?: return Result.Refused("its $INFO_FILE can't be read", isBundle = true)
                 zip.getInputStream(entry).use { readUtf8(it, MAX_XML_BYTES) }
             }
         } catch (_: IOException) {
-            return Result.Refused("its $INFO_FILE can't be read")
+            return Result.Refused("its $INFO_FILE can't be read", isBundle = true)
         }
-        if (xml == null) return Result.Refused("its $INFO_FILE is larger than ${MAX_XML_BYTES / 1_000_000L} MB")
+        if (xml == null) {
+            return Result.Refused("its $INFO_FILE is larger than ${MAX_XML_BYTES / 1_000_000L} MB", isBundle = true)
+        }
         return Result.Loaded(xml = xml, root = root, files = files)
+    }
+
+    /**
+     * List a picked bundle folder breadth first and read its Info.fcpxml. The walk stops one
+     * entry past the count limit and one level past the depth limit, so the listing check
+     * refuses an oversized tree without walking all of it. The Storage Access Framework never
+     * reports links, so a folder can't smuggle one in.
+     */
+    fun readTree(tree: FolderTree, rootId: String): Result {
+        val entries = ArrayList<Entry>()
+        val documentIds = HashMap<String, String>()
+        val folders = ArrayDeque<Pair<String, String>>()
+        folders.addLast(rootId to "")
+        while (folders.isNotEmpty() && entries.size <= MAX_ENTRIES) {
+            val (folderId, prefix) = folders.removeFirst()
+            val room = MAX_ENTRIES + 1 - entries.size
+            val children = tree.children(folderId, room) ?: return Result.Refused("ClearCut couldn't list the folder")
+            for (child in children.take(room)) {
+                // A provider's display name is as untrusted as a zip's. One with a slash would pose as a deeper path.
+                if (child.name.isEmpty() || '/' in child.name || child.name == "." || child.name == "..") {
+                    return Result.Refused("an entry has a name ClearCut can't trust")
+                }
+                val path = prefix + child.name + if (child.isDirectory) "/" else ""
+                entries += Entry(path = path, sizeBytes = if (child.isDirectory) 0L else child.sizeBytes, isDirectory = child.isDirectory)
+                if (!child.isDirectory) {
+                    documentIds[path] = child.documentId
+                } else if (path.count { it == '/' } <= MAX_DEPTH) {
+                    folders.addLast(child.documentId to path)
+                }
+            }
+        }
+        checkListing(entries)?.let { return Result.Refused(it) }
+        val root = findRoot(documentIds.keys) ?: return Result.Refused("it has no $INFO_FILE at the top of the bundle")
+        val xml = tree.open(documentIds.getValue(root + INFO_FILE))?.use { readUtf8(it, MAX_XML_BYTES) }
+            ?: return Result.Refused("its $INFO_FILE is missing or larger than ${MAX_XML_BYTES / 1_000_000L} MB")
+        return Result.Loaded(
+            xml = xml,
+            root = root,
+            files = documentIds.keys.toSet(),
+            entryUri = { path -> documentIds[path]?.let(tree::uriOf) },
+        )
     }
 
     /** Copy [input] to [output]; false once more than [maxBytes] would have been written. */

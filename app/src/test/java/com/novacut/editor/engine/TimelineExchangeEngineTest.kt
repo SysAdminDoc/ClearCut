@@ -616,6 +616,82 @@ class TimelineExchangeEngineTest {
         assertTrue(refusal(zipOf("Cut.fcpxmld/Notes.txt" to ByteArray(1))).contains("no Info.fcpxml"))
         val notZip = java.io.File.createTempFile("not-a-bundle", ".zip").apply { deleteOnExit(); writeText("plain text") }
         assertTrue(refusal(notZip).contains("isn't a zip archive"))
+
+        // A plain .zip that never named an Info.fcpxml isn't a bundle, however many limits it breaks,
+        // so the import can go back to reading it as the project archive it claimed to be.
+        val traversal = FcpxmlBundle.readArchive(zipOf(info, "../evil.mov" to ByteArray(1))) as FcpxmlBundle.Result.Refused
+        assertTrue(traversal.isBundle)
+        val photos = FcpxmlBundle.readArchive(zipOf(*Array(1_200) { "IMG_$it.jpg" to ByteArray(0) })) as FcpxmlBundle.Result.Refused
+        assertFalse(photos.reason, photos.isBundle)
+        assertFalse((FcpxmlBundle.readArchive(notZip) as FcpxmlBundle.Result.Refused).isBundle)
+    }
+
+    @Test
+    fun fcpxmldFolderIsWalkedWithinItsLimitsAndNamesTheFilesItLeftUnread() {
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE fcpxml>
+            <fcpxml version="1.11">
+              <resources>
+                <format id="r0" frameDuration="1/30s" width="1920" height="1080"/>
+                <asset id="r1" name="B-roll" start="0s" duration="10s" hasVideo="1">
+                  <media-rep kind="original-media" src="Media/b-roll.mov"/>
+                </asset>
+                <locator id="r2" url="Tracking/face.data"/>
+              </resources>
+              <library><event name="Day"><project name="Cut"><sequence format="r0">
+                <spine>
+                  <asset-clip ref="r1" name="B-roll" offset="0s" duration="2s"/>
+                </spine>
+              </sequence></project></event></library>
+            </fcpxml>
+        """.trimIndent()
+        // Someone picked the folder the bundle sits in, not the bundle itself.
+        val tree = MapTree(
+            folders = mapOf(
+                "root" to listOf(treeDir("bundle", "Cut.fcpxmld")),
+                "bundle" to listOf(
+                    treeFile("info", "Info.fcpxml"),
+                    treeDir("media", "Media"),
+                    treeDir("tracking", "Tracking"),
+                    treeFile("ds", ".DS_Store"),
+                ),
+                "media" to listOf(treeFile("clip", "b-roll.mov")),
+                "tracking" to listOf(treeFile("face", "face.data")),
+            ),
+            contents = mapOf("info" to xml),
+        )
+        val loaded = FcpxmlBundle.readTree(tree, "root") as FcpxmlBundle.Result.Loaded
+        assertEquals("Cut.fcpxmld/", loaded.root)
+        assertEquals(listOf("info"), tree.opened)
+
+        val imported = engine.importFromFcpxml(loaded.xml, ::testUri, loaded)
+        assertEquals("content://tree/document/clip", imported.tracks.single().clips.single().sourceUri.toString())
+        assertEquals(emptyList<String>(), imported.unresolvedMediaUris)
+        assertEquals(
+            listOf(
+                "FCPXML bundle has 1 file(s) the timeline doesn't use, like object tracking data. " +
+                    "ClearCut left them unread: Tracking/face.data"
+            ),
+            imported.warnings,
+        )
+
+        fun refusal(folder: MapTree): String = (FcpxmlBundle.readTree(folder, "root") as FcpxmlBundle.Result.Refused).reason
+
+        // A crowded folder is asked for one row past the limit, never its whole listing.
+        val crowded = MapTree(mapOf("root" to List(5_000) { treeFile("f$it", "f$it.mov") }))
+        assertTrue(refusal(crowded).contains("more than ${FcpxmlBundle.MAX_ENTRIES}"))
+        assertEquals(listOf(FcpxmlBundle.MAX_ENTRIES + 1), crowded.limits)
+
+        // A deep chain is listed one level past the depth limit and no further.
+        val deep = MapTree((0..20).associate { "d$it" to listOf(treeDir("d${it + 1}", "d${it + 1}")) } + ("root" to listOf(treeDir("d1", "d1"))))
+        assertTrue(refusal(deep).contains("nested more than ${FcpxmlBundle.MAX_DEPTH}"))
+        assertEquals(listOf("root") + (1..8).map { "d$it" }, deep.listed)
+
+        // A provider's display name can't pose as a path inside the bundle.
+        val posing = MapTree(mapOf("root" to listOf(treeFile("info", "Cut.fcpxmld/Info.fcpxml"))), mapOf("info" to xml))
+        assertTrue(refusal(posing).contains("can't trust"))
+        assertEquals(emptyList<String>(), posing.opened)
     }
 
     @Test
@@ -1109,6 +1185,33 @@ class TimelineExchangeEngineTest {
             }
         }
         return file
+    }
+
+    private fun treeDir(id: String, name: String) = FcpxmlBundle.TreeChild(id, name, isDirectory = true, sizeBytes = 0L)
+
+    private fun treeFile(id: String, name: String) = FcpxmlBundle.TreeChild(id, name, isDirectory = false, sizeBytes = 1L)
+
+    /** A picked folder held in memory, recording what the walk asked of it. */
+    private inner class MapTree(
+        private val folders: Map<String, List<FcpxmlBundle.TreeChild>>,
+        private val contents: Map<String, String> = emptyMap(),
+    ) : FcpxmlBundle.FolderTree {
+        val listed = mutableListOf<String>()
+        val limits = mutableListOf<Int>()
+        val opened = mutableListOf<String>()
+
+        override fun children(folderId: String, limit: Int): List<FcpxmlBundle.TreeChild>? {
+            listed += folderId
+            limits += limit
+            return folders[folderId].orEmpty().take(limit)
+        }
+
+        override fun open(documentId: String): java.io.InputStream? {
+            opened += documentId
+            return contents[documentId]?.byteInputStream()
+        }
+
+        override fun uriOf(documentId: String): Uri = testUri("content://tree/document/$documentId")
     }
 
     /** Rewrite one central directory record the way a Mac's zip stores a symbolic link. */

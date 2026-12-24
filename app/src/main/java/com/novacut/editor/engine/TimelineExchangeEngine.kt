@@ -979,6 +979,7 @@ class TimelineExchangeEngine @Inject constructor(
         val overlays = mutableListOf<TextOverlay>()
         val mediaOutsideBundle = linkedSetOf<String>()
         val mediaInsideArchive = linkedSetOf<String>()
+        val bundlePathsUsed = hashSetOf<String>()
         try {
             val document = secureXmlDocument(xml)
             val assets = mutableMapOf<String, FcpxmlAsset>()
@@ -1032,6 +1033,7 @@ class TimelineExchangeEngine @Inject constructor(
                         return
                     }
                     val bundlePath = bundle?.let { FcpxmlBundle.resolveLocal(rawUri, it.root, it.files) }
+                    bundlePath?.let { bundlePathsUsed += it }
                     val bundleUri = bundlePath?.let { path -> bundle?.entryUri?.invoke(path) }
                     val uri = bundleUri ?: uriParser(rawUri)
                     if (uri == null) {
@@ -1173,6 +1175,15 @@ class TimelineExchangeEngine @Inject constructor(
                 warnings.add(
                     "FCPXML bundle keeps ${mediaInsideArchive.size} media file(s) inside the archive, which ClearCut " +
                         "doesn't extract; unzip it and open the bundle folder to use them"
+                )
+            }
+            val unread = bundle?.let { FcpxmlBundle.unreadFiles(it, bundlePathsUsed) }.orEmpty()
+            if (unread.isNotEmpty()) {
+                val named = unread.take(MAX_NAMED_BUNDLE_FILES).joinToString(", ") { it.take(80) }
+                val more = if (unread.size > MAX_NAMED_BUNDLE_FILES) " and ${unread.size - MAX_NAMED_BUNDLE_FILES} more" else ""
+                warnings.add(
+                    "FCPXML bundle has ${unread.size} file(s) the timeline doesn't use, like object tracking data. " +
+                        "ClearCut left them unread: $named$more"
                 )
             }
         } catch (e: Exception) {
@@ -2076,6 +2087,7 @@ class TimelineExchangeEngine @Inject constructor(
         const val MAX_FCPXML_ASSETS = 10_000
         const val MAX_FCPXML_CHILDREN = 10_000
         const val MAX_FCPXML_TITLE_CHARS = 2_000
+        const val MAX_NAMED_BUNDLE_FILES = 5
 
         /** Every FCPXML story element (the DTD's clip_item and anchor_item lists). */
         val FCPXML_STORY_ELEMENTS = setOf(

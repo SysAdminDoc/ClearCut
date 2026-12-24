@@ -62,7 +62,7 @@ class IncomingDocumentImportRouter @Inject constructor(
             IncomingDocumentKind.LUT_3DL -> previewLut(item) { LutEngine.parse3dl(it) }
             IncomingDocumentKind.OPENFX_DESCRIPTOR -> previewOpenFxDescriptor(item)
             IncomingDocumentKind.STABILIZATION_PROFILE -> previewStabilizationProfile(item)
-            IncomingDocumentKind.PROJECT_ARCHIVE -> previewProjectArchive(item)
+            IncomingDocumentKind.PROJECT_ARCHIVE -> previewProjectArchive(item, edlTimebase)
             IncomingDocumentKind.TIMELINE_OTIO,
             IncomingDocumentKind.TIMELINE_FCPXML,
             IncomingDocumentKind.TIMELINE_FCPXMLD,
@@ -359,10 +359,25 @@ class IncomingDocumentImportRouter @Inject constructor(
         )
     }
 
-    private suspend fun previewProjectArchive(item: IncomingDocumentItem): IncomingDocumentImportPreview {
+    private suspend fun previewProjectArchive(
+        item: IncomingDocumentItem,
+        edlTimebase: TimelineTimebase,
+    ): IncomingDocumentImportPreview {
         val preview = ProjectArchive.previewArchive(context, item.uri)
         val report = preview.report
         if (!preview.valid) {
+            // A Final Cut bundle sent as a plain .zip (renamed, or zipped by a cloud drive)
+            // isn't a project archive. If the zip names an Info.fcpxml, preview it as the bundle.
+            if (item.displayName.endsWith(".zip", ignoreCase = true)) {
+                val bundle = timelineImportEngine.readFcpxmlBundle(item.uri)
+                if (bundle is FcpxmlBundle.Result.Loaded || (bundle as? FcpxmlBundle.Result.Refused)?.isBundle == true) {
+                    return previewTimelineImport(
+                        item = item.copy(kind = IncomingDocumentKind.TIMELINE_FCPXMLD),
+                        edlTimebase = edlTimebase,
+                        alreadyRead = timelineImportEngine.importFcpxmlBundle(bundle),
+                    )
+                }
+            }
             return invalid(
                 item = item,
                 body = preview.errorMessage ?: "This archive could not be validated.",
@@ -422,10 +437,11 @@ class IncomingDocumentImportRouter @Inject constructor(
     private suspend fun previewTimelineImport(
         item: IncomingDocumentItem,
         edlTimebase: TimelineTimebase,
+        alreadyRead: TimelineImportEngine.ImportResult? = null,
     ): IncomingDocumentImportPreview {
         val format = timelineFormat(item.kind) ?: return invalid(item, "Unknown timeline interchange format.")
         val fidelity = timelineImportEngine.roundTripFidelity(format)
-        val result = readTimeline(item, format, edlTimebase)
+        val result = alreadyRead ?: readTimeline(item, format, edlTimebase)
         val isEdl = format == TimelineImportEngine.Format.EDL
         val readRate = result.exchangeResult?.timebase
         val rateDetail = when {

@@ -72,7 +72,7 @@ This is ClearCut's own format, meant for scripts and tools that want the whole e
 
 ## Opening a timeline file
 
-Open an `.otio`, `.fcpxml`, `.edl` or `.clearcut-edl.json` file with ClearCut from a file manager or a share, or pick one with **Import** on the Projects screen. A Final Cut `.fcpxmld` bundle works too, either the folder itself (**Open a Final Cut bundle folder**) or the `.fcpxmld.zip` a Mac makes when it sends one.
+Open an `.otio`, `.fcpxml`, `.edl` or `.clearcut-edl.json` file with ClearCut from a file manager or a share, or pick one with **Import** on the Projects screen. A Final Cut `.fcpxmld` bundle works too, either the folder itself (**Open a Final Cut bundle folder**) or a zip of it. That covers the `.fcpxmld.zip` a Mac makes when it sends one, the zip a cloud drive makes when you download the folder, and a plain `.zip` someone renamed.
 
 ClearCut shows a preview first. It lists the fidelity ClearCut expects, how many tracks, clips, markers, captions and text overlays it parsed, every issue it found, and any media it couldn't find. Nothing changes until you tap **Import**, which makes a new project from the timeline and opens it. Your other projects aren't touched.
 
@@ -84,6 +84,12 @@ What the preview reads from each format:
 - **FCPXML**: `asset-clip`, `gap` and single-shot `clip` elements on the primary storyline, placed on one video track at the rate from the sequence format, with `timeMap` speed and reverse. Titles become text overlays with their words and timing. Anything ClearCut can't carry over yet (synced, compound and multicam clips, transitions, connected clips) is listed in the preview with how many were left out.
 - **EDL**: video and audio events, dissolves (CMX 3600 pairs included), M2 speed and reverse, and clip names. An EDL doesn't record its frame rate, so the preview reads it at your default frame rate and lets you pick another, from 23.976 to 60 fps, before you import. A file that says `FCM: DROP FRAME` is read at 29.97 or 59.94, picked from its timecodes. Effect comments are reported and dropped.
 - **Edit-decision JSON**: everything ClearCut wrote. A file from a newer schema version is turned away before anything is parsed.
+
+### Final Cut bundles
+
+A bundle is a folder holding `Info.fcpxml` and sometimes data files Final Cut keeps beside it, like object tracking. You can pick the bundle itself or the folder it sits in. ClearCut checks the whole listing before it reads a single file: at most 1,000 files and folders, 512 MB once expanded, 8 folders deep, no absolute paths, no `..`, no links and no two entries with the same name. A bundle that breaks a limit is turned away with the reason.
+
+Only `Info.fcpxml` is read, and it goes through the same FCPXML reader and preview as a loose `.fcpxml`. A clip whose media is a file inside a picked bundle folder plays from there. Media anywhere else, such as the Mac paths Final Cut writes, comes in offline for relinking and is never opened. Nothing in a zip is extracted past `Info.fcpxml`, so media kept inside a zipped bundle comes in offline too, and the preview tells you to unzip it and pick the folder instead. Files in the bundle that the timeline doesn't use are named in the preview, so you know they didn't come along.
 
 ## Checking an OTIO export on a computer
 

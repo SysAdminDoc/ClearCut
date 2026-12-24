@@ -200,7 +200,9 @@ internal object IncomingDocumentIntentParser {
         return when {
             lower.endsWith(".clearcut") -> IncomingDocumentKind.PROJECT_ARCHIVE
             // A Mac zips a bundle it sends anywhere else, so Name.fcpxmld arrives as Name.fcpxmld.zip.
-            lower.endsWith(".fcpxmld") || lower.endsWith(".fcpxmld.zip") -> IncomingDocumentKind.TIMELINE_FCPXMLD
+            // A cloud drive that zips a folder on download adds to the name: Name.fcpxmld-20261224T...-001.zip.
+            lower.endsWith(".fcpxmld") || (lower.endsWith(".zip") && ".fcpxmld" in lower) ->
+                IncomingDocumentKind.TIMELINE_FCPXMLD
             lower.endsWith(".zip") && mimeType.isZipMimeType() -> IncomingDocumentKind.PROJECT_ARCHIVE
             lower.endsWith(".otio") -> IncomingDocumentKind.TIMELINE_OTIO
             lower.endsWith(".fcpxml") -> IncomingDocumentKind.TIMELINE_FCPXML
@@ -212,6 +214,15 @@ internal object IncomingDocumentIntentParser {
             lower.endsWith(".vtt") -> IncomingDocumentKind.CAPTION_WEBVTT
             else -> null
         }?.takeIf { mimeType == null || mimeType in documentMimeTypes }
+    }
+
+    /**
+     * The name a project made from an imported timeline starts with: the file name without
+     * its extension, and for a Final Cut bundle without `.fcpxmld` and whatever a zip added.
+     */
+    fun timelineProjectBaseName(displayName: String): String {
+        val bundleSuffix = displayName.indexOf(".fcpxmld", ignoreCase = true)
+        return if (bundleSuffix > 0) displayName.substring(0, bundleSuffix) else displayName.substringBeforeLast('.')
     }
 
     private fun normalizeDisplayName(rawName: String?, uri: Uri): String? {

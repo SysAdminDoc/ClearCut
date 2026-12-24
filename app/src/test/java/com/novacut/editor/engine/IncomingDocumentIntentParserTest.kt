@@ -251,6 +251,16 @@ class IncomingDocumentIntentParserTest {
             IncomingDocumentKind.TIMELINE_FCPXMLD,
             IncomingDocumentIntentParser.classify("Cut.fcpxmld.zip", "application/zip")
         )
+        // A cloud drive that zips a folder on download stamps the name, and may send no zip MIME type.
+        assertEquals(
+            IncomingDocumentKind.TIMELINE_FCPXMLD,
+            IncomingDocumentIntentParser.classify("Cut.fcpxmld-20261224T153000Z-001.zip", "application/octet-stream")
+        )
+        assertEquals(
+            listOf("Cut", "Cut", "Cut", "handoff"),
+            listOf("Cut.fcpxmld", "Cut.fcpxmld.zip", "Cut.fcpxmld-20261224T153000Z-001.zip", "handoff.otio")
+                .map(IncomingDocumentIntentParser::timelineProjectBaseName),
+        )
         assertEquals(
             IncomingDocumentKind.STYLE_PACK,
             IncomingDocumentIntentParser.classify("captions.ncstyle", "application/octet-stream")

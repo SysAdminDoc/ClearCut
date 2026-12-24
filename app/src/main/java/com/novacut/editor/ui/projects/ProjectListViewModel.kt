@@ -705,7 +705,7 @@ class ProjectListViewModel @Inject constructor(
             try {
                 val projectId = withContext(Dispatchers.IO) {
                     val fallback = TimelineTimebase(settingsRepo.settings.first().defaultFrameRate)
-                    val name = preview.item.displayName.substringBeforeLast('.')
+                    val name = IncomingDocumentIntentParser.timelineProjectBaseName(preview.item.displayName)
                         .takeIf { it.isNotBlank() }
                         ?.let(::normalizeProjectName)
                         ?: appContext.getString(R.string.project_imported_default_name)
