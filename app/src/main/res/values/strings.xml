@@ -340,7 +340,6 @@
     <string name="ai_motion_tracking_failed_toast">Motion tracking failed. Try a clearer clip or a shorter range.</string>
     <string name="ai_style_transfer_failed_toast">Style transfer failed. Try a different clip.</string>
     <string name="ai_face_tracking_failed_toast">Face tracking failed. Try a clip with a clearer face.</string>
-    <string name="ai_smart_reframe_failed_toast">Smart reframe failed. Try a different clip.</string>
     <string name="ai_upscale_failed_toast">Upscale failed. Try a different clip or resolution.</string>
     <string name="ai_no_scene_changes_toast">No scene changes detected.</string>
     <string name="ai_scene_split_toast">Split into %1$d clips at scene boundaries.</string>
@@ -382,8 +381,6 @@
     <string name="ai_face_tracking_detecting_toast">Face tracking: detecting faces…</string>
     <string name="ai_face_tracked_toast">Face tracked: %1$d points.</string>
     <string name="ai_face_not_detected_toast">No face detected.</string>
-    <string name="ai_smart_reframe_applied_toast">Smart reframed for vertical (%1$.0f%%).</string>
-    <string name="ai_smart_reframe_region_failed_toast">Could not determine a reframe region.</string>
     <string name="ai_upscale_analyzing_toast">Analyzing source resolution…</string>
     <string name="ai_upscale_max_resolution_toast">Already at maximum resolution (%1$dx%2$d).</string>
     <string name="ai_upscale_applied_toast">Upscaled to %1$s with sharpening applied.</string>

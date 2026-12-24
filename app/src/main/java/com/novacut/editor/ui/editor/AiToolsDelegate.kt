@@ -86,7 +86,6 @@ class AiToolsDelegate(
         "track_motion",
         "style_transfer",
         "face_track",
-        "smart_reframe",
         "upscale",
         "frame_interp",
         "object_remove",
@@ -351,7 +350,6 @@ class AiToolsDelegate(
                     "track_motion" -> runTrackMotion(currentClip)
                     "style_transfer" -> runStyleTransfer(currentClip)
                     "face_track" -> runFaceTrack(currentClip)
-                    "smart_reframe" -> runSmartReframe(currentClip)
                     "upscale" -> runUpscale(currentClip)
                     "frame_interp" -> applyFrameInterpolation(currentClip)
                     "object_remove" -> applyObjectRemoval(currentClip)
@@ -893,34 +891,6 @@ class AiToolsDelegate(
                     value = safeAiFloat(sign * (centerY - baseline) * 2f, 0f, -2f, 2f), easing = Easing.EASE_IN_OUT)
             )
         }.flatten()
-    }
-
-    private suspend fun runSmartReframe(clip: Clip) {
-        try {
-            val suggestion = withContext(Dispatchers.Default) { aiFeatures.suggestCrop(clip.sourceUri, 9f / 16f) }
-            val confidence = safeConfidence(suggestion.confidence)
-            if (confidence > 0.1f) {
-                val centerX = safeAiFloat(suggestion.centerX, 0.5f, 0f, 1f)
-                val centerY = safeAiFloat(suggestion.centerY, 0.5f, 0f, 1f)
-                val width = safeAiFloat(suggestion.width, 1f, 0.05f, 1f)
-                val height = safeAiFloat(suggestion.height, 1f, 0.05f, 1f)
-                saveUndoState("AI smart reframe")
-                setClipTransform(clip.id,
-                    safeAiFloat((centerX - 0.5f) * 2f, 0f, -1f, 1f),
-                    safeAiFloat((centerY - 0.5f) * 2f, 0f, -1f, 1f),
-                    safeAiFloat(1f / width, 1f, 0.1f, 5f),
-                    safeAiFloat(1f / height, 1f, 0.1f, 5f),
-                    null
-                )
-                saveProject() // one-shot AI op; setClipTransform no longer auto-saves.
-                showToast(text(R.string.ai_smart_reframe_applied_toast, confidence * 100))
-            } else {
-                showToast(text(R.string.ai_smart_reframe_region_failed_toast))
-            }
-        } catch (e: Exception) {
-            AppLog.e("AiToolsDelegate", "Smart reframe failed", e)
-            showToast(text(R.string.ai_smart_reframe_failed_toast))
-        }
     }
 
     private suspend fun runUpscale(clip: Clip) {

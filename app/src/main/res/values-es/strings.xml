@@ -325,7 +325,6 @@
     <string name="ai_motion_tracking_failed_toast">El seguimiento de movimiento falló. Pruebe un clip más claro o un rango más corto.</string>
     <string name="ai_style_transfer_failed_toast">La transferencia de estilo falló. Pruebe otro clip.</string>
     <string name="ai_face_tracking_failed_toast">El seguimiento de rostro falló. Pruebe un clip con un rostro más claro.</string>
-    <string name="ai_smart_reframe_failed_toast">El reencuadre inteligente falló. Pruebe otro clip.</string>
     <string name="ai_upscale_failed_toast">El escalado falló. Pruebe otro clip o resolución.</string>
     <string name="ai_no_scene_changes_toast">No se detectaron cambios de escena.</string>
     <string name="ai_scene_split_toast">Se dividió en %1$d clips en los límites de escena.</string>
@@ -367,8 +366,6 @@
     <string name="ai_face_tracking_detecting_toast">Seguimiento de rostro: detectando rostros…</string>
     <string name="ai_face_tracked_toast">Rostro seguido: %1$d puntos.</string>
     <string name="ai_face_not_detected_toast">No se detectó ningún rostro.</string>
-    <string name="ai_smart_reframe_applied_toast">Reencuadre vertical inteligente aplicado (%1$.0f%%).</string>
-    <string name="ai_smart_reframe_region_failed_toast">No se pudo determinar una región de reencuadre.</string>
     <string name="ai_upscale_analyzing_toast">Analizando resolución de origen…</string>
     <string name="ai_upscale_max_resolution_toast">Ya está en la resolución máxima (%1$dx%2$d).</string>
     <string name="ai_upscale_applied_toast">Escalado a %1$s con nitidez aplicada.</string>
