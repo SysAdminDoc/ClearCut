@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- After Android kills ClearCut for memory, the diagnostic report now shows what was really held at the time. Decoded audio used to stay at its peak after the decode finished, so a kill hours later blamed buffers already freed. The report also lists the Smart Reframe face detector and how many decoders and players were open.
 - The crash report you save from the projects screen never includes a memory dump now. With `Include the last memory dump` on, that ZIP used to carry the raw dump with nothing on screen saying so, and people attach it to public issues. The switch still applies to the diagnostic export in Settings, and its description says so.
 - Diagnostic reports on Android 17 now say what each system profile holds. Every anomaly profile used to be filed as a memory-limit heap dump, so a binder profile could land in the report's `memory-dump/` folder under the wrong name and push out the real heap dump. Only heap dumps go in that folder now, and the newest of each kind is kept.
 - Picking several files that ClearCut can't read no longer leaves their copies on the phone. The copies used to stay in app storage until you deleted a project. Cancelling a batch also cleans up the small info file it wrote for media that was already in the app.

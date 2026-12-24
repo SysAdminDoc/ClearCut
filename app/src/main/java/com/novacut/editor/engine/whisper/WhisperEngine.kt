@@ -521,6 +521,7 @@ class WhisperEngine @Inject constructor(
      */
     private suspend fun decodeAudioToPcm(uri: Uri): Pair<FloatArray, Int>? {
         val extractor = MediaExtractor()
+        val pcmDecode = AudioDecodeBudget.startDecode()
         try {
             extractor.setDataSource(context, uri, null)
 
@@ -597,7 +598,7 @@ class WhisperEngine @Inject constructor(
                                 }
                                 mono[i] = sum / channels / 32768f
                             }
-                            if (AudioDecodeBudget.exceedsBudget(totalSamples, mono.size)) {
+                            if (pcmDecode.exceedsBudget(totalSamples, mono.size)) {
                                 AppLog.w("WhisperEngine", "Decoded PCM exceeds the in-memory budget; stopping decode")
                                 decoder.releaseOutputBuffer(outIdx, false)
                                 eos = true
@@ -631,6 +632,7 @@ class WhisperEngine @Inject constructor(
             return null
         } finally {
             extractor.release()
+            pcmDecode.close()
         }
     }
 

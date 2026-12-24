@@ -316,6 +316,7 @@ class AudioEngine @Inject constructor(
      */
     suspend fun decodeToPcmWithFormat(uri: Uri): DecodedPcm = withContext(Dispatchers.IO) {
         val extractor = MediaExtractor()
+        val pcmDecode = AudioDecodeBudget.startDecode()
         try {
             extractor.setDataSource(context, uri, null)
             var audioIndex = -1
@@ -373,7 +374,7 @@ class AudioEngine @Inject constructor(
                             if (outputFormat == null) outputFormat = decoder.outputFormat
                             val arr = readPcmSamples(outBuf, bufferInfo, outputFormat?.pcmEncoding() ?: AudioFormat.ENCODING_PCM_16BIT)
                             if (arr.isNotEmpty()) {
-                                if (AudioDecodeBudget.exceedsBudget(totalSamples, arr.size)) {
+                                if (pcmDecode.exceedsBudget(totalSamples, arr.size)) {
                                     AppLog.w(TAG, "Decoded PCM exceeds the in-memory budget; stopping decode")
                                     decoder.releaseOutputBuffer(outIdx, false)
                                     return@withContext DecodedPcm.EMPTY
@@ -412,6 +413,7 @@ class AudioEngine @Inject constructor(
             )
         } finally {
             extractor.release()
+            pcmDecode.close()
         }
     }
 

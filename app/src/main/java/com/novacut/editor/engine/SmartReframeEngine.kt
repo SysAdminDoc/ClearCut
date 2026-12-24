@@ -91,9 +91,14 @@ class SmartReframeEngine @Inject constructor(
     }
 
     @Synchronized
-    private fun closeDetectorOnRevoke() {
-        faceDetector?.close()
+    private fun closeDetectorOnRevoke() = closeDetector()
+
+    @Synchronized
+    private fun closeDetector() {
+        val detector = faceDetector ?: return
         faceDetector = null
+        detector.close()
+        MemoryBudgetLedger.modelReleased(LEDGER_NAME)
     }
 
     private fun hasDownloadedModelFile(): Boolean =
@@ -180,7 +185,10 @@ class SmartReframeEngine @Inject constructor(
                 .setRunningMode(com.google.mediapipe.tasks.vision.core.RunningMode.IMAGE)
                 .setMinDetectionConfidence(0.5f)
                 .build()
-            FaceDetector.createFromOptions(context, options).also { faceDetector = it }
+            FaceDetector.createFromOptions(context, options).also {
+                faceDetector = it
+                MemoryBudgetLedger.modelLoaded(LEDGER_NAME, modelBytes.size.toLong())
+            }
         } catch (e: Exception) {
             AppLog.e(TAG, "Failed to create FaceDetector", e)
             null
@@ -337,10 +345,7 @@ class SmartReframeEngine @Inject constructor(
         alpha: Float = 0.08f
     ): List<Pair<Float, Float>> = Companion.smoothCropTrajectory(centers, alpha)
 
-    fun release() {
-        faceDetector?.close()
-        faceDetector = null
-    }
+    fun release() = closeDetector()
 
     private fun resolveStrategy(
         rawCenters: List<Pair<Float, Float>>,
@@ -349,6 +354,7 @@ class SmartReframeEngine @Inject constructor(
 
     companion object {
         private const val TAG = "SmartReframe"
+        private const val LEDGER_NAME = "mediapipe:blaze_face_short_range.tflite"
         private const val ANALYSIS_SIZE = 256
 
         fun smoothCropTrajectory(

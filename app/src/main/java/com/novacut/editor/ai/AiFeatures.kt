@@ -120,6 +120,7 @@ class AiFeatures @Inject constructor(
         onProgress: (Float) -> Unit
     ): CaptionOutcome = withContext(Dispatchers.IO) {
         val extractor = MediaExtractor()
+        val pcmDecode = AudioDecodeBudget.startDecode()
         try {
             extractor.setDataSource(context, videoUri, null)
 
@@ -191,7 +192,7 @@ class AiFeatures @Inject constructor(
                                 }
                                 mono[i] = sum / channels / 32768f
                             }
-                            if (AudioDecodeBudget.exceedsBudget(totalSamples, mono.size)) {
+                            if (pcmDecode.exceedsBudget(totalSamples, mono.size)) {
                                 AppLog.w(TAG, "Caption PCM exceeds the in-memory budget; stopping decode")
                                 decoder.releaseOutputBuffer(outIdx, false)
                                 return@withContext CaptionOutcome.Failed("audio exceeds the in-memory decode budget")
@@ -284,6 +285,7 @@ class AiFeatures @Inject constructor(
             CaptionOutcome.Failed("decode failed")
         } finally {
             extractor.release()
+            pcmDecode.close()
         }
     }
 
@@ -469,6 +471,7 @@ class AiFeatures @Inject constructor(
         videoUri: Uri
     ): NoiseProfile = withContext(Dispatchers.IO) {
         val extractor = MediaExtractor()
+        val pcmDecode = AudioDecodeBudget.startDecode()
         try {
             extractor.setDataSource(context, videoUri, null)
 
@@ -542,14 +545,14 @@ class AiFeatures @Inject constructor(
                             if (arr.isNotEmpty()) {
                                 // Head: first 10s only (overshoots by at most one chunk).
                                 if (headShorts < headCapShorts &&
-                                    !AudioDecodeBudget.exceedsBudget(headShorts, arr.size)
+                                    !pcmDecode.exceedsBudget(headShorts, arr.size)
                                 ) {
                                     headChunks.add(arr)
                                     headShorts += arr.size
                                 }
                                 // Tail ring: drop whole chunks from the front while the
                                 // remainder still covers the last 500ms.
-                                if (!AudioDecodeBudget.exceedsBudget(tailShorts, arr.size)) {
+                                if (!pcmDecode.exceedsBudget(tailShorts, arr.size)) {
                                     tailChunks.addLast(arr)
                                     tailShorts += arr.size
                                     while (tailChunks.size > 1 &&
@@ -658,6 +661,7 @@ class AiFeatures @Inject constructor(
             NoiseProfile()
         } finally {
             extractor.release()
+            pcmDecode.close()
         }
     }
 
@@ -1404,6 +1408,7 @@ class AiFeatures @Inject constructor(
         if (intent == AutoEditIntent.BEAT_SYNC && musicUri != null) {
             try {
                 val extractor = MediaExtractor()
+                val pcmDecode = AudioDecodeBudget.startDecode()
                 try {
                     extractor.setDataSource(context, musicUri, null)
                     var audioIndex = -1
@@ -1458,7 +1463,7 @@ class AiFeatures @Inject constructor(
                                             val shortBuf = outBuf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                                             val arr = ShortArray(shortBuf.remaining())
                                             shortBuf.get(arr)
-                                            if (AudioDecodeBudget.exceedsBudget(totalPcm, arr.size)) {
+                                            if (pcmDecode.exceedsBudget(totalPcm, arr.size)) {
                                                 // Fail closed: drop the partial PCM and proceed
                                                 // without beats (mirrors the catch below).
                                                 AppLog.w(TAG, "Auto-edit beat PCM exceeds the in-memory budget; proceeding without beats")
@@ -1495,6 +1500,7 @@ class AiFeatures @Inject constructor(
                     }
                 } finally {
                     extractor.release()
+                    pcmDecode.close()
                 }
             } catch (e: Exception) { AppLog.w(TAG, "Beat detection for auto-edit failed, proceeding without beats", e) }
         }

@@ -29,16 +29,35 @@ object AudioDecodeBudget {
      */
     fun exceedsBudget(current: Int, incoming: Int, cap: Int = MAX_PCM_SAMPLES): Boolean {
         if (incoming <= 0) return false
-        val exceeds = current >= cap || current > cap - incoming
-        MemoryBudgetLedger.notePcm(if (exceeds) cap.toLong() else current.toLong() + incoming, cap, exceeds)
+        return current >= cap || current > cap - incoming
+    }
+
+    /** Starts one decode's share of the memory ledger. Close it when the decode ends. */
+    fun startDecode(): PcmDecode = PcmDecode()
+}
+
+/**
+ * One decode's buffered audio in the [MemoryBudgetLedger]. Each decode checks the budget
+ * through its own handle, so two decodes at once add up, and closing it takes its
+ * samples back out of the ledger.
+ */
+class PcmDecode internal constructor() : AutoCloseable {
+    fun exceedsBudget(current: Int, incoming: Int, cap: Int = AudioDecodeBudget.MAX_PCM_SAMPLES): Boolean {
+        val exceeds = AudioDecodeBudget.exceedsBudget(current, incoming, cap)
+        if (incoming > 0) {
+            MemoryBudgetLedger.notePcm(this, if (exceeds) cap.toLong() else current.toLong() + incoming, cap, exceeds)
+        }
         return exceeds
     }
+
+    override fun close() = MemoryBudgetLedger.pcmReleased(this)
 }
 
 /**
  * The last known state of ClearCut's biggest memory budgets, kept on disk while the
  * app runs so the next launch can say what it was holding when Android killed it
- * for memory: how much decoded audio was buffered and which models were loaded.
+ * for memory: how much decoded audio was buffered, which models were loaded and how
+ * many codecs of each kind were open.
  *
  * Nothing is written until [install] names a file, so unit tests and other
  * processes that never install it pay nothing.
@@ -53,9 +72,12 @@ object MemoryBudgetLedger {
     private var pcmCap = 0L
     private var pcmCapReached = false
     private var pcmNotedAtEpochMs = 0L
+    private val pcmHolds = java.util.IdentityHashMap<Any, PcmHold>()
     private val models = linkedMapOf<String, LoadedModel>()
+    private val codecsOpen = sortedMapOf<String, Int>()
 
     private class LoadedModel(val bytes: Long, var count: Int)
+    private class PcmHold(var samples: Long, var capReached: Boolean)
 
     /** Starts a fresh ledger for this process, replacing what the last one left. */
     fun install(target: File) {
@@ -65,7 +87,9 @@ object MemoryBudgetLedger {
             pcmCap = 0L
             pcmCapReached = false
             pcmNotedAtEpochMs = 0L
+            pcmHolds.clear()
             models.clear()
+            codecsOpen.clear()
             target.delete()
         }
     }
@@ -75,16 +99,52 @@ object MemoryBudgetLedger {
         synchronized(lock) { file = null }
     }
 
-    internal fun notePcm(samplesHeld: Long, cap: Int, capReached: Boolean, nowEpochMs: Long = System.currentTimeMillis()) {
+    /** Notes what one decode ([holder]) now buffers; the ledger keeps the sum over open decodes. */
+    internal fun notePcm(holder: Any, samplesHeld: Long, cap: Int, capReached: Boolean, nowEpochMs: Long = System.currentTimeMillis()) {
         synchronized(lock) {
             if (file == null || cap <= 0) return
+            pcmHolds.getOrPut(holder) { PcmHold(0L, false) }.apply {
+                samples = samplesHeld
+                this.capReached = capReached
+            }
+            val total = pcmHolds.values.sumOf { it.samples }
+            val anyCapReached = pcmHolds.values.any { it.capReached }
             val step = cap.toLong() / PCM_STEPS
-            val crossed = step <= 0 || samplesHeld / step != pcmSamples / step
-            if (!crossed && capReached == pcmCapReached) return
-            pcmSamples = samplesHeld
+            val crossed = step <= 0 || total / step != pcmSamples / step
+            if (!crossed && anyCapReached == pcmCapReached) return
+            pcmSamples = total
             pcmCap = cap.toLong()
-            pcmCapReached = capReached
+            pcmCapReached = anyCapReached
             pcmNotedAtEpochMs = nowEpochMs
+            persist(nowEpochMs)
+        }
+    }
+
+    /** A decode ended and let its buffers go. */
+    internal fun pcmReleased(holder: Any, nowEpochMs: Long = System.currentTimeMillis()) {
+        synchronized(lock) {
+            if (file == null || pcmHolds.remove(holder) == null) return
+            pcmSamples = pcmHolds.values.sumOf { it.samples }
+            pcmCapReached = pcmHolds.values.any { it.capReached }
+            pcmNotedAtEpochMs = nowEpochMs
+            persist(nowEpochMs)
+        }
+    }
+
+    /** A codec of [kind] (decoder, retriever, player) was opened. */
+    fun codecOpened(kind: String, nowEpochMs: Long = System.currentTimeMillis()) {
+        synchronized(lock) {
+            if (file == null) return
+            codecsOpen[kind] = (codecsOpen[kind] ?: 0) + 1
+            persist(nowEpochMs)
+        }
+    }
+
+    fun codecClosed(kind: String, nowEpochMs: Long = System.currentTimeMillis()) {
+        synchronized(lock) {
+            if (file == null) return
+            val open = codecsOpen[kind] ?: return
+            if (open <= 1) codecsOpen.remove(kind) else codecsOpen[kind] = open - 1
             persist(nowEpochMs)
         }
     }
@@ -121,6 +181,7 @@ object MemoryBudgetLedger {
                     put(JSONObject().put("name", name).put("bytes", model.bytes).put("sessions", model.count))
                 }
             })
+            .put("codecsOpen", JSONObject().apply { codecsOpen.forEach { (kind, count) -> put(kind, count) } })
         runCatching { writeUtf8TextAtomically(target, json.toString()) }
             .onFailure { AppLog.w("MemoryBudgetLedger", "Couldn't save the memory budget state", it) }
     }

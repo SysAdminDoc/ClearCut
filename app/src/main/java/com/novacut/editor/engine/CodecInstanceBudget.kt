@@ -108,10 +108,12 @@ internal class CodecPermitRegistry(
         state.activeTotal.incrementAndGet()
         val activeForKind = state.activeByKind.computeIfAbsent(kind) { AtomicInteger(0) }
         activeForKind.incrementAndGet()
+        MemoryBudgetLedger.codecOpened(kind)
         return CodecPermitLease {
             activeForKind.decrementAndGet()
             state.activeTotal.decrementAndGet()
             state.semaphore.release()
+            MemoryBudgetLedger.codecClosed(kind)
         }
     }
 

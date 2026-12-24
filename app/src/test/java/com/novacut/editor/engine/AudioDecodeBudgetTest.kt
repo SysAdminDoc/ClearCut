@@ -65,25 +65,48 @@ class AudioDecodeBudgetTest {
         MemoryBudgetLedger.install(file)
         val cap = 1_200
 
-        assertFalse(AudioDecodeBudget.exceedsBudget(current = 0, incoming = 150, cap = cap))
+        val decode = AudioDecodeBudget.startDecode()
+        assertFalse(decode.exceedsBudget(current = 0, incoming = 150, cap = cap))
         assertEquals(150L, MemoryBudgetLedger.read(file)?.getLong("pcmSamplesHeld"))
         // Still inside the same hundred-sample step: not written again.
-        AudioDecodeBudget.exceedsBudget(current = 150, incoming = 40, cap = cap)
+        decode.exceedsBudget(current = 150, incoming = 40, cap = cap)
         assertEquals(150L, MemoryBudgetLedger.read(file)?.getLong("pcmSamplesHeld"))
-        AudioDecodeBudget.exceedsBudget(current = 190, incoming = 20, cap = cap)
+        decode.exceedsBudget(current = 190, incoming = 20, cap = cap)
         assertEquals(210L, MemoryBudgetLedger.read(file)?.getLong("pcmSamplesHeld"))
 
-        assertTrue(AudioDecodeBudget.exceedsBudget(current = 1_190, incoming = 20, cap = cap))
+        assertTrue(decode.exceedsBudget(current = 1_190, incoming = 20, cap = cap))
         val capped = MemoryBudgetLedger.read(file)!!
         assertEquals(true, capped.getBoolean("pcmCapReached"))
         assertEquals(1_200L, capped.getLong("pcmSamplesHeld"))
         assertEquals(1_200L, capped.getLong("pcmCapSamples"))
 
-        // The next decode starts from nothing and clears the flag.
-        AudioDecodeBudget.exceedsBudget(current = 0, incoming = 20, cap = cap)
-        val restarted = MemoryBudgetLedger.read(file)!!
-        assertEquals(false, restarted.getBoolean("pcmCapReached"))
-        assertEquals(20L, restarted.getLong("pcmSamplesHeld"))
+        // The decode ends: its buffers are gone and so is the flag.
+        decode.close()
+        val released = MemoryBudgetLedger.read(file)!!
+        assertEquals(false, released.getBoolean("pcmCapReached"))
+        assertEquals(0L, released.getLong("pcmSamplesHeld"))
+    }
+
+    @Test
+    fun decodesAtOnceAddUpAndCodecsCountWhileOpen() {
+        val file = temp.root.resolve("memory-budget.json")
+        MemoryBudgetLedger.install(file)
+        val first = AudioDecodeBudget.startDecode()
+        val second = AudioDecodeBudget.startDecode()
+
+        first.exceedsBudget(current = 0, incoming = 300, cap = 1_200)
+        second.exceedsBudget(current = 0, incoming = 200, cap = 1_200)
+        assertEquals(500L, MemoryBudgetLedger.read(file)?.getLong("pcmSamplesHeld"))
+        first.close()
+        assertEquals(200L, MemoryBudgetLedger.read(file)?.getLong("pcmSamplesHeld"))
+        second.close()
+        assertEquals(0L, MemoryBudgetLedger.read(file)?.getLong("pcmSamplesHeld"))
+
+        val registry = CodecPermitRegistry { CodecCeiling(declared = 4, effective = 4) }
+        val leases = listOf(registry.acquireBlocking("decoder", "audio/mp4a-latm"), registry.acquireBlocking("decoder", "video/avc"))
+        assertEquals(2, MemoryBudgetLedger.read(file)!!.getJSONObject("codecsOpen").getInt("decoder"))
+        leases.forEach { it.close() }
+        assertFalse(MemoryBudgetLedger.read(file)!!.getJSONObject("codecsOpen").has("decoder"))
     }
 
     @Test
