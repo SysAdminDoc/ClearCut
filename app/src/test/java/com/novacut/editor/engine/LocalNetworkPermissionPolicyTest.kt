@@ -12,7 +12,7 @@ class LocalNetworkPermissionPolicyTest {
 
     @Test
     fun disabledFeatureNeverRequestsOrAttemptsLocalConnections() {
-        OutputStreamingEngine.LocalNetworkScope.entries.forEach { scope ->
+        LocalNetworkScope.entries.forEach { scope ->
             val decision = LocalNetworkPermissionPolicy.evaluate(
                 scope = scope,
                 runtimeSdkInt = 37,
@@ -29,13 +29,13 @@ class LocalNetworkPermissionPolicyTest {
     @Test
     fun publicInternetAndLoopbackNeverRequireLocalNetworkPermission() {
         val publicDecision = LocalNetworkPermissionPolicy.evaluate(
-            scope = OutputStreamingEngine.LocalNetworkScope.PUBLIC_INTERNET,
+            scope = LocalNetworkScope.PUBLIC_INTERNET,
             runtimeSdkInt = 37,
             targetSdkInt = 37,
             permissionGranted = false,
         )
         val loopbackDecision = LocalNetworkPermissionPolicy.evaluate(
-            scope = OutputStreamingEngine.LocalNetworkScope.LOOPBACK,
+            scope = LocalNetworkScope.LOOPBACK,
             runtimeSdkInt = 37,
             targetSdkInt = 37,
             permissionGranted = false,
@@ -50,7 +50,7 @@ class LocalNetworkPermissionPolicyTest {
     @Test
     fun android35DoesNotGateLanDestinations() {
         val decision = LocalNetworkPermissionPolicy.evaluate(
-            scope = OutputStreamingEngine.LocalNetworkScope.LOCAL_LAN,
+            scope = LocalNetworkScope.LOCAL_LAN,
             runtimeSdkInt = 35,
             targetSdkInt = 36,
             permissionGranted = false,
@@ -63,8 +63,8 @@ class LocalNetworkPermissionPolicyTest {
     @Test
     fun android16Target36UsesNearbyWifiDevicesForLanAndMulticast() {
         listOf(
-            OutputStreamingEngine.LocalNetworkScope.LOCAL_LAN,
-            OutputStreamingEngine.LocalNetworkScope.MULTICAST,
+            LocalNetworkScope.LOCAL_LAN,
+            LocalNetworkScope.MULTICAST,
         ).forEach { scope ->
             val decision = LocalNetworkPermissionPolicy.evaluate(
                 scope = scope,
@@ -82,7 +82,7 @@ class LocalNetworkPermissionPolicyTest {
     @Test
     fun android17Target37UsesAccessLocalNetwork() {
         val decision = LocalNetworkPermissionPolicy.evaluate(
-            scope = OutputStreamingEngine.LocalNetworkScope.LOCAL_LAN,
+            scope = LocalNetworkScope.LOCAL_LAN,
             runtimeSdkInt = 37,
             targetSdkInt = 37,
             permissionGranted = false,
@@ -95,13 +95,13 @@ class LocalNetworkPermissionPolicyTest {
     @Test
     fun grantedAndDeniedStatesMapToConnectionGate() {
         val granted = LocalNetworkPermissionPolicy.evaluate(
-            scope = OutputStreamingEngine.LocalNetworkScope.LOCAL_LAN,
+            scope = LocalNetworkScope.LOCAL_LAN,
             runtimeSdkInt = 36,
             targetSdkInt = 36,
             permissionGranted = true,
         )
         val denied = LocalNetworkPermissionPolicy.evaluate(
-            scope = OutputStreamingEngine.LocalNetworkScope.LOCAL_LAN,
+            scope = LocalNetworkScope.LOCAL_LAN,
             runtimeSdkInt = 36,
             targetSdkInt = 36,
             permissionGranted = false,
@@ -118,7 +118,7 @@ class LocalNetworkPermissionPolicyTest {
     @Test
     fun permissionFailureMessageTreatsDeniedLanTimeoutAsPermissionProblem() {
         val decision = LocalNetworkPermissionPolicy.evaluate(
-            scope = OutputStreamingEngine.LocalNetworkScope.LOCAL_LAN,
+            scope = LocalNetworkScope.LOCAL_LAN,
             runtimeSdkInt = 37,
             targetSdkInt = 37,
             permissionGranted = false,
@@ -136,7 +136,7 @@ class LocalNetworkPermissionPolicyTest {
     @Test
     fun diagnosticLineIsStable() {
         val decision = LocalNetworkPermissionPolicy.evaluate(
-            scope = OutputStreamingEngine.LocalNetworkScope.MULTICAST,
+            scope = LocalNetworkScope.MULTICAST,
             runtimeSdkInt = 36,
             targetSdkInt = 36,
             permissionGranted = false,

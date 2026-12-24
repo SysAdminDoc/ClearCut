@@ -22,7 +22,7 @@ object LocalNetworkPermissionPolicy {
     }
 
     data class Decision(
-        val scope: OutputStreamingEngine.LocalNetworkScope,
+        val scope: LocalNetworkScope,
         val gateState: GateState,
         val permissionName: String? = null,
         val rationaleTitle: String? = null,
@@ -35,7 +35,7 @@ object LocalNetworkPermissionPolicy {
     }
 
     fun permissionFor(
-        scope: OutputStreamingEngine.LocalNetworkScope,
+        scope: LocalNetworkScope,
         runtimeSdkInt: Int,
         targetSdkInt: Int,
         featureEnabled: Boolean = true,
@@ -50,7 +50,7 @@ object LocalNetworkPermissionPolicy {
     }
 
     fun evaluate(
-        scope: OutputStreamingEngine.LocalNetworkScope,
+        scope: LocalNetworkScope,
         runtimeSdkInt: Int,
         targetSdkInt: Int,
         permissionGranted: Boolean,
@@ -109,7 +109,7 @@ object LocalNetworkPermissionPolicy {
         }
     }
 
-    private fun OutputStreamingEngine.LocalNetworkScope.requiresLocalNetworkPermission(): Boolean =
-        this == OutputStreamingEngine.LocalNetworkScope.LOCAL_LAN ||
-            this == OutputStreamingEngine.LocalNetworkScope.MULTICAST
+    private fun LocalNetworkScope.requiresLocalNetworkPermission(): Boolean =
+        this == LocalNetworkScope.LOCAL_LAN ||
+            this == LocalNetworkScope.MULTICAST
 }

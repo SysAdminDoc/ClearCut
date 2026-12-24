@@ -348,9 +348,8 @@ class C2paExportEngine @Inject constructor() {
     }
 
     /**
-     * Whether a c2pa signing library is wired into the build. Reflection
-     * probe mirrors [OutputStreamingEngine.isAvailable]'s pattern so the
-     * UI can branch without crashing when the AAR is absent.
+     * Whether a c2pa signing library is wired into the build. A reflection
+     * probe lets the UI branch without crashing when the AAR is absent.
      */
     fun isAvailable(): Boolean {
         cachedAvailability?.let { return it }
