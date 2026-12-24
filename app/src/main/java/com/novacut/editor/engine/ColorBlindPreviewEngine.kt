@@ -37,7 +37,10 @@ class ColorBlindPreviewEngine @Inject constructor() {
     fun glslFragment(mode: Mode): String = fragmentSource(mode)
 
     companion object {
-        /** Row-major 3×3 color transform. Row 0 = (m[0], m[1], m[2]) etc. */
+        /**
+         * Row-major 3×3 color transform. Row 0 = (m[0], m[1], m[2]) etc. Every row
+         * sums to 1 so whites and grays stay neutral, as they do for every dichromat.
+         */
         fun matrixFor(mode: Mode): FloatArray = when (mode) {
             Mode.OFF -> floatArrayOf(
                 1f, 0f, 0f,
@@ -47,7 +50,7 @@ class ColorBlindPreviewEngine @Inject constructor() {
             Mode.DEUTERANOPIA -> floatArrayOf(
                 0.43f, 0.72f, -0.15f,
                 0.34f, 0.57f, 0.09f,
-                -0.02f, 0.03f, 1.00f
+                -0.02f, 0.02f, 1.00f
             )
             Mode.PROTANOPIA -> floatArrayOf(
                 0.17f, 0.83f, 0.00f,
