@@ -12,6 +12,7 @@ import com.novacut.editor.ai.CaptionSource
 import com.novacut.editor.ai.reframeHasRoom
 import com.novacut.editor.ai.reframePosition
 import com.novacut.editor.engine.*
+import com.novacut.editor.engine.whisper.WhisperConcern
 import com.novacut.editor.engine.whisper.WhisperLanguages
 import com.novacut.editor.engine.whisper.WhisperModel
 
@@ -505,7 +506,15 @@ class AiToolsDelegate(
                 )
                 return
             }
-            is CaptionOutcome.Analyzed -> outcome.captions
+            is CaptionOutcome.Analyzed -> {
+                // Transcription reads the whole source file, so its times are source times.
+                // Only what the clip plays belongs on the timeline, where the clip plays it.
+                val clipStartMs = stateFlow.value.tracks
+                    .firstOrNull { track -> track.clips.any { it.id == clip.id } }
+                    ?.effectiveTimelineStartMs(clip)
+                    ?: clip.timelineStartMs
+                captionsOnClipTimeline(outcome.captions, clip, clipStartMs)
+            }
         }
         if (captions.isEmpty()) {
             showToast(text(R.string.ai_no_speech_detected_toast))
@@ -533,13 +542,33 @@ class AiToolsDelegate(
             }
             state.copy(textOverlays = existing + deduped)
         }
+        // Loops, guesses and words over silence stay in as Whisper wrote them, with a marker
+        // at each so they're easy to find and check. Undo removes both with the captions.
+        val reviewMarkers = captionReviewMarkers(captions, stateFlow.value.timelineMarkers) { concern ->
+            when (concern) {
+                WhisperConcern.REPEAT_LOOP -> text(R.string.ai_caption_check_repeat_marker)
+                WhisperConcern.SPEECH_OVER_SILENCE -> text(R.string.ai_caption_check_silence_marker)
+                WhisperConcern.LOW_CONFIDENCE -> text(R.string.ai_caption_check_unsure_marker)
+            }
+        }
+        if (reviewMarkers.isNotEmpty()) {
+            stateFlow.update { state ->
+                state.copy(timelineMarkers = (state.timelineMarkers + reviewMarkers).sortedBy { it.timeMs })
+            }
+        }
         saveProject()
         val source = if (useWhisper) {
             text(R.string.ai_caption_source_whisper)
         } else {
             text(R.string.ai_caption_source_energy_detection)
         }
-        showToast(text(R.string.ai_captions_added_toast, captions.size, source))
+        showToast(
+            if (reviewMarkers.isEmpty()) {
+                text(R.string.ai_captions_added_toast, captions.size, source)
+            } else {
+                text(R.string.ai_captions_added_check_toast, captions.size, source, reviewMarkers.size)
+            }
+        )
     }
 
     /**

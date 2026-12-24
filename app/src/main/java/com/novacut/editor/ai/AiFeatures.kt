@@ -102,7 +102,8 @@ class AiFeatures @Inject constructor(
                         endMs = seg.endMs,
                         text = seg.text,
                         languageCode = WhisperLanguages.normalize(languageCode),
-                        source = CaptionSource.TRANSCRIBED
+                        source = CaptionSource.TRANSCRIBED,
+                        concerns = seg.concerns,
                     )
                 }
             )
@@ -1740,7 +1741,9 @@ data class CaptionEntry(
      */
     val confidence: Float? = null,
     val languageCode: String = "en",
-    val source: CaptionSource = CaptionSource.TRANSCRIBED
+    val source: CaptionSource = CaptionSource.TRANSCRIBED,
+    /** Whisper's reasons to double-check this caption: a loop, a guess, words over silence. */
+    val concerns: Set<com.novacut.editor.engine.whisper.WhisperConcern> = emptySet(),
 )
 
 /** What an auto-caption run actually established. */

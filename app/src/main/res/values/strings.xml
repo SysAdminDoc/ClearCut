@@ -349,6 +349,10 @@
     <string name="ai_caption_source_whisper">Whisper</string>
     <string name="ai_caption_source_energy_detection">energy detection</string>
     <string name="ai_captions_added_toast">Added %1$d captions (%2$s).</string>
+    <string name="ai_captions_added_check_toast">Added %1$d captions (%2$s). %3$d are marked on the timeline to check.</string>
+    <string name="ai_caption_check_repeat_marker">Check caption: repeats</string>
+    <string name="ai_caption_check_silence_marker">Check caption: maybe nobody spoke</string>
+    <string name="ai_caption_check_unsure_marker">Check caption: unsure</string>
     <string name="ai_speech_marker_label">Speech</string>
     <string name="ai_caption_timing_only_toast">No transcript available. Marked %1$d speech segments on the timeline. Energy detection finds when speech happens, not what was said. Download the caption model to transcribe.</string>
     <string name="ai_caption_timing_only_no_new_toast">No transcript available, and every speech segment found is already marked on the timeline.</string>

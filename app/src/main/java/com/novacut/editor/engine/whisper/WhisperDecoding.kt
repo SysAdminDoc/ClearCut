@@ -3,6 +3,7 @@ package com.novacut.editor.engine.whisper
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 /**
  * Greedy decoding for Whisper's timestamp mode, after the reference decoder's
@@ -40,6 +41,8 @@ internal object WhisperDecoding {
         logits: FloatArray,
         generated: List<Int>,
         tokens: WhisperTokens = WhisperTokens.ENGLISH,
+        temperature: Double = 0.0,
+        random: Random = Random.Default,
     ): Int {
         val timestampBegin = tokens.timestampBegin
         if (logits.size <= timestampBegin) return argmax(logits)
@@ -54,7 +57,7 @@ internal object WhisperDecoding {
         if (generated.isEmpty()) {
             suppress(logits, 0, timestampBegin)
             suppress(logits, timestampBegin + MAX_INITIAL_TIMESTAMP_STEPS + 1, logits.size)
-            return argmax(logits)
+            return choose(logits, temperature, random)
         }
 
         val lastWasTimestamp = generated.last() >= timestampBegin
@@ -77,7 +80,7 @@ internal object WhisperDecoding {
         // When all timestamps together outweigh the likeliest single other token,
         // the segment ends here.
         if (timestampMassWins(logits, timestampBegin)) suppress(logits, 0, timestampBegin)
-        return argmax(logits)
+        return choose(logits, temperature, random)
     }
 
     /**
@@ -107,8 +110,13 @@ internal object WhisperDecoding {
      * from the first step's untouched logits, then the token, then its log
      * probability under the logits [nextToken] filtered.
      */
-    class ChunkDecode(private val tokens: WhisperTokens = WhisperTokens.ENGLISH) {
-        private var noSpeechProbability = 0.0
+    class ChunkDecode(
+        private val tokens: WhisperTokens = WhisperTokens.ENGLISH,
+        private val temperature: Double = 0.0,
+        private val random: Random = Random.Default,
+    ) {
+        var noSpeechProbability = 0.0
+            private set
         private var sumLogProbability = 0.0
 
         /**
@@ -117,13 +125,16 @@ internal object WhisperDecoding {
          */
         fun next(logits: FloatArray, generated: List<Int>, noSpeechLogits: FloatArray = logits): Int {
             if (generated.isEmpty()) noSpeechProbability = noSpeechProbability(noSpeechLogits, tokens)
-            val token = nextToken(logits, generated, tokens)
+            val token = nextToken(logits, generated, tokens, temperature, random)
             sumLogProbability += logProbability(logits, token)
             return token
         }
 
         fun isSilence(generatedCount: Int): Boolean =
             isSilence(noSpeechProbability, sumLogProbability, generatedCount)
+
+        /** The reference avg_logprob: the closing EOT counts as a decoded token. */
+        fun averageLogProbability(generatedCount: Int): Double = sumLogProbability / (generatedCount + 1)
     }
 
     /**
@@ -207,6 +218,27 @@ internal object WhisperDecoding {
 
     private fun suppress(logits: FloatArray, from: Int, until: Int) {
         for (i in from until until) logits[i] = Float.NEGATIVE_INFINITY
+    }
+
+    /**
+     * Greedy at temperature 0. Above it, a draw from softmax(logits / temperature) over the
+     * tokens [nextToken] left standing, which is how the reference fallback breaks a loop.
+     */
+    private fun choose(logits: FloatArray, temperature: Double, random: Random): Int {
+        if (temperature <= 0.0) return argmax(logits)
+        val best = argmax(logits)
+        val top = logits[best]
+        if (top == Float.NEGATIVE_INFINITY) return best
+        var total = 0.0
+        val weights = DoubleArray(logits.size) { i ->
+            exp((logits[i] - top) / temperature).also { total += it }
+        }
+        var draw = random.nextDouble() * total
+        for (i in weights.indices) {
+            draw -= weights[i]
+            if (draw <= 0.0 && weights[i] > 0.0) return i
+        }
+        return best
     }
 
     private fun argmax(logits: FloatArray): Int {

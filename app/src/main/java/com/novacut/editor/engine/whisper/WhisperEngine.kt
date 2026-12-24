@@ -33,12 +33,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.random.Random
 import com.novacut.editor.engine.redacted
 
 data class WhisperSegment(
     val startMs: Long,
     val endMs: Long,
-    val text: String
+    val text: String,
+    /** What [WhisperOutputGuard] found worth checking. Empty for a clean segment. */
+    val concerns: Set<WhisperConcern> = emptySet(),
 )
 
 enum class WhisperModelState {
@@ -335,8 +338,8 @@ class WhisperEngine @Inject constructor(
 
         onProgress(1f)
 
-        // Merge adjacent segments with same text or very close timing
-        mergeSegments(allSegments)
+        // Back-to-back copies of the same text become one segment
+        WhisperOutputGuard.mergeRepeats(allSegments)
     }
 
     private fun runEncoder(
@@ -379,11 +382,51 @@ class WhisperEngine @Inject constructor(
         special: WhisperTokens,
         prompt: IntArray,
     ): List<WhisperSegment> {
+        // Greedy first. A decode that loops or isn't sure of itself is tried again at rising
+        // temperatures, the reference fallback, and the first that passes is kept.
+        val attempts = mutableListOf<WhisperOutputGuard.Attempt<Pair<WhisperDecoding.ChunkDecode, List<Int>>>>()
+        for (temperature in listOf(0.0) + WhisperOutputGuard.FALLBACK_TEMPERATURES) {
+            // Seeded per chunk and rung, so the same audio always gives the same captions.
+            val random = Random(chunkOffsetMs * 31L + (temperature * 10).toLong())
+            val decode = WhisperDecoding.ChunkDecode(special, temperature, random)
+            val generated = decodeChunk(env, session, encoderOutput, special, prompt, decode)
+            // Silence is skipped, never retried.
+            if (decode.isSilence(generated.size)) return emptyList()
+            val text = decodeTokens(generated.filter { it < special.eot }, vocab)
+            val attempt = WhisperOutputGuard.Attempt(
+                decode to generated,
+                text,
+                decode.averageLogProbability(generated.size),
+            )
+            attempts += attempt
+            if (attempt.passes) break
+        }
+        val chosen = WhisperOutputGuard.pick(attempts) ?: return emptyList()
+        val (decode, generated) = chosen.result
+        return WhisperDecoding.segments(generated, chunkOffsetMs, chunkDurationMs, special) { decodeTokens(it, vocab) }
+            .map { segment ->
+                segment.copy(
+                    concerns = WhisperOutputGuard.concerns(
+                        segment.text,
+                        chosen.averageLogProbability,
+                        decode.noSpeechProbability,
+                    )
+                )
+            }
+    }
+
+    private suspend fun decodeChunk(
+        env: OrtEnvironment,
+        session: OrtSession,
+        encoderOutput: OnnxTensor,
+        special: WhisperTokens,
+        prompt: IntArray,
+        decode: WhisperDecoding.ChunkDecode,
+    ): List<Int> {
         // tiny.en takes the start token alone. A multilingual checkpoint takes the
         // start, language and transcribe tokens, so it can't drift into English.
         val tokens = prompt.mapTo(mutableListOf<Long>()) { it.toLong() }
         val generated = mutableListOf<Int>()
-        val decode = WhisperDecoding.ChunkDecode(special)
 
         for (step in 0 until MAX_DECODE_TOKENS) {
             currentCoroutineContext().ensureActive()
@@ -443,9 +486,7 @@ class WhisperEngine @Inject constructor(
             tokens.add(nextToken.toLong())
             generated.add(nextToken)
         }
-
-        if (decode.isSilence(generated.size)) return emptyList()
-        return WhisperDecoding.segments(generated, chunkOffsetMs, chunkDurationMs, special) { decodeTokens(it, vocab) }
+        return generated
     }
 
     private fun decodeTokens(tokenIds: List<Int>, vocab: Map<Int, String>): String {
@@ -613,25 +654,6 @@ class WhisperEngine @Inject constructor(
             output[i] = s0 + frac * (s1 - s0)
         }
         return output
-    }
-
-    /**
-     * Merge segments: combine adjacent segments, remove duplicates.
-     */
-    private fun mergeSegments(segments: List<WhisperSegment>): List<WhisperSegment> {
-        if (segments.size < 2) return segments
-        val merged = mutableListOf(segments[0])
-        for (i in 1 until segments.size) {
-            val prev = merged.last()
-            val curr = segments[i]
-            // Merge if gap < 200ms and same/similar text continuation
-            if (curr.startMs - prev.endMs < 200 && curr.text == prev.text) {
-                merged[merged.lastIndex] = prev.copy(endMs = curr.endMs)
-            } else {
-                merged.add(curr)
-            }
-        }
-        return merged
     }
 
     fun deleteModel(model: WhisperModel = WhisperModel.ENGLISH_TINY) {
