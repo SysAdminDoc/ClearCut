@@ -766,7 +766,7 @@
     <string name="settings_ai_models_value">Whisper ONNX + MediaPipe</string>
     <string name="settings_on">Encendido</string>
     <string name="settings_off">Apagado</string>
-    <string name="preview_scopes">Alcances</string>
+    <string name="preview_scopes">Visores</string>
     <string name="preview_composition_guides">Guías de composición</string>
     <string name="preview_enter_fullscreen">Entrar en vista previa de pantalla completa</string>
     <string name="preview_exit_fullscreen">Salir de la vista previa de pantalla completa</string>
@@ -1437,7 +1437,7 @@
     <string name="tool_beat_detect">Beat\nDetectar</string>
     <string name="tool_auto_duck">Auto\nAgachar</string>
     <string name="tool_adj_layer">Adj\nCapa</string>
-    <string name="tool_video_scopes">Vídeo\nAlcances</string>
+    <string name="tool_video_scopes">Visores\nde vídeo</string>
     <string name="tool_chapters">Capítulos</string>
     <string name="tool_snapshot">Instantánea</string>
     <string name="tool_version_history">Versión\nHistorial</string>
@@ -2296,7 +2296,7 @@
     <string name="panel_text_editor_text_label">Texto</string>
     <string name="panel_text_editor_font_size">Tamaño de fuente</string>
     <string name="video_scopes_title">Visores de vídeo</string>
-    <string name="video_scopes_close_cd">Cerrar osciloscopios de vídeo</string>
+    <string name="video_scopes_close_cd">Cerrar visores de vídeo</string>
     <string name="video_scopes_histogram_description">Verifique el equilibrio general del canal y los máximos o mínimos recortados de un vistazo.</string>
     <string name="video_scopes_waveform_description">Compare la distribución luma y de canales en todo el marco mientras realiza la nivelación.</string>
     <string name="video_scopes_vectorscope_description">Vea la variación del tono y la saturación para que los tonos de piel y los colores de la marca sigan siendo intencionales.</string>
