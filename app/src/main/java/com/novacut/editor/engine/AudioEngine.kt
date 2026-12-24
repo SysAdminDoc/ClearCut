@@ -21,6 +21,7 @@ import java.io.File
 import java.security.MessageDigest
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private const val TAG = "AudioEngine"
 
@@ -185,7 +186,7 @@ class AudioEngine @Inject constructor(
                     while (outIndex >= 0) {
                         val outputBuffer = decoder.getOutputBuffer(outIndex)
                         if (outputBuffer != null && bufferInfo.size > 0) {
-                            val samples = readPcmSamples(outputBuffer, bufferInfo)
+                            val samples = readPcmSamples(outputBuffer, bufferInfo, decoder.outputFormat.pcmEncoding())
 
                             // Calculate RMS for this buffer
                             if (samples.isNotEmpty()) {
@@ -370,7 +371,7 @@ class AudioEngine @Inject constructor(
                         val outBuf = decoder.getOutputBuffer(outIdx)
                         if (outBuf != null && bufferInfo.size > 0) {
                             if (outputFormat == null) outputFormat = decoder.outputFormat
-                            val arr = readPcmSamples(outBuf, bufferInfo)
+                            val arr = readPcmSamples(outBuf, bufferInfo, outputFormat?.pcmEncoding() ?: AudioFormat.ENCODING_PCM_16BIT)
                             if (arr.isNotEmpty()) {
                                 if (AudioDecodeBudget.exceedsBudget(totalSamples, arr.size)) {
                                     AppLog.w(TAG, "Decoded PCM exceeds the in-memory budget; stopping decode")
@@ -493,18 +494,53 @@ class AudioEngine @Inject constructor(
     }
 }
 
-/** The 16-bit samples in one decoder output buffer, honoring its offset and size. */
-internal fun readPcmSamples(outputBuffer: ByteBuffer, bufferInfo: MediaCodec.BufferInfo): ShortArray {
-    if (bufferInfo.size < 2) return ShortArray(0)
+/**
+ * One decoder output buffer as 16-bit samples, honoring its offset and size. [encoding] is the
+ * output format's `KEY_PCM_ENCODING`: 16-bit is read as is and float is scaled back to 16-bit.
+ */
+internal fun readPcmSamples(
+    outputBuffer: ByteBuffer,
+    bufferInfo: MediaCodec.BufferInfo,
+    encoding: Int = AudioFormat.ENCODING_PCM_16BIT,
+): ShortArray = pcmSamples(outputBuffer, bufferInfo.offset, bufferInfo.size, encoding)
+
+/** A decoder put out PCM ClearCut doesn't read, so its samples would be noise. */
+class UnsupportedPcmEncodingException(val encoding: Int) :
+    IllegalStateException("Decoder outputs PCM encoding $encoding; only 16-bit and float are read")
+
+/** The output format's PCM encoding. Android's default, when the key is missing, is 16-bit. */
+internal fun MediaFormat.pcmEncoding(): Int =
+    if (containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+        getInteger(MediaFormat.KEY_PCM_ENCODING)
+    } else {
+        AudioFormat.ENCODING_PCM_16BIT
+    }
+
+internal fun pcmSamples(outputBuffer: ByteBuffer, offset: Int, size: Int, encoding: Int): ShortArray {
+    val bytesPerSample = when (encoding) {
+        AudioFormat.ENCODING_PCM_16BIT -> 2
+        AudioFormat.ENCODING_PCM_FLOAT -> 4
+        else -> throw UnsupportedPcmEncodingException(encoding)
+    }
+    if (size < bytesPerSample) return ShortArray(0)
     val buffer = outputBuffer.duplicate()
-    val start = bufferInfo.offset.coerceIn(0, buffer.capacity())
-    val unalignedEnd = (bufferInfo.offset + bufferInfo.size).coerceIn(start, buffer.capacity())
-    val end = unalignedEnd - ((unalignedEnd - start) % 2)
+    val start = offset.coerceIn(0, buffer.capacity())
+    val unalignedEnd = (offset + size).coerceIn(start, buffer.capacity())
+    val end = unalignedEnd - ((unalignedEnd - start) % bytesPerSample)
     if (end <= start) return ShortArray(0)
 
     buffer.position(start)
     buffer.limit(end)
-    val shortBuffer: ShortBuffer = buffer.slice().order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+    val bytes = buffer.slice().order(ByteOrder.LITTLE_ENDIAN)
+    if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
+        // Android maps 16-bit to float as sample / 32768, so this undoes it exactly.
+        val floats = bytes.asFloatBuffer()
+        return ShortArray(floats.remaining()) {
+            val scaled = floats.get() * 32768f
+            if (scaled.isNaN()) 0 else scaled.roundToInt().coerceIn(-32768, 32767).toShort()
+        }
+    }
+    val shortBuffer: ShortBuffer = bytes.asShortBuffer()
     val samples = ShortArray(shortBuffer.remaining())
     shortBuffer.get(samples)
     return samples

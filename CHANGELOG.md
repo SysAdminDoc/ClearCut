@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Audio from decoders that hand back float samples now reads correctly in `Normalize`, beat detection, waveforms and multicam sync. ClearCut read every decoder's output as 16-bit, so float output would have come through as loud noise. Any other sample format now stops with an error that names it instead of producing garbage.
 - Loudness readings for low sample rate audio are accurate now. Files at 8 to 16 kHz, like voice memos and some phone recordings, read up to 0.4 LU off on higher-pitched sound, because the weighting filter lost its shape near the top of what those files can hold. ClearCut now upsamples them and measures at 44.1 kHz or above, so `Normalize` sets them the same as any other clip.
 - Auto Captions fight back against Whisper getting stuck. A stretch that comes out as the same phrase over and over, or that Whisper wasn't sure of, is transcribed again a little more loosely, and the first clean result is kept. Anything still doubtful stays in the captions with a red marker on the timeline (`Check caption: repeats`, `unsure` or `maybe nobody spoke`), and the toast says how many there are.
 - Auto captions on a trimmed or moved clip now show up where the clip plays those words. They used to be placed by their time in the whole source file, so on a clip trimmed at the start or sitting later in the timeline every caption landed at the wrong moment, and words from the cut-off parts were added too.

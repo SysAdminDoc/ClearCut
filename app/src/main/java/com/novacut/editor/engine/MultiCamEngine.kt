@@ -203,7 +203,7 @@ class MultiCamEngine @Inject constructor(
                                     targetSampleRate = safeTargetRate,
                                     maxSeconds = maxSeconds,
                                 ).also { mixer = it }
-                                active.add(readPcmSamples(outBuf, bufferInfo))
+                                active.add(readPcmSamples(outBuf, bufferInfo, decoder.outputFormat.pcmEncoding()))
                             }
                             decoder.releaseOutputBuffer(outIdx, false)
                             if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
