@@ -19,6 +19,7 @@
 - Tapping the subtitle track no longer opens an editor by accident. The first tap on a caption selects it, a second tap opens it, and a tap anywhere else only moves the playhead. New text comes from Text, then Add Text, and an empty text track says so. The selected caption shows up even on a collapsed text track, and a locked text track leaves its captions alone.
 - A clip zoomed in past the width of the screen now fills the timeline while you scroll through it, with its trim handles, transitions, waveform, thumbnails and keyframe dots where they belong. Its block used to stop at the screen's width, so a long clip ended early or slid off to the left while it was still under the playhead. At the closest zoom, a clip longer than about three minutes crashed the editor.
 - An export that fails before anything is encoded is now reported as a setup failure, not an encoder failure. The photo export in #54 broke while Media3 was still loading an image, yet the report said "encoder" and suggested a lower resolution. The stage now comes from what the export was doing when it stopped, and when the timeline has photos the advice says to look for the photo it stops on.
+- A new Slideshow project no longer opens with a full-height text track across the top of the timeline. It gets the same small, collapsed text lane as a blank project, so photos go in without a text row you have to work around.
 
 ## v3.82.0
 

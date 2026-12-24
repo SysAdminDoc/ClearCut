@@ -97,7 +97,9 @@ val projectTemplates = listOf(
         id = "slideshow", nameResId = R.string.template_slideshow_name, descriptionResId = R.string.template_slideshow_desc,
         category = TemplateCategory.SLIDESHOW, icon = Icons.Default.PhotoLibrary, accentColor = ClearCutAccents.Green,
         aspectRatio = AspectRatio.RATIO_16_9,
-        tracks = listOf(TrackType.VIDEO, TrackType.AUDIO, TrackType.TEXT),
+        // No text track of its own: the editor adds its usual collapsed text lane, so a photo
+        // slideshow doesn't open with a full-height text row on top asking to be tapped (#54).
+        tracks = listOf(TrackType.VIDEO, TrackType.AUDIO),
         suggestedDurationResId = R.string.template_slideshow_duration
     ),
     ProjectTemplateUI(
