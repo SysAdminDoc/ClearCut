@@ -318,6 +318,7 @@ class VideoEngine @Inject constructor(
         }
     }
     private val thumbnailAspectCache = ConcurrentHashMap<String, Pair<Int, Int>>()
+    private val filmstripFrameSource = FilmstripFrameSource(context)
 
     init {
         memoryTrimRegistry.register(
@@ -679,15 +680,14 @@ class VideoEngine @Inject constructor(
     }
 
     /**
-     * Cached SDR thumbnail path.
+     * Cached SDR thumbnail path for one frame.
      *
-     * Cached SDR thumbnails stay on MediaMetadataRetriever. A future HDR,
-     * effect-aware, or custom-decoder thumbnail path should declare and use
-     * Media3's `media3-inspector-frame` module rather than reviving the old
-     * inspector or transformer extractor imports.
+     * Single thumbnails stay on MediaMetadataRetriever. Timeline filmstrips go
+     * through [extractThumbnailStrip], which decodes with Media3's
+     * `media3-inspector-frame` FrameExtractor and falls back to this path.
      */
     fun extractThumbnail(uri: Uri, timeUs: Long, width: Int = 160, height: Int = 90): Bitmap? {
-        val key = "${uri}_${timeUs}_${width}x${height}"
+        val key = thumbnailCacheKey(uri, timeUs, width, height)
         thumbnailCache.get(key)?.let { return it }
 
         val retrieverLease = CodecInstanceBudget.acquireRetrieverBlocking(resolveMimeType(uri))
@@ -752,12 +752,28 @@ class VideoEngine @Inject constructor(
         width: Int = 80,
         height: Int = 45
     ): List<Bitmap> = withContext(Dispatchers.IO) {
-        val duration = getVideoDuration(uri)
-        if (duration <= 0 || count <= 0) return@withContext emptyList()
+        val timesUs = filmstripFrameTimesUs(getVideoDuration(uri), count)
+        if (timesUs.isEmpty()) return@withContext emptyList()
 
-        val interval = duration * 1000L / count
-        (0 until count).mapNotNull { i ->
-            extractThumbnail(uri, i * interval, width, height)
+        val cached = timesUs.associateWith { thumbnailCache.get(thumbnailCacheKey(uri, it, width, height)) }
+        val missing = timesUs.filter { cached[it] == null }
+        val extracted = if (missing.isEmpty()) {
+            emptyMap()
+        } else {
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            filmstripFrameSource.extract(uri, missing, width, height, resolveMimeType(uri)).also { frames ->
+                frames.forEach { (timeUs, bitmap) ->
+                    thumbnailCache.put(thumbnailCacheKey(uri, timeUs, width, height), bitmap)
+                }
+                AppLog.i(
+                    TAG,
+                    "Filmstrip: ${frames.size}/${missing.size} frames from the frame extractor in " +
+                        "${android.os.SystemClock.elapsedRealtime() - startedAt} ms for ${uri.redacted()}"
+                )
+            }
+        }
+        timesUs.mapNotNull { timeUs ->
+            cached[timeUs] ?: extracted[timeUs] ?: extractThumbnail(uri, timeUs, width, height)
         }
     }
 
