@@ -1241,6 +1241,7 @@ class ProjectListViewModel @Inject constructor(
                     exits = processExitRecorder.readHistoryRecords(),
                     acknowledgedThroughEpochMs = crashRecordStore.noticeAcknowledgedThroughEpochMs(),
                     nowEpochMs = System.currentTimeMillis(),
+                    acknowledgedEvents = crashRecordStore.acknowledgedNoticeEvents(),
                 )
             }
         }
@@ -1314,7 +1315,7 @@ class ProjectListViewModel @Inject constructor(
         if (_crashReportNotice.value == notice) _crashReportNotice.value = null
         // Leaving the screen right after the tap mustn't lose this, or the banner comes back.
         viewModelScope.launch(Dispatchers.IO + NonCancellable) {
-            crashRecordStore.acknowledgeNoticesThrough(notice.coversThroughEpochMs)
+            crashRecordStore.acknowledgeNoticeEvents(notice.coveredEvents)
         }
     }
 }

@@ -52,8 +52,11 @@ enum class CrashReportKind { CRASH, NOT_RESPONDING, LOW_MEMORY, MEMORY_LIMIT, RE
 data class CrashReportNotice(
     val kind: CrashReportKind,
     val occurredAtEpochMs: Long,
-    /** Saving, copying or dismissing sets aside every event up to this time. */
-    val coversThroughEpochMs: Long,
+    /**
+     * Saving, copying or dismissing sets aside exactly these events, by key, so a
+     * clock that ran ahead when one was recorded can't hide later ones.
+     */
+    val coveredEvents: Set<String> = emptySet(),
     /** The exception class for a crash ClearCut recorded, otherwise Android's exit reason. */
     val detail: String,
     /** The version that crashed, when the crash record says. */
@@ -92,36 +95,44 @@ object CrashReportNoticePolicy {
     /** Older events are history rather than news. The diagnostic ZIP still has them. */
     const val LOOKBACK_MS = 14L * 24 * 60 * 60 * 1000
 
-    /** A crash record is written just before the process dies, and Android logs the exit a moment later. */
+    /**
+     * A crash record from before the pid was kept matches the exit Android logs a
+     * moment after the process dies.
+     */
     internal const val CRASH_EXIT_MATCH_MS = 10_000L
+
+    /** With the pid on both sides, a slow death still matches, and pids don't come back that fast. */
+    internal const val CRASH_EXIT_PID_MATCH_MS = 60L * 60 * 1000
 
     fun latest(
         crashes: List<CrashRecordSummary>,
         exits: List<ProcessExitSnapshot>,
         acknowledgedThroughEpochMs: Long,
         nowEpochMs: Long,
+        acknowledgedEvents: Set<String> = emptySet(),
     ): CrashReportNotice? {
         val since = nowEpochMs - LOOKBACK_MS
-        fun isNew(at: Long) = at > acknowledgedThroughEpochMs && at >= since
+        // Only older builds wrote this time. One ahead of the clock came from a clock
+        // that ran ahead, and trusting it would hide every real crash until it catches up.
+        val watermark = acknowledgedThroughEpochMs.takeIf { it <= nowEpochMs } ?: Long.MIN_VALUE
+        fun isNew(at: Long, key: String) = at > watermark && at >= since && key !in acknowledgedEvents
 
-        val notices = crashes.filter { isNew(it.recordedAtEpochMs) }.map { crash ->
+        val covered = LinkedHashSet<String>()
+        val notices = crashes.filter { isNew(it.recordedAtEpochMs, eventKey(it)) }.map { crash ->
+            covered += eventKey(crash)
             CrashReportNotice(
                 kind = CrashReportKind.CRASH,
                 occurredAtEpochMs = crash.recordedAtEpochMs,
-                coversThroughEpochMs = crash.recordedAtEpochMs,
                 detail = crash.rootClassName,
                 appVersion = crash.appVersion.ifBlank { null },
             )
         }.toMutableList()
-        var coversThrough = notices.maxOfOrNull { it.occurredAtEpochMs } ?: Long.MIN_VALUE
         for (exit in exits) {
-            if (!isNew(exit.timestampEpochMs)) continue
+            if (!isNew(exit.timestampEpochMs, eventKey(exit))) continue
             val kind = kindOf(exit) ?: continue
-            coversThrough = maxOf(coversThrough, exit.timestampEpochMs)
+            covered += eventKey(exit)
             // The crash record already tells this one, and names the exception.
-            val recorded = exit.reasonCode == ProcessExitRecorder.REASON_CRASH && crashes.any {
-                exit.timestampEpochMs - it.recordedAtEpochMs in 0..CRASH_EXIT_MATCH_MS
-            }
+            val recorded = exit.reasonCode == ProcessExitRecorder.REASON_CRASH && crashes.any { recordedExit(it, exit) }
             if (recorded) continue
             val nativeStack = exit.traceExcerpt
                 ?.takeIf { exit.reasonCode == ProcessExitRecorder.REASON_CRASH_NATIVE }
@@ -130,12 +141,24 @@ object CrashReportNoticePolicy {
             notices += CrashReportNotice(
                 kind = kind,
                 occurredAtEpochMs = exit.timestampEpochMs,
-                coversThroughEpochMs = exit.timestampEpochMs,
                 detail = NativeCrashSummary.headline(nativeStack)?.let { "$reason: $it" } ?: reason,
                 nativeStack = nativeStack,
             )
         }
-        return notices.maxByOrNull { it.occurredAtEpochMs }?.copy(coversThroughEpochMs = coversThrough)
+        return notices.maxByOrNull { it.occurredAtEpochMs }?.copy(coveredEvents = covered)
+    }
+
+    internal fun eventKey(crash: CrashRecordSummary) = "crash:${crash.recordedAtEpochMs}:${crash.rootClassName}"
+
+    internal fun eventKey(exit: ProcessExitSnapshot) = "exit:${exit.timestampEpochMs}:${exit.pid}:${exit.reasonCode}"
+
+    private fun recordedExit(crash: CrashRecordSummary, exit: ProcessExitSnapshot): Boolean {
+        val gap = exit.timestampEpochMs - crash.recordedAtEpochMs
+        return if (crash.pid != null && exit.pid > 0) {
+            crash.pid == exit.pid && gap in -CRASH_EXIT_MATCH_MS..CRASH_EXIT_PID_MATCH_MS
+        } else {
+            gap in 0..CRASH_EXIT_MATCH_MS
+        }
     }
 
     /**

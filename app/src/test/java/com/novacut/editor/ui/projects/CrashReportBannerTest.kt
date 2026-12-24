@@ -129,7 +129,7 @@ class CrashReportBannerTest {
     /** What the next launch reads from disk. */
     private fun assertNoNoticeOnTheNextLaunch() {
         val store = CrashRecordStore(context)
-        compose.waitUntil(5_000L) { store.noticeAcknowledgedThroughEpochMs() >= crashedAt }
+        compose.waitUntil(5_000L) { store.acknowledgedNoticeEvents().isNotEmpty() }
         assertEquals(
             null,
             CrashReportNoticePolicy.latest(
@@ -137,6 +137,7 @@ class CrashReportBannerTest {
                 exits = emptyList(),
                 acknowledgedThroughEpochMs = store.noticeAcknowledgedThroughEpochMs(),
                 nowEpochMs = System.currentTimeMillis(),
+                acknowledgedEvents = store.acknowledgedNoticeEvents(),
             )
         )
     }

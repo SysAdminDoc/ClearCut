@@ -18,6 +18,8 @@ data class CrashRecordSummary(
     val recordedAtEpochMs: Long,
     val rootClassName: String,
     val appVersion: String,
+    /** The process that crashed; null on records written before it was kept, or when it read as 0. */
+    val pid: Int? = null,
 )
 
 /**
@@ -53,12 +55,13 @@ class CrashRecordStore private constructor(
         appVersion: String,
         nowEpochMs: Long = System.currentTimeMillis(),
         retainCount: Int = DEFAULT_RETAIN_COUNT,
+        pid: Int = android.os.Process.myPid(),
     ): File {
         val safeNow = nowEpochMs.coerceAtLeast(0L)
         val file = File(recordsDir, "crash-$safeNow-${stableThreadId(thread)}.json")
         writeUtf8TextAtomically(
             file,
-            buildRecordJson(thread, throwable, appVersion, safeNow).toString(2),
+            buildRecordJson(thread, throwable, appVersion, safeNow, pid).toString(2),
         )
         pruneOldRecords(retainCount)
         return file
@@ -95,22 +98,37 @@ class CrashRecordStore private constructor(
                 recordedAtEpochMs = json.getLong("recordedAtEpochMs"),
                 rootClassName = json.getJSONObject("throwable").getString("rootClassName"),
                 appVersion = json.optString("appVersion"),
+                pid = json.optInt("pid", 0).takeIf { it > 0 },
             )
         }.getOrNull()
     }
 
     /**
-     * Crashes and abnormal exits up to this time were already put in front of the
-     * user, who saved a report, copied the summary or dismissed it.
+     * The time older builds stored when the user saved a report, copied the summary
+     * or dismissed the notice. It's only read now, so those notices stay set aside.
      */
     fun noticeAcknowledgedThroughEpochMs(): Long =
-        runCatching { noticeAckFile().readText(Charsets.UTF_8).trim().toLong() }.getOrDefault(0L)
+        noticeAckLines().firstOrNull()?.toLongOrNull() ?: 0L
 
-    fun acknowledgeNoticesThrough(epochMs: Long) {
-        if (epochMs <= noticeAcknowledgedThroughEpochMs()) return
+    /** The crashes and exits the user already saw, by event key, oldest first. */
+    fun acknowledgedNoticeEvents(): Set<String> = noticeAckLines().drop(1).toCollection(LinkedHashSet())
+
+    fun acknowledgeNoticeEvents(keys: Collection<String>) {
+        val known = acknowledgedNoticeEvents()
+        val added = keys.map { it.replace(Regex("""\s+"""), " ").trim() }.filter { it.isNotEmpty() && it !in known }
+        if (added.isEmpty()) return
+        val kept = (known + added).toList().takeLast(MAX_ACKNOWLEDGED_EVENTS)
         recordsDir.mkdirs()
-        writeUtf8TextAtomically(noticeAckFile(), epochMs.toString())
+        writeUtf8TextAtomically(
+            noticeAckFile(),
+            (listOf(noticeAcknowledgedThroughEpochMs().toString()) + kept).joinToString("\n"),
+        )
     }
+
+    private fun noticeAckLines(): List<String> =
+        runCatching { noticeAckFile().readLines(Charsets.UTF_8) }.getOrDefault(emptyList())
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
 
     // Not a .json file, so it's never listed, pruned or bundled as a crash record.
     private fun noticeAckFile(): File = File(recordsDir, NOTICE_ACK_FILE)
@@ -133,10 +151,12 @@ class CrashRecordStore private constructor(
         throwable: Throwable,
         appVersion: String,
         nowEpochMs: Long,
+        pid: Int,
     ): JSONObject {
         return JSONObject()
             .put("schema", RECORD_SCHEMA)
             .put("recordedAtEpochMs", nowEpochMs)
+            .put("pid", pid)
             .put("appVersion", sanitizeText(appVersion, MAX_SHORT_TEXT_CHARS))
             .put("thread", buildThreadJson(thread))
             .put("device", buildDeviceJson())
@@ -227,6 +247,7 @@ class CrashRecordStore private constructor(
         const val BUNDLE_SCHEMA = "com.clearcut.crash-records.v1"
         const val DEFAULT_RETAIN_COUNT = 8
         private const val NOTICE_ACK_FILE = "notice-acknowledged.txt"
+        private const val MAX_ACKNOWLEDGED_EVENTS = 128
         private const val MAX_CAUSE_DEPTH = 4
         private const val MAX_STACK_FRAMES = 32
         private const val MAX_SHORT_TEXT_CHARS = 160

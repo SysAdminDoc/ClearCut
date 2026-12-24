@@ -37,7 +37,7 @@ class CrashReportNoticePolicyTest {
         assertEquals("v3.81.0", notice.appVersion)
         assertEquals(now - hour, notice.occurredAtEpochMs)
         // The exit lands after the record, and dismissing has to cover it too.
-        assertEquals(now - hour + 400, notice.coversThroughEpochMs)
+        assertEquals(2, notice.coveredEvents.size)
     }
 
     @Test
@@ -45,7 +45,7 @@ class CrashReportNoticePolicyTest {
         val crashes = crashStore()
         crashes.recordUncaughtException(Thread.currentThread(), IllegalStateException(), "v3.82.0", now - hour)
         val exits = exitHistory(exit(at = now - hour + 400, reason = ProcessExitRecorder.REASON_CRASH, importance = 100))
-        crashes.acknowledgeNoticesThrough(latest(crashes, exits)!!.coversThroughEpochMs)
+        crashes.acknowledgeNoticeEvents(latest(crashes, exits)!!.coveredEvents)
 
         // A fresh store reads the acknowledgement back from disk, as the next launch would.
         val relaunched = CrashRecordStore.forDirectory(crashDir)
@@ -56,24 +56,48 @@ class CrashReportNoticePolicyTest {
     }
 
     @Test
-    fun anOlderAcknowledgementNeverReopensANewerOne() {
+    fun aClockThatRanAheadNeverHidesALaterRealCrash() {
         val crashes = crashStore()
-        crashes.acknowledgeNoticesThrough(now - hour)
-        crashes.acknowledgeNoticesThrough(now - 2 * hour)
+        // Recorded while the phone's clock was a day fast, then seen and dismissed.
+        crashes.recordUncaughtException(Thread.currentThread(), IllegalStateException(), "v3.82.0", now + 24 * hour)
+        crashes.acknowledgeNoticeEvents(latest(crashes, emptyList())!!.coveredEvents)
+        // An older build stored a time instead, and that clock was fast as well.
+        File(crashDir, "notice-acknowledged.txt").writeText(
+            (listOf((now + 24 * hour).toString()) + crashes.acknowledgedNoticeEvents()).joinToString("\n")
+        )
+        assertNull(latest(crashes, emptyList()))
 
-        assertEquals(now - hour, crashes.noticeAcknowledgedThroughEpochMs())
+        // The clock is right again and a real crash happens.
+        crashes.recordUncaughtException(Thread.currentThread(), OutOfMemoryError(), "v3.82.0", now - 60_000)
+
+        assertEquals("java.lang.OutOfMemoryError", latest(crashes, emptyList())?.detail)
+        crashes.acknowledgeNoticeEvents(latest(crashes, emptyList())!!.coveredEvents)
+        assertNull(latest(crashes, emptyList()))
+    }
+
+    @Test
+    fun theCrashAndItsExitMatchByProcessWhenTheRecordKeptIt() {
+        val crashes = crashStore()
+        crashes.recordUncaughtException(Thread.currentThread(), IllegalStateException(), "v3.82.0", now - hour, pid = 4242)
+        // The process took half a minute to die. Same pid, so it's the same crash.
+        val slowDeath = exit(at = now - hour + 30_000, reason = ProcessExitRecorder.REASON_CRASH, importance = 100).copy(pid = 4242)
+        assertEquals("java.lang.IllegalStateException", latest(crashes, exitHistory(slowDeath))?.detail)
+
+        // A different process crashing seconds later is its own event.
+        val other = exit(at = now - hour + 2_000, reason = ProcessExitRecorder.REASON_CRASH, importance = 100).copy(pid = 5151)
+        assertEquals("CRASH", latest(crashes, exitHistory(other))?.detail)
     }
 
     @Test
     fun theAcknowledgementIsNeitherACrashRecordNorPartOfTheBundle() {
         val crashes = crashStore()
         crashes.recordUncaughtException(Thread.currentThread(), IllegalStateException(), "v3.82.0", now - hour)
-        crashes.acknowledgeNoticesThrough(now)
+        crashes.acknowledgeNoticeEvents(setOf("crash:1:x"))
         crashes.pruneOldRecords(retainCount = 1)
 
         assertEquals(1, crashes.recentCrashes().size)
         assertTrue(crashes.buildDiagnosticJson()!!.contains("\"recordCount\": 1"))
-        assertEquals(now, crashes.noticeAcknowledgedThroughEpochMs())
+        assertEquals(setOf("crash:1:x"), crashes.acknowledgedNoticeEvents())
     }
 
     @Test
@@ -133,7 +157,7 @@ class CrashReportNoticePolicyTest {
 
         assertEquals(CrashReportKind.NOT_RESPONDING, notice.kind)
         assertEquals("ANR", notice.detail)
-        assertEquals(now - hour, notice.coversThroughEpochMs)
+        assertEquals(3, notice.coveredEvents.size)
     }
 
     @Test
@@ -173,7 +197,6 @@ class CrashReportNoticePolicyTest {
         val notice = CrashReportNotice(
             kind = CrashReportKind.CRASH,
             occurredAtEpochMs = 1_791_244_920_000L, // 2026-10-06 00:02 UTC
-            coversThroughEpochMs = 1_791_244_920_000L,
             detail = "java.lang.IllegalStateException",
             appVersion = "v3.81.0",
         )
@@ -251,6 +274,7 @@ class CrashReportNoticePolicyTest {
         exits = exits,
         acknowledgedThroughEpochMs = crashes.noticeAcknowledgedThroughEpochMs(),
         nowEpochMs = now,
+        acknowledgedEvents = crashes.acknowledgedNoticeEvents(),
     )
 
     private fun exit(
