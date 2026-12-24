@@ -123,8 +123,8 @@ class CaptionTranslationEditorRowsTest {
         // Word-timing lists are expensive to recompute; the helper preserves the
         // original list when the regenerate path doesn't pass new timings.
         val existing = listOf(
-            com.novacut.editor.engine.whisper.SherpaAsrEngine.WordTimestamp(
-                word = "hi", startTimeMs = 0L, endTimeMs = 500L,
+            com.novacut.editor.model.WordTimestamp(
+                text = "hi", startMs = 0L, endMs = 500L,
             )
         )
         val segments = listOf(seg("hi", target = "stale").copy(words = existing))

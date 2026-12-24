@@ -2,7 +2,8 @@ package com.novacut.editor.engine
 
 import android.content.Context
 import com.novacut.editor.engine.AppLog
-import com.novacut.editor.engine.whisper.SherpaAsrEngine
+import com.novacut.editor.model.TranscriptionSegment
+import com.novacut.editor.model.WordTimestamp
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,7 +116,7 @@ class CaptionTranslationEngine @Inject constructor(
         val targetText: String,
         val startTimeMs: Long,
         val endTimeMs: Long,
-        val words: List<SherpaAsrEngine.WordTimestamp> = emptyList(),
+        val words: List<WordTimestamp> = emptyList(),
         /** R5.4a — current editor state for the row. */
         val editorState: EditorRowState = EditorRowState.TRANSLATED,
     )
@@ -173,7 +174,7 @@ class CaptionTranslationEngine @Inject constructor(
      * [isModelReady] once a model is integrated.
      */
     suspend fun translate(
-        segments: List<SherpaAsrEngine.TranscriptionSegment>,
+        segments: List<TranscriptionSegment>,
         sourceLang: String,
         targetLang: String,
         onProgress: (Float) -> Unit = {}
@@ -276,7 +277,7 @@ class CaptionTranslationEngine @Inject constructor(
         segments: List<TranslatedSegment>,
         index: Int,
         newTargetText: String,
-        newWords: List<SherpaAsrEngine.WordTimestamp> = emptyList(),
+        newWords: List<WordTimestamp> = emptyList(),
     ): List<TranslatedSegment> {
         if (index !in segments.indices) return segments
         return segments.mapIndexed { i, s ->

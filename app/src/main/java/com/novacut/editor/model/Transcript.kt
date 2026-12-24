@@ -5,9 +5,7 @@ import java.util.UUID
 
 /**
  * Word-level transcript primitives shared across the ASR, text-based editing,
- * auto-chapter, and karaoke-caption pipelines. `WhisperEngine` and
- * `SherpaAsrEngine` both produce these — callers should not depend on the
- * nested types those engines carry for backwards-compat.
+ * auto-chapter, cut assistant, caption translation and karaoke-caption pipelines.
  */
 @Immutable
 data class WordTimestamp(
@@ -15,6 +13,15 @@ data class WordTimestamp(
     val startMs: Long,
     val endMs: Long,
     val confidence: Float = 1f
+)
+
+/** One caption-sized stretch of speech, with its words when the transcriber timed them. */
+@Immutable
+data class TranscriptionSegment(
+    val text: String,
+    val startTimeMs: Long,
+    val endTimeMs: Long,
+    val words: List<WordTimestamp> = emptyList()
 )
 
 @Immutable

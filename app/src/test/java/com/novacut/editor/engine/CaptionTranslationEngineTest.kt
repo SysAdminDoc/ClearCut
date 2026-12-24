@@ -2,7 +2,7 @@ package com.novacut.editor.engine
 
 import com.novacut.editor.engine.CaptionTranslationEngine.LanguagePairQuality
 import com.novacut.editor.engine.CaptionTranslationEngine.ModelVariant
-import com.novacut.editor.engine.whisper.SherpaAsrEngine
+import com.novacut.editor.model.TranscriptionSegment
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -145,7 +145,7 @@ class CaptionTranslationEngineTest {
     @Test
     fun translateFailsFastWhenModelUnavailable() {
         val segments = listOf(
-            SherpaAsrEngine.TranscriptionSegment(
+            TranscriptionSegment(
                 text = "hello world",
                 startTimeMs = 0L,
                 endTimeMs = 1_000L,

@@ -231,8 +231,8 @@ class CutAssistantEngineTest {
         val clip = audioClip("c1", 0L, 2000L)
         val tracks = listOf(Track(id = "t1", type = TrackType.AUDIO, index = 0, clips = listOf(clip)))
         val words = listOf(
-            com.novacut.editor.engine.whisper.SherpaAsrEngine.WordTimestamp("you", 500L, 650L),
-            com.novacut.editor.engine.whisper.SherpaAsrEngine.WordTimestamp("know", 650L, 800L),
+            com.novacut.editor.model.WordTimestamp("you", 500L, 650L),
+            com.novacut.editor.model.WordTimestamp("know", 650L, 800L),
         )
         val audio = mapOf(
             clip.id to CutAssistantEngine.ClipAudio(

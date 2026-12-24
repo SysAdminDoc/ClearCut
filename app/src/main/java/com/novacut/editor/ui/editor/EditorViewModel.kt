@@ -4402,17 +4402,10 @@ class EditorViewModel @Inject constructor(
     private fun perClipWordsFor(
         clipId: String,
         state: EditorState
-    ): List<com.novacut.editor.engine.whisper.SherpaAsrEngine.WordTimestamp> {
+    ): List<com.novacut.editor.model.WordTimestamp> {
         val transcript = state.v369.transcript ?: return emptyList()
         if (transcript.clipId != clipId) return emptyList()
-        return transcript.words.map { w ->
-            com.novacut.editor.engine.whisper.SherpaAsrEngine.WordTimestamp(
-                word = w.text,
-                startTimeMs = w.startMs,
-                endTimeMs = w.endMs,
-                confidence = w.confidence
-            )
-        }
+        return transcript.words
     }
 
     // --- Tracked objects (object-aware editing scaffold) ---

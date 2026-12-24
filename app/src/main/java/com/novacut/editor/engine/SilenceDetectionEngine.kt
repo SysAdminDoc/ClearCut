@@ -1,7 +1,7 @@
 package com.novacut.editor.engine
 
 import com.novacut.editor.engine.AppLog
-import com.novacut.editor.engine.whisper.SherpaAsrEngine
+import com.novacut.editor.model.WordTimestamp
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -122,16 +122,16 @@ class SilenceDetectionEngine @Inject constructor() {
      * before matching so "Um," / "um." / "UM" all hit the "um" entry in [config.fillerWords].
      */
     fun detectFillerWords(
-        words: List<SherpaAsrEngine.WordTimestamp>,
+        words: List<WordTimestamp>,
         config: AutoCutConfig = AutoCutConfig()
     ): List<CutProposal> {
         if (!config.cutFillerWords) return emptyList()
         return words.mapNotNull { w ->
-            val token = w.word.lowercase().trim { it.isWhitespace() || it in PUNCTUATION }
+            val token = w.text.lowercase().trim { it.isWhitespace() || it in PUNCTUATION }
             if (token in config.fillerWords) {
                 CutProposal(
-                    startMs = (w.startTimeMs - config.paddingMs).coerceAtLeast(0L),
-                    endMs = w.endTimeMs + config.paddingMs,
+                    startMs = (w.startMs - config.paddingMs).coerceAtLeast(0L),
+                    endMs = w.endMs + config.paddingMs,
                     reason = CutProposal.Reason.FILLER_WORD,
                     matchedText = token
                 )
@@ -142,12 +142,12 @@ class SilenceDetectionEngine @Inject constructor() {
     /**
      * Scan Whisper word timestamps for multi-word filler patterns ("you know",
      * "i mean", "sort of"). Uses a sliding window over adjacent
-     * [SherpaAsrEngine.WordTimestamp] entries; each match collapses the
+     * [WordTimestamp] entries; each match collapses the
      * full window into a single [CutProposal] whose `matchedText` is the
      * lowercased joined phrase.
      */
     fun detectMultiWordFillers(
-        words: List<SherpaAsrEngine.WordTimestamp>,
+        words: List<WordTimestamp>,
         config: AutoCutConfig = AutoCutConfig(),
         phrases: Set<String> = DEFAULT_MULTI_WORD_FILLERS,
     ): List<CutProposal> {
@@ -164,7 +164,7 @@ class SilenceDetectionEngine @Inject constructor() {
             for (len in maxLen downTo 2) {
                 if (i + len > words.size) continue
                 val slice = (0 until len).map { offset ->
-                    words[i + offset].word.lowercase().trim { it.isWhitespace() || it in PUNCTUATION }
+                    words[i + offset].text.lowercase().trim { it.isWhitespace() || it in PUNCTUATION }
                 }
                 val match = normalizedPhrases.firstOrNull { it == slice }
                 if (match != null) {
@@ -177,8 +177,8 @@ class SilenceDetectionEngine @Inject constructor() {
                 val first = words[i]
                 val last = words[i + hitLen - 1]
                 out += CutProposal(
-                    startMs = (first.startTimeMs - config.paddingMs).coerceAtLeast(0L),
-                    endMs = last.endTimeMs + config.paddingMs,
+                    startMs = (first.startMs - config.paddingMs).coerceAtLeast(0L),
+                    endMs = last.endMs + config.paddingMs,
                     reason = CutProposal.Reason.FILLER_WORD,
                     matchedText = hit.joinToString(" "),
                 )

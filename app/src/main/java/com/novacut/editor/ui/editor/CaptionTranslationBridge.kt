@@ -1,24 +1,25 @@
 package com.novacut.editor.ui.editor
 
 import com.novacut.editor.engine.CaptionTranslationEngine
-import com.novacut.editor.engine.whisper.SherpaAsrEngine
+import com.novacut.editor.model.TranscriptionSegment
+import com.novacut.editor.model.WordTimestamp
 import com.novacut.editor.model.Caption
 
 internal fun captionsToTranslationSegments(
     captions: List<Caption>
-): List<SherpaAsrEngine.TranscriptionSegment> = captions
+): List<TranscriptionSegment> = captions
     .filter { it.text.isNotBlank() && it.endTimeMs >= it.startTimeMs }
     .sortedBy { it.startTimeMs }
     .map { caption ->
-        SherpaAsrEngine.TranscriptionSegment(
+        TranscriptionSegment(
             text = caption.text,
             startTimeMs = caption.startTimeMs,
             endTimeMs = caption.endTimeMs,
             words = caption.words.map { word ->
-                SherpaAsrEngine.WordTimestamp(
-                    word = word.text,
-                    startTimeMs = word.startTimeMs,
-                    endTimeMs = word.endTimeMs,
+                WordTimestamp(
+                    text = word.text,
+                    startMs = word.startTimeMs,
+                    endMs = word.endTimeMs,
                     confidence = word.confidence,
                 )
             },
@@ -27,7 +28,7 @@ internal fun captionsToTranslationSegments(
 
 internal fun translatedSegmentToTranscriptionSegment(
     segment: CaptionTranslationEngine.TranslatedSegment
-): SherpaAsrEngine.TranscriptionSegment = SherpaAsrEngine.TranscriptionSegment(
+): TranscriptionSegment = TranscriptionSegment(
     text = segment.sourceText,
     startTimeMs = segment.startTimeMs,
     endTimeMs = segment.endTimeMs,

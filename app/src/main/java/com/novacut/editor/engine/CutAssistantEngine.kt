@@ -2,7 +2,7 @@ package com.novacut.editor.engine
 
 import com.novacut.editor.engine.SilenceDetectionEngine.AutoCutConfig
 import com.novacut.editor.engine.SilenceDetectionEngine.CutProposal
-import com.novacut.editor.engine.whisper.SherpaAsrEngine
+import com.novacut.editor.model.WordTimestamp
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.Track
 import javax.inject.Inject
@@ -85,7 +85,7 @@ class CutAssistantEngine @Inject constructor(
          * clip's source timeline (matching what Whisper returns directly).
          * Empty when no transcript was generated yet.
          */
-        val words: List<SherpaAsrEngine.WordTimestamp> = emptyList()
+        val words: List<WordTimestamp> = emptyList()
     )
 
     /**

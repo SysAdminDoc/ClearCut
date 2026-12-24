@@ -28,7 +28,7 @@ class CaptionTranslationBridgeTest {
         assertEquals("first", segments[0].text)
         assertEquals(100L, segments[0].startTimeMs)
         assertEquals(900L, segments[0].endTimeMs)
-        assertEquals("first", segments[0].words.single().word)
+        assertEquals("first", segments[0].words.single().text)
         assertEquals(0.8f, segments[0].words.single().confidence)
         assertEquals("second", segments[1].text)
     }

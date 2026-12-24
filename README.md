@@ -337,7 +337,7 @@ If a future legal, ownership or distribution decision requires a different appli
 | Style Transfer | Planned (AnimeGANv2 + Fast NST) |
 | Stabilization | Built-in offline motion analysis with bounded translation search and shared preview/export transforms |
 | TTS | Android System TTS (Piper via Sherpa-ONNX planned) |
-| ASR acceleration target | Sherpa-ONNX v1.13.2 AAR + Moonshine v2 Tiny EN policy (native backend still gated) |
+| ASR acceleration target | Sherpa-ONNX v1.13.2 AAR (planned, not in the app yet) |
 | Animated Titles | Lottie Compose 6.7.1 and Media3 Lottie overlay support |
 | Startup performance | AndroidX Baseline Profile / Macrobenchmark 1.5.0-beta01 |
 | Timeline Exchange | OpenTimelineIO / FCPXML / EDL export and guarded import preview |
@@ -379,7 +379,6 @@ com.novacut.editor/
 │   ├── EditCommand          # Command-pattern undo/redo
 │   ├── db/ProjectDatabase   # Room database with migrations
 │   ├── whisper/WhisperEngine     # Built-in Whisper (ONNX)
-│   ├── whisper/SherpaAsrEngine   # Sherpa-ONNX ASR target metadata + fallback
 │   └── segmentation/        # MediaPipe selfie segmentation
 ├── model/                  # Data classes (Project, Clip, Track, Effect, etc.)
 ├── ui/

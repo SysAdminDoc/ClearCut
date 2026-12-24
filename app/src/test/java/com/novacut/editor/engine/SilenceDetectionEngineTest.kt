@@ -1,6 +1,6 @@
 package com.novacut.editor.engine
 
-import com.novacut.editor.engine.whisper.SherpaAsrEngine
+import com.novacut.editor.model.WordTimestamp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,7 +87,7 @@ class SilenceDetectionEngineTest {
     @Test
     fun detectFillerWords_disabledConfig_returnsEmpty() {
         val words = listOf(
-            SherpaAsrEngine.WordTimestamp("um", 100, 200)
+            WordTimestamp("um", 100, 200)
         )
         val result = engine.detectFillerWords(
             words,
@@ -99,9 +99,9 @@ class SilenceDetectionEngineTest {
     @Test
     fun detectFillerWords_matchesCaseInsensitive() {
         val words = listOf(
-            SherpaAsrEngine.WordTimestamp("Um,", 100, 200),
-            SherpaAsrEngine.WordTimestamp("hello", 200, 500),
-            SherpaAsrEngine.WordTimestamp("UH", 500, 600)
+            WordTimestamp("Um,", 100, 200),
+            WordTimestamp("hello", 200, 500),
+            WordTimestamp("UH", 500, 600)
         )
         val result = engine.detectFillerWords(words)
         assertEquals(2, result.size)
@@ -111,7 +111,7 @@ class SilenceDetectionEngineTest {
 
     @Test
     fun detectFillerWords_paddingClampedAtZero() {
-        val words = listOf(SherpaAsrEngine.WordTimestamp("um", 50, 80))
+        val words = listOf(WordTimestamp("um", 50, 80))
         val result = engine.detectFillerWords(
             words,
             SilenceDetectionEngine.AutoCutConfig(paddingMs = 200L)
@@ -138,7 +138,7 @@ class SilenceDetectionEngineTest {
     // --- C.2 follow-up: multi-word fillers ---
 
     private fun word(text: String, startMs: Long, endMs: Long) =
-        SherpaAsrEngine.WordTimestamp(text, startMs, endMs)
+        WordTimestamp(text, startMs, endMs)
 
     @Test
     fun detectMultiWordFillers_matchesYouKnow() {
