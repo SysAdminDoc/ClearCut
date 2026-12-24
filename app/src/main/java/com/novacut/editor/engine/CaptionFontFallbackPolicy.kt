@@ -19,8 +19,6 @@ import java.util.Locale
  */
 object CaptionFontFallbackPolicy {
 
-    const val ANDROID_SYSTEM_FONT_DIRECTORY = "/system/fonts"
-
     /**
      * The Noto subset families ClearCut intends to bundle. Each entry maps to
      * a `<font>` family name the renderer can resolve via `Typeface.create`

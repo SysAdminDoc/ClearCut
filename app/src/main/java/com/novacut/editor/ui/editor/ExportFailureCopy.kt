@@ -43,9 +43,6 @@ internal fun exportFailureCopyFor(cause: VideoEngine.ExportFailureCause?): Expor
         VideoEngine.ExportFailureCause.MIXED_RENDER_FAILED -> ExportFailureCopy(
             R.string.export_failure_mixed_render, R.string.export_failure_mixed_render_fix
         )
-        VideoEngine.ExportFailureCause.SUBTITLE_BURN_IN_FAILED -> ExportFailureCopy(
-            R.string.export_failure_subtitle_burn, R.string.export_failure_subtitle_burn_fix
-        )
         VideoEngine.ExportFailureCause.STAGE_REFUSED -> ExportFailureCopy(
             R.string.export_failure_stage_refused, R.string.export_failure_stage_refused_fix
         )

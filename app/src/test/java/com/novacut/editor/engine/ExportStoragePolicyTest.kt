@@ -12,7 +12,7 @@ class ExportStoragePolicyTest {
 
     @Test
     fun exactSharedVolumeFitPassesAndOneByteShortBlocks() {
-        val request = videoRequest(reversedDurationMs = 30_000L, burnSubtitles = true)
+        val request = videoRequest(reversedDurationMs = 30_000L, mixedRender = true)
         val estimate = ExportStoragePolicy.estimate(request)
         val required = estimate.finalOutputBytes + estimate.outputTemporaryBytes +
             estimate.cacheTemporaryBytes + ExportStoragePolicy.FIXED_RESERVE_BYTES
@@ -27,7 +27,7 @@ class ExportStoragePolicyTest {
 
     @Test
     fun separateVolumesDoNotDoubleChargeButSharedDemandIsMerged() {
-        val request = videoRequest(reversedDurationMs = 30_000L, burnSubtitles = true)
+        val request = videoRequest(reversedDurationMs = 30_000L, mixedRender = true)
         val estimate = ExportStoragePolicy.estimate(request)
         val outputRequired = estimate.finalOutputBytes + estimate.outputTemporaryBytes +
             ExportStoragePolicy.FIXED_RESERVE_BYTES
@@ -124,10 +124,10 @@ class ExportStoragePolicyTest {
     @Test
     fun arithmeticSaturatesInsteadOfWrapping() {
         val estimate = ExportStoragePolicy.estimate(
-            videoRequest().copy(targetSizeBytes = Long.MAX_VALUE, burnSubtitles = true)
+            videoRequest().copy(targetSizeBytes = Long.MAX_VALUE, mixedRender = true)
         )
         val check = ExportStoragePolicy.check(
-            videoRequest().copy(targetSizeBytes = Long.MAX_VALUE, burnSubtitles = true),
+            videoRequest().copy(targetSizeBytes = Long.MAX_VALUE, mixedRender = true),
             output,
             cache,
             sharedProbe(Long.MAX_VALUE),
@@ -200,7 +200,6 @@ class ExportStoragePolicyTest {
         durationMs: Long = 60_000L,
         reversedDurationMs: Long = 0L,
         mixedRender: Boolean = false,
-        burnSubtitles: Boolean = false,
     ) = ExportStoragePolicy.Request(
         durationMs = durationMs,
         videoBitrate = 20_000_000,
@@ -208,6 +207,5 @@ class ExportStoragePolicyTest {
         mode = mode,
         reversedDurationMs = reversedDurationMs,
         mixedRender = mixedRender,
-        burnSubtitles = burnSubtitles,
     )
 }

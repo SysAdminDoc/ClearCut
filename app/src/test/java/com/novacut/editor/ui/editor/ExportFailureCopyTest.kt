@@ -56,15 +56,14 @@ class ExportFailureCopyTest {
     @Test
     fun theCausesTheEngineComputesAreAllRepresented() {
         // The failures named in the audit: transformer error, zero-byte output,
-        // failed verification, stall, unsupported standalone audio codec, subtitle
-        // burn-in failure, and storage refusal.
+        // failed verification, stall, unsupported standalone audio codec and
+        // storage refusal.
         val required = listOf(
             VideoEngine.ExportFailureCause.ENCODER_FAILED,
             VideoEngine.ExportFailureCause.EMPTY_OUTPUT,
             VideoEngine.ExportFailureCause.VERIFICATION_FAILED,
             VideoEngine.ExportFailureCause.STALLED,
             VideoEngine.ExportFailureCause.AUDIO_ENCODE_FAILED,
-            VideoEngine.ExportFailureCause.SUBTITLE_BURN_IN_FAILED,
             VideoEngine.ExportFailureCause.STORAGE,
             VideoEngine.ExportFailureCause.GPU_EFFECT_DEGRADED,
         )

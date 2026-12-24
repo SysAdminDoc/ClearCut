@@ -381,7 +381,7 @@ private fun exportConfigFromJson(json: JSONObject?): ExportConfig? {
             includeChapterMarkers = json.optBoolean("includeChapterMarkers", false),
             chapters = chapters,
             subtitleFormat = enumOrNull<SubtitleFormat>(json.optString("subtitleFormat")),
-            burnSubtitles = json.optBoolean("burnSubtitles", false),
+            burnSubtitles = json.optBoolean("burnSubtitles", true),
             transparentBackground = json.optBoolean("transparentBackground", false),
             exportAsGif = json.optBoolean("exportAsGif", false),
             gifFrameRate = json.optInt("gifFrameRate", 15).coerceIn(1, 60),

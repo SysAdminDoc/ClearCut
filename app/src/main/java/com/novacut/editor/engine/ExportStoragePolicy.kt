@@ -34,7 +34,6 @@ object ExportStoragePolicy {
         val allSourceBytes: Long = 0L,
         val allSourceBytesKnown: Boolean = false,
         val mixedRender: Boolean = false,
-        val burnSubtitles: Boolean = false,
         val width: Int = 1920,
         val height: Int = 1080,
         val gifFrameRate: Int = 15,
@@ -124,7 +123,6 @@ object ExportStoragePolicy {
             allSourceBytes = sourceBytes,
             allSourceBytesKnown = clips.isNotEmpty() && sourceSizes.all { it != null },
             mixedRender = mixedRender,
-            burnSubtitles = config.burnSubtitles,
             width = width,
             height = height,
             gifFrameRate = config.gifFrameRate,
@@ -184,7 +182,7 @@ object ExportStoragePolicy {
                 maxOf(finalBytes, mixedByRate)
             }
         } else 0L
-        val outputTemporary = maxOf(if (request.burnSubtitles) finalBytes else 0L, mixedTemporary)
+        val outputTemporary = mixedTemporary
         val suggestion = when (request.mode) {
             Mode.GIF -> Suggestion.GIF
             Mode.FRAME, Mode.CONTACT_SHEET -> Suggestion.FRAME

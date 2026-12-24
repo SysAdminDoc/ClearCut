@@ -187,7 +187,6 @@ internal fun exportFailurePhase(
             VideoEngine.ExportFailureCause.EMPTY_OUTPUT -> "muxer"
             VideoEngine.ExportFailureCause.VERIFICATION_FAILED -> "output-check"
             VideoEngine.ExportFailureCause.AUDIO_ENCODE_FAILED -> "audio-encoder"
-            VideoEngine.ExportFailureCause.SUBTITLE_BURN_IN_FAILED -> "subtitle-burn"
             VideoEngine.ExportFailureCause.GPU_EFFECT_DEGRADED -> "video-effects"
             VideoEngine.ExportFailureCause.ENCODER_FAILED,
             VideoEngine.ExportFailureCause.STALLED -> "encoder"

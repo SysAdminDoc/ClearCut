@@ -10,6 +10,7 @@ import com.novacut.editor.engine.HdrOverlayAssetInspector
 import com.novacut.editor.engine.HdrOverlayPolicy
 import com.novacut.editor.engine.MediaImportEngine
 import com.novacut.editor.engine.messageRes
+import com.novacut.editor.engine.captionsOnTimeline
 import com.novacut.editor.engine.renderCodec
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.ExportConfig
@@ -74,6 +75,7 @@ internal suspend fun exportColorPreflight(context: Context, state: EditorState):
             textOverlays = state.textOverlays,
             imageOverlays = state.imageOverlays,
             watermark = config.watermark,
+            captions = if (config.burnSubtitles) captionsOnTimeline(state.tracks) else emptyList(),
         )
     }
     val plan = ColorRenderPlanner.planExport(

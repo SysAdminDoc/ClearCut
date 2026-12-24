@@ -416,9 +416,6 @@ class VideoEngine @Inject constructor(
         /** The mixed FFmpeg/Transformer render path failed. */
         MIXED_RENDER_FAILED,
 
-        /** Burning subtitles into the video failed. */
-        SUBTITLE_BURN_IN_FAILED,
-
         /** A stage refused to change render intent and stopped the export. */
         STAGE_REFUSED,
 
@@ -1362,7 +1359,8 @@ class VideoEngine @Inject constructor(
             return false
         }
         if (textOverlays.isNotEmpty() || imageOverlays.isNotEmpty() ||
-            lottieOverlays.isNotEmpty() || trackedObjects.any { it.isEnabled }
+            lottieOverlays.isNotEmpty() || trackedObjects.any { it.isEnabled } ||
+            config.drawsCaptions(tracks)
         ) {
             AppLog.d(TAG, "Mixed export skipped: overlays or tracked objects require whole-timeline Transformer")
             return false
@@ -1765,11 +1763,13 @@ class VideoEngine @Inject constructor(
         if (reversedCount > 0) {
             AppLog.w(TAG, "Export: $reversedCount reversed clip(s) not pre-rendered (FFmpeg unavailable or over limit)")
         }
+        val burnedCaptions = if (config.burnSubtitles) captionsOnTimeline(tracks) else emptyList()
         val hdrOverlaySummary = HdrOverlayAssetInspector.inspect(
             context = context,
             textOverlays = textOverlays,
             imageOverlays = imageOverlays,
             watermark = config.watermark,
+            captions = burnedCaptions,
         )
         val colorPlan = ColorRenderPlanner.plan(
             policy = config.colorPolicy,
@@ -1808,6 +1808,7 @@ class VideoEngine @Inject constructor(
             imageOverlays = imageOverlays,
             lottieOverlays = lottieOverlays,
             trackedObjects = trackedObjects,
+            captions = burnedCaptions,
             hdrOutput = hdrOutput,
             degradationLedger = degradationLedger,
         )
@@ -1938,6 +1939,7 @@ class VideoEngine @Inject constructor(
         imageOverlays: List<ImageOverlay>,
         lottieOverlays: List<LottieOverlaySpec>,
         trackedObjects: List<TrackedObject>,
+        captions: List<com.novacut.editor.model.Caption> = emptyList(),
         hdrOutput: Boolean = false,
         previewMode: Boolean = false,
         degradationLedger: RenderDegradationLedger? = null,
@@ -1967,6 +1969,7 @@ class VideoEngine @Inject constructor(
                     imageOverlays = imageOverlays,
                     lottieOverlays = lottieOverlays,
                     trackedObjects = trackedObjects,
+                    captions = captions,
                     hdrOutput = hdrOutput,
                     globalTransitions = globalTransitions,
                     previewMode = previewMode,
@@ -1999,6 +2002,7 @@ class VideoEngine @Inject constructor(
         imageOverlays: List<ImageOverlay>,
         lottieOverlays: List<LottieOverlaySpec>,
         trackedObjects: List<TrackedObject>,
+        captions: List<com.novacut.editor.model.Caption> = emptyList(),
         hdrOutput: Boolean = false,
         globalTransitions: List<GlobalTransition> = emptyList(),
         previewMode: Boolean = false,
@@ -2039,6 +2043,7 @@ class VideoEngine @Inject constructor(
                             imageOverlays = imageOverlays,
                             lottieOverlays = lottieOverlays,
                             trackedObjects = trackedObjects,
+                            captions = captions,
                             hdrOutput = hdrOutput,
                             nextClipTransition = nextTransition,
                             globalTransitions = globalTransitions,
@@ -2068,6 +2073,7 @@ class VideoEngine @Inject constructor(
         imageOverlays: List<ImageOverlay>,
         lottieOverlays: List<LottieOverlaySpec>,
         trackedObjects: List<TrackedObject>,
+        captions: List<com.novacut.editor.model.Caption> = emptyList(),
         hdrOutput: Boolean = false,
         nextClipTransition: Transition? = null,
         globalTransitions: List<GlobalTransition> = emptyList(),
@@ -2180,6 +2186,12 @@ class VideoEngine @Inject constructor(
                     } else {
                         add(ExportTextOverlay(overlay, relStart, relEnd, fontRegistry))
                     }
+                }
+                if (!previewMode) {
+                    val clipCaptions = captions
+                        .filter { it.startTimeMs < clipEnd && it.endTimeMs > clipStart }
+                        .map { it.shiftedBy(-clipStart) }
+                    captionLanes(clipCaptions).forEach { lane -> add(ExportCaptionOverlay(lane)) }
                 }
                 overlappingImages.forEach { overlay ->
                     val relStart = (overlay.startTimeMs - clipStart).coerceAtLeast(0L)

@@ -5,7 +5,6 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import com.novacut.editor.engine.AppLog
-import com.novacut.editor.model.VideoCodec
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.FFmpegKitConfig
 import com.arthenica.ffmpegkit.ReturnCode
@@ -71,13 +70,12 @@ import kotlin.coroutines.resume
  * | Return codes                             | `ReturnCode.isSuccess()`         | Not applicable (API-level calls)  |
  * | `concat` demuxer                        | Via command string               | Would require raw demuxer API     |
  * | `atempo` filter chain                   | Via command string               | Would require filter graph API    |
- * | `burnSubtitles` (libass)                | Via `-vf ass=` filter            | Would require filter graph API    |
  *
  * Verdict: **zero overlap** with current call sites. Adopting ffmpeg-kt
  * would require a complete rewrite of FFmpegEngine from command-string
  * dispatch to raw libav* API calls — a fundamentally different abstraction
  * level. Every typed entry point (extractAudioToWav, reverseClipToFile,
- * concat, burnSubtitles, normalizeLoudness, streamCopyTrim)
+ * concat, normalizeLoudness, streamCopyTrim)
  * constructs FFmpeg CLI argument lists, which ffmpeg-kt cannot consume.
  *
  * ### 16KB page-size compliance
@@ -128,7 +126,7 @@ class FFmpegEngine @Inject constructor(
      *
      * Note: raw command execution has no policy gate — callers of this method
      * are responsible for pre-validating their own inputs. Prefer the typed
-     * entry points (extractAudioToWav, burnSubtitles, etc.) which enforce
+     * entry points (extractAudioToWav, reverseClipToFile, etc.) which enforce
      * size/format/timeout policy.
      */
     suspend fun execute(
@@ -193,7 +191,6 @@ class FFmpegEngine @Inject constructor(
         expectAudio: Boolean,
         progressDurationMs: Long? = null,
         onProgress: (Float) -> Unit,
-        onEncoder: (H264Encoder) -> Unit = {},
         arguments: (H264Encoder) -> List<String>,
     ): Boolean {
         for (encoder in encoderAttempts(preferredIntermediateEncoder())) {
@@ -203,7 +200,6 @@ class FFmpegEngine @Inject constructor(
                 if (expectAudio && !hasUsableTrack(outputFile, "audio/")) {
                     AppLog.w(TAG, "The $label encode from ${encoder.ffmpegName} has no audio track although its source has one")
                 }
-                onEncoder(encoder)
                 return true
             }
 
@@ -412,41 +408,6 @@ class FFmpegEngine @Inject constructor(
     }
 
     /**
-     * Burn ASS/SSA subtitles into video.
-     */
-    suspend fun burnSubtitles(
-        inputFile: File,
-        subtitleFile: File,
-        outputFile: File,
-        onProgress: (Float) -> Unit = {},
-        onEncoder: (H264Encoder) -> Unit = {},
-    ): Boolean = withContext(Dispatchers.IO) {
-        val vv = NativeProcessingPolicy.validateVideoFile(inputFile, "burnSubtitles")
-        if (vv != null) return@withContext NativeProcessingPolicy.logAndReject(vv)
-        val vs = NativeProcessingPolicy.validateSubtitleFile(subtitleFile, "burnSubtitles")
-        if (vs != null) return@withContext NativeProcessingPolicy.logAndReject(vs)
-        val filter = subtitleFilter(subtitleFile.absolutePath)
-        // No -c:v here previously meant FFmpeg picked the container default,
-        // which could resolve to a build-dependent encoder. This pass writes
-        // the file the user receives, so the encoder is named explicitly.
-        encodeUntilUsable(
-            label = "subtitle burn-in",
-            outputFile = outputFile,
-            expectAudio = hasUsableTrack(inputFile, "audio/"),
-            progressDurationMs = mediaDurationMs(inputFile),
-            onProgress = onProgress,
-            onEncoder = onEncoder,
-        ) { encoder ->
-            buildList {
-                addAll(listOf("-y", "-i", inputFile.absolutePath, "-vf", filter))
-                add("-c:v"); add(encoder.ffmpegName)
-                addAll(intermediateQualityArgs(encoder))
-                addAll(listOf("-c:a", "copy", outputFile.absolutePath))
-            }
-        }
-    }
-
-    /**
      * Convert one embedded subtitle stream into a portable local sidecar.
      *
      * The stream index comes from [MediaExtractor], so the mapping is explicit
@@ -599,16 +560,6 @@ class FFmpegEngine @Inject constructor(
             AppLog.d(TAG, "Intermediate encoder: ${chosen.ffmpegName}")
         }
         return chosen
-    }
-
-    /**
-     * The codec a burn-in encode by [encoder] delivered, when it isn't the [requested] one.
-     * Burn-in re-encodes the finished export, so an HEVC export comes back H.264, and
-     * MPEG-4 when the H.264 encoder wrote no video.
-     */
-    internal fun burnInDeliveredCodec(requested: VideoCodec, encoder: H264Encoder): String? {
-        val delivered = if (encoder == H264Encoder.MPEG4) "MPEG-4" else VideoCodec.H264.label
-        return delivered.takeIf { it != requested.label }
     }
 
     /** Return the selected encoder followed by the always-available software floor. */
@@ -893,27 +844,11 @@ class FFmpegEngine @Inject constructor(
         return null
     }
 
-    internal fun escapeFilterPath(path: String): String = Companion.escapeFilterPath(path)
     internal fun escapeConcatPath(path: String): String = Companion.escapeConcatPath(path)
     internal fun msToSeconds(ms: Long): String = Companion.msToSeconds(ms)
 
     companion object {
         private const val TAG = "FFmpegEngine"
-
-        fun escapeFilterPath(path: String): String {
-            return path
-                .replace("\\", "\\\\")
-                .replace(":", "\\:")
-                .replace("'", "\\'")
-                .replace("[", "\\[")
-                .replace("]", "\\]")
-                .replace(",", "\\,")
-                .replace(";", "\\;")
-        }
-
-        fun subtitleFilter(subtitlePath: String): String =
-            "subtitles=${escapeFilterPath(subtitlePath)}:" +
-                "fontsdir=${escapeFilterPath(CaptionFontFallbackPolicy.ANDROID_SYSTEM_FONT_DIRECTORY)}"
 
         fun escapeConcatPath(path: String): String = path.replace("'", "'\\''")
 

@@ -8,22 +8,6 @@ import org.junit.Test
 class FFmpegEngineTest {
 
     @Test
-    fun subtitleFilterEscapesAssPathAndProvidesAndroidFonts() {
-        assertEquals(
-            "subtitles=C\\:\\\\Exports\\\\caption\\'s.ass:fontsdir=/system/fonts",
-            FFmpegEngine.subtitleFilter("C:\\Exports\\caption's.ass"),
-        )
-    }
-
-    @Test
-    fun subtitleFilterEscapesRemainingFiltergraphMetacharacters() {
-        assertEquals(
-            """subtitles=C\:\\Exports\\\[cut\]\,final\;v1.ass:fontsdir=/system/fonts""",
-            FFmpegEngine.subtitleFilter("C:\\Exports\\[cut],final;v1.ass"),
-        )
-    }
-
-    @Test
     fun msToSeconds_zero() {
         assertEquals("0.000", FFmpegEngine.msToSeconds(0L))
     }
@@ -61,26 +45,6 @@ class FFmpegEngineTest {
     @Test
     fun escapeConcatPath_multipleSingleQuotes() {
         assertEquals("a'\\''b'\\''c", FFmpegEngine.escapeConcatPath("a'b'c"))
-    }
-
-    @Test
-    fun escapeFilterPath_backslash() {
-        assertEquals("C\\\\Users\\\\video.mp4", FFmpegEngine.escapeFilterPath("C\\Users\\video.mp4"))
-    }
-
-    @Test
-    fun escapeFilterPath_colon() {
-        assertEquals("C\\:video.mp4", FFmpegEngine.escapeFilterPath("C:video.mp4"))
-    }
-
-    @Test
-    fun escapeFilterPath_singleQuote() {
-        assertEquals("it\\'s.mp4", FFmpegEngine.escapeFilterPath("it's.mp4"))
-    }
-
-    @Test
-    fun escapeFilterPath_allSpecial() {
-        assertEquals("C\\\\Users\\:it\\'s", FFmpegEngine.escapeFilterPath("C\\Users:it's"))
     }
 
     @Test

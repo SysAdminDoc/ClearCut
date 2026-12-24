@@ -333,17 +333,8 @@ fun EditorScreen(
             state.selectedClipId?.let { id -> allClips.find { it.id == id } }
         }
     }
-    val allCaptions by remember(allClips) {
-        derivedStateOf {
-            allClips.flatMap { clip ->
-                clip.captions.map { caption ->
-                    caption.copy(
-                        startTimeMs = caption.startTimeMs + clip.timelineStartMs,
-                        endTimeMs = caption.endTimeMs + clip.timelineStartMs
-                    )
-                }
-            }
-        }
+    val allCaptions by remember(state.tracks) {
+        derivedStateOf { com.novacut.editor.engine.captionsOnTimeline(state.tracks) }
     }
     val previewVisualClips by remember(state.tracks) {
         derivedStateOf {
@@ -923,6 +914,7 @@ fun EditorScreen(
                     nextTimelineClip = nextPreviewClip,
                     imageOverlays = state.imageOverlays,
                     textOverlays = state.textOverlays,
+                    captions = allCaptions,
                     onOpenMediaManager = viewModel::showMediaManager,
                     jumpToContentMs = previewRecoveryTargetMs,
                     onJumpToContent = viewModel::seekTo,
@@ -1303,7 +1295,6 @@ fun EditorScreen(
             state = state,
             viewModel = viewModel,
             selectedClip = selectedClip,
-            allCaptions = allCaptions,
             playheadMs = playheadMs,
             scopeFrame = scopeFrame,
             showClipLabelPicker = showClipLabelPicker,

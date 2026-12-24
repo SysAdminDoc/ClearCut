@@ -10,7 +10,7 @@ import org.junit.Test
 /**
  * ClearCut's H.264 export is produced by Media3 Transformer through Android
  * MediaCodec and never touches FFmpeg. The FFmpeg-side passes (reverse
- * pre-render, subtitle burn-in, inpainted frame assembly) still need *an*
+ * pre-render, constant frame rate pre-render, inpainted frame assembly) still need *an*
  * encoder, and which one they get decides whether the shipped artifact carries
  * a GPL dependency.
  *
@@ -31,14 +31,6 @@ class FFmpegEncoderSelectionTest {
             order.first()
         )
         assertTrue(order.indexOf(H264Encoder.MEDIACODEC) < order.indexOf(H264Encoder.X264))
-    }
-
-    @Test
-    fun burnInNamesTheCodecItDeliveredWhenItIsNotTheRequestedOne() {
-        assertEquals(null, engine.burnInDeliveredCodec(com.novacut.editor.model.VideoCodec.H264, H264Encoder.MEDIACODEC))
-        assertEquals("MPEG-4", engine.burnInDeliveredCodec(com.novacut.editor.model.VideoCodec.H264, H264Encoder.MPEG4))
-        assertEquals("H.264", engine.burnInDeliveredCodec(com.novacut.editor.model.VideoCodec.HEVC, H264Encoder.MEDIACODEC))
-        assertEquals("MPEG-4", engine.burnInDeliveredCodec(com.novacut.editor.model.VideoCodec.AV1, H264Encoder.MPEG4))
     }
 
     @Test

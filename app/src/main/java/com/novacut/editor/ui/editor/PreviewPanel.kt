@@ -74,6 +74,7 @@ import com.novacut.editor.R
 import com.novacut.editor.engine.Android15MediaPolicy
 import com.novacut.editor.engine.VideoEngine
 import com.novacut.editor.model.AspectRatio
+import com.novacut.editor.model.Caption
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.ImageOverlay
 import com.novacut.editor.model.TextAlignment
@@ -179,6 +180,7 @@ fun PreviewPanel(
     nextTimelineClip: Clip? = null,
     imageOverlays: List<ImageOverlay> = emptyList(),
     textOverlays: List<TextOverlay> = emptyList(),
+    captions: List<Caption> = emptyList(),
     onOpenMediaManager: () -> Unit = {},
     jumpToContentMs: Long? = null,
     onJumpToContent: (Long) -> Unit = {},
@@ -399,6 +401,12 @@ fun PreviewPanel(
                                     frameHeight = frameHeight,
                                 )
                             }
+                            CaptionPreviewOverlay(
+                                captions = captions,
+                                currentTimeMs = playheadMs,
+                                frameWidth = frameWidth,
+                                frameHeight = frameHeight,
+                            )
 
                             if (showCompositionGuides && totalDurationMs > 0 && !showGapState) {
                                 CompositionGuidesOverlay()

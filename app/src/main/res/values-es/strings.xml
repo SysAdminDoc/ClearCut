@@ -93,7 +93,6 @@
     <string name="color_plan_sdr_mixed_with_hdr">Mantener HDR requiere que todo en la pista de video sea HDR, sin huecos, fotos ni clips SDR. Quítelos o desactive Mantener HDR para adaptar los clips HDR a SDR.</string>
     <string name="color_plan_stacked_hdr">Mantener HDR funciona con una sola pista de video. Las pistas de video apiladas con clips HDR no se pueden combinar en HDR, así que desactive Mantener HDR o pase todo a una sola pista.</string>
     <string name="color_plan_codec_cannot_carry_hdr">H.264 no admite HDR. Elija HEVC, AV1 o VP9, o desactive Mantener HDR.</string>
-    <string name="color_plan_subtitle_burn_in_is_sdr">Grabar los subtítulos en el video lo vuelve a codificar sin HDR. Desactive la grabación y exporte los subtítulos como archivo, o desactive Mantener HDR.</string>
     <string name="color_plan_device_cannot_process_hdr">El controlador gráfico de este teléfono no puede procesar video HDR, así que no se puede mantener HDR. Los clips HDR se exportan en SDR.</string>
     <string name="color_plan_overlays_need_sdr">El texto delineado, las imágenes animadas y las superposiciones de fotos o la marca de agua sin mapa de ganancia Ultra HDR no pueden quedarse en HDR. Quítelos o desactive Mantener HDR.</string>
     <string name="export_history_color">Color: %1$s</string>
@@ -240,6 +239,8 @@
     <string name="export_audio_button">Exportar audio</string>
     <string name="export_stems_button">Exportar tallos</string>
     <string name="export_video_cd">Exportar vídeo</string>
+    <string name="export_captions_in_picture">Subtítulos en la imagen</string>
+    <string name="export_captions_in_picture_description">Dibuja tus subtítulos en el video con el estilo que muestra la vista previa. Desactívalo para dejar la imagen limpia.</string>
     <string name="export_subtitles">Exportar subtítulos</string>
     <string name="export_subtitles_description">Guarde los subtítulos junto con la exportación principal en el formato elegido.</string>
     <string name="export_stems">Exportar temas de audio</string>
@@ -3412,15 +3413,12 @@
     <string name="export_failure_audio_encode_fix">Revisa los clips de audio por si tienen formatos no compatibles, o exporta solo el vídeo.</string>
     <string name="export_failure_mixed_render">Falló el paso de renderizado combinado.</string>
     <string name="export_failure_mixed_render_fix">Quita el último efecto o transición que añadiste e inténtalo de nuevo.</string>
-    <string name="export_failure_subtitle_burn">No se pudieron incrustar los subtítulos en el vídeo.</string>
-    <string name="export_failure_subtitle_burn_fix">Exporta sin subtítulos incrustados y usa un archivo de subtítulos aparte, o simplifica el estilo de los subtítulos.</string>
     <string name="export_failure_stage_refused">Una etapa del renderizado se negó a continuar.</string>
     <string name="export_failure_stage_refused_fix">Abre los detalles del clip indicado arriba y deshaz la edición que no se pudo renderizar.</string>
     <string name="export_failure_gpu_degraded">No se pudo renderizar fielmente un efecto de GPU, así que se detuvo la exportación.</string>
     <string name="export_failure_gpu_degraded_fix">Quita o simplifica el efecto indicado y vuelve a exportar. Los detalles muestran el efecto afectado y el número de sustituciones.</string>
     <string name="export_failure_graphics">Los gráficos de este dispositivo no pueden renderizar fotos, así que se detuvo la exportación. Tus archivos están bien.</string>
     <string name="export_failure_graphics_fix">Quita las fotos de la línea de tiempo y vuelve a exportar, o exporta este proyecto en un teléfono más nuevo. Los videos se exportan con normalidad aquí.</string>
-    <string name="export_burn_in_codec_note">Los subtítulos se grabaron con el codificador %1$s, así que este archivo es %1$s en lugar de %2$s.</string>
     <string name="vm_preview_graphics_unsupported_toast">Los gráficos de este dispositivo no pueden mostrar fotos en la vista previa. La foto está bien y los videos se siguen reproduciendo.</string>
     <string name="editor_photo_graphics_notice_toast">Aviso: los gráficos de este dispositivo no pueden renderizar fotos, así que no se verán ni se exportarán aquí. Los videos funcionan con normalidad.</string>
     <string name="export_failure_unknown_fix">Inténtalo de nuevo y, si se repite, usa «Copiar informe» en la tarjeta de error de exportación.</string>

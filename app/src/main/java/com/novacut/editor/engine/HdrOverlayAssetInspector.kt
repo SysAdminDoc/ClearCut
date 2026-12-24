@@ -2,6 +2,7 @@ package com.novacut.editor.engine
 
 import android.content.Context
 import androidx.media3.common.util.UnstableApi
+import com.novacut.editor.model.Caption
 import com.novacut.editor.model.ImageOverlay
 import com.novacut.editor.model.TextOverlay
 import com.novacut.editor.model.Watermark
@@ -18,6 +19,8 @@ internal object HdrOverlayAssetInspector {
         textOverlays: List<TextOverlay>,
         imageOverlays: List<ImageOverlay>,
         watermark: Watermark?,
+        /** Captions drawn into the picture, on the timeline clock. Each lane is one text sampler. */
+        captions: List<Caption> = emptyList(),
     ): HdrOverlaySummary {
         val animated = imageOverlays.filter {
             ExportAnimatedImageOverlay.isAnimatedSource(context, it.sourceUri)
@@ -31,7 +34,7 @@ internal object HdrOverlayAssetInspector {
         } == true
 
         return HdrOverlaySummary(
-            textOverlayCount = textOverlays.size,
+            textOverlayCount = textOverlays.size + captionLanes(captions).size,
             strokedTextOverlayCount = textOverlays.count { it.strokeWidth > 0f },
             imageOverlayCount = still.size,
             gainMappedImageOverlayCount = gainMappedStill.size,
@@ -40,6 +43,7 @@ internal object HdrOverlayAssetInspector {
             watermarkHasGainMap = watermarkHasGainMap,
             maxConcurrentHdrSamplerCount = maxConcurrentHdrSamplerCount(
                 textOverlays = textOverlays,
+                captions = captions,
                 gainMappedImages = gainMappedStill,
                 watermarkHasGainMap = watermarkHasGainMap,
             ),
@@ -48,12 +52,14 @@ internal object HdrOverlayAssetInspector {
 
     private fun maxConcurrentHdrSamplerCount(
         textOverlays: List<TextOverlay>,
+        captions: List<Caption>,
         gainMappedImages: List<ImageOverlay>,
         watermarkHasGainMap: Boolean,
     ): Int? {
-        if (textOverlays.isEmpty() && gainMappedImages.isEmpty() && !watermarkHasGainMap) return null
+        if (textOverlays.isEmpty() && captions.isEmpty() && gainMappedImages.isEmpty() && !watermarkHasGainMap) return null
         val events = buildList {
             textOverlays.forEach { add(it.startTimeMs to 1); add(it.endTimeMs to -1) }
+            captions.forEach { add(it.startTimeMs to 1); add(it.endTimeMs to -1) }
             gainMappedImages.forEach { add(it.startTimeMs to 2); add(it.endTimeMs to -2) }
         }.groupingBy { it.first }.fold(0) { sum, event -> sum + event.second }
         var current = if (watermarkHasGainMap) 2 else 0

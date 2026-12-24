@@ -3,8 +3,6 @@ package com.novacut.editor.engine
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.novacut.editor.model.Caption
-import com.novacut.editor.model.SubtitleFormat
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -41,22 +39,6 @@ class FFmpegIntermediateEncodeInstrumentationTest {
     @After
     fun tearDown() {
         workDir.deleteRecursively()
-    }
-
-    @Test
-    fun burnedInCaptionsKeepTheVideo() = runBlocking {
-        val ass = File(workDir, "captions.ass")
-        assertTrue(
-            SubtitleExporter.export(
-                listOf(Caption(text = "Burned in", startTimeMs = 500L, endTimeMs = 4_000L)),
-                SubtitleFormat.ASS,
-                ass,
-            )
-        )
-        val output = File(workDir, "burned.mp4")
-
-        assertTrue(ffmpeg.burnSubtitles(source, ass, output))
-        assertPlayable(output, expectedDurationMs = 30_000L)
     }
 
     @Test

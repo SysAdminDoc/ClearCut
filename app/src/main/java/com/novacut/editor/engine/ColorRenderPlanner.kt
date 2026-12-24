@@ -119,8 +119,6 @@ enum class ColorPlanIssue(val blocking: Boolean) {
     /** The graphics driver can't sample HDR frames, so nothing can stay HDR on this device. */
     DEVICE_CANNOT_PROCESS_HDR(true),
 
-    /** Caption burn-in re-encodes the finished file with FFmpeg's H.264 or MPEG-4 encoder, which drops HDR. */
-    SUBTITLE_BURN_IN_IS_SDR(true),
 }
 
 data class ColorRenderPlan(
@@ -156,7 +154,6 @@ val ColorPlanIssue.messageRes: Int
         ColorPlanIssue.CODEC_CANNOT_CARRY_HDR -> R.string.color_plan_codec_cannot_carry_hdr
         ColorPlanIssue.OVERLAYS_NEED_SDR -> R.string.color_plan_overlays_need_sdr
         ColorPlanIssue.DEVICE_CANNOT_PROCESS_HDR -> R.string.color_plan_device_cannot_process_hdr
-        ColorPlanIssue.SUBTITLE_BURN_IN_IS_SDR -> R.string.color_plan_subtitle_burn_in_is_sdr
     }
 
 /**
@@ -249,7 +246,7 @@ object ColorRenderPlanner {
             overlayEndsMs.map { (it - range.startMs).coerceIn(0L, range.durationMs) }
         }
         val composition = CompositionPlanBuilder.build(tracks = tracks, additionalDurationsMs = overlayEndsMs)
-        val plan = plan(
+        return plan(
             policy = config.colorPolicy,
             visualTracks = composition.visualTracks,
             totalDurationMs = composition.durationMs,
@@ -257,12 +254,6 @@ object ColorRenderPlanner {
             overlays = overlays,
             device = device,
         )
-        val burnsCaptions = config.burnSubtitles && tracks.any { track -> track.clips.any { it.captions.isNotEmpty() } }
-        return if (burnsCaptions && plan.hdrMode == ColorHdrMode.KEEP_HDR && plan.expected.isHdr) {
-            plan.copy(issues = plan.issues + ColorPlanIssue.SUBTITLE_BURN_IN_IS_SDR)
-        } else {
-            plan
-        }
     }
 
     /**

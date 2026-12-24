@@ -16,7 +16,6 @@ object NativeProcessingPolicy {
     const val MAX_VIDEO_INPUT_BYTES = 4L * 1024 * 1024 * 1024 // 4 GB
     const val MAX_AUDIO_INPUT_BYTES = 512L * 1024 * 1024      // 512 MB
     const val MAX_IMAGE_INPUT_BYTES = 50L * 1024 * 1024        // 50 MB
-    const val MAX_SUBTITLE_INPUT_BYTES = 10L * 1024 * 1024     // 10 MB
 
     const val TIMEOUT_EXTRACT_AUDIO_MS = 120_000L
     const val TIMEOUT_BURN_SUBTITLES_MS = 600_000L
@@ -51,9 +50,6 @@ object NativeProcessingPolicy {
     )
     private val SUPPORTED_AUDIO_EXTENSIONS = setOf(
         "mp3", "m4a", "wav", "ogg", "flac", "aac", "opus", "pcm"
-    )
-    private val SUPPORTED_SUBTITLE_EXTENSIONS = setOf(
-        "srt", "ssa", "ass", "vtt"
     )
 
     private val DISABLED_FORMAT_LABELS = mapOf(
@@ -172,23 +168,6 @@ object NativeProcessingPolicy {
         }
         val ext = normalizeExtension(file.extension)
         if (ext.isNotEmpty() && ext !in SUPPORTED_AUDIO_EXTENSIONS) {
-            return PolicyViolation.UnsupportedFormat(null, ext, operation)
-        }
-        return null
-    }
-
-    fun validateSubtitleFile(
-        file: File,
-        operation: String,
-        maxBytes: Long = MAX_SUBTITLE_INPUT_BYTES
-    ): PolicyViolation? {
-        if (!file.isFile) return null
-        val size = file.length()
-        if (size > maxBytes) {
-            return PolicyViolation.Oversized(size, maxBytes, operation)
-        }
-        val ext = normalizeExtension(file.extension)
-        if (ext.isNotEmpty() && ext !in SUPPORTED_SUBTITLE_EXTENSIONS) {
             return PolicyViolation.UnsupportedFormat(null, ext, operation)
         }
         return null

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.FileUpload
@@ -87,6 +88,7 @@ import com.novacut.editor.engine.ExportState
 import com.novacut.editor.engine.ExportStoragePolicy
 import com.novacut.editor.engine.HdrDeviceSupport
 import com.novacut.editor.engine.HdrOverlayAssetInspector
+import com.novacut.editor.engine.captionsOnTimeline
 import com.novacut.editor.engine.HdrOverlayPolicy
 import com.novacut.editor.engine.HdrOverlaySummary
 import com.novacut.editor.engine.CodecInstanceBudget
@@ -337,6 +339,8 @@ fun ExportSheet(
         effectiveConfig.watermark,
         hasTextOverlays,
         hasImageOverlays,
+        effectiveConfig.burnSubtitles,
+        tracks,
     ) {
         // Keep compatibility with callers that only provide the old boolean
         // summary. The editor passes the model lists below, which lets the
@@ -353,6 +357,7 @@ fun ExportSheet(
                 textOverlays = textOverlays,
                 imageOverlays = imageOverlays,
                 watermark = effectiveConfig.watermark,
+                captions = if (effectiveConfig.burnSubtitles) captionsOnTimeline(tracks) else emptyList(),
             )
         }
     }
@@ -921,6 +926,18 @@ fun ExportSheet(
             )
 
             HorizontalDivider(color = semanticColors.cardStroke.copy(alpha = 0.6f))
+
+            if (tracks.any { t -> t.clips.any { it.captions.isNotEmpty() } }) {
+                ExportToggleRow(
+                    icon = Icons.Default.Subtitles,
+                    title = stringResource(R.string.export_captions_in_picture),
+                    description = stringResource(R.string.export_captions_in_picture_description),
+                    checked = config.burnSubtitles,
+                    onCheckedChange = { onConfigChanged(config.copy(burnSubtitles = it)) },
+                    accent = ClearCutAccents.Blue
+                )
+                HorizontalDivider(color = semanticColors.cardStroke.copy(alpha = 0.6f))
+            }
 
             ExportToggleRow(
                 icon = Icons.Default.ClosedCaption,

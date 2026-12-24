@@ -63,7 +63,8 @@ Video exports are MP4. Turn on **Transparent Background** to get a WebM file wit
 - **GIF**: 10, 15 or 20 fps, at a width of 320, 480 or 640 pixels.
 - **Frame capture**: the frame at the playhead as PNG, or JPEG for a smaller file.
 - **Contact sheet**: a grid of frames from the timeline, 2 to 6 columns wide.
-- **Subtitles**: SRT, WebVTT or ASS beside the video, or burned into the picture.
+- **Subtitles**: SRT, WebVTT or ASS beside the video.
+- **Captions in the picture**: captions you write or import in the Captions panel are drawn into the video during the export, in the style, size and place the preview shows. Turn off `Captions in the Picture` to leave the picture clean. They're part of the main encode, so they keep the codec you picked and stay HDR with Keep HDR on.
 - **Chapters**: your timeline markers written into the file as chapters, named after each marker's label.
 - **Watermark**: an image in one of the four corners or the center, with its own opacity and a size from 5% to 50% of the frame.
 - **Scrub source metadata**: removes the source's timestamps, orientation, location and stream tags from the file.
@@ -82,7 +83,7 @@ Under the trim fields on the timeline, **Previous sync frame** and **Next sync f
 
 ## HDR
 
-Each project has its own color setting. An SDR project tone-maps HDR clips. **Keep HDR** delivers HLG or PQ to match the footage, with HEVC, AV1 or VP9 on an encoder that reports HDR editing support. Anything that can't stay HDR stops the export before it starts, instead of falling back quietly. That covers SDR clips or gaps on the video track, stacked HDR tracks, H.264, overlays that only render in SDR, burned-in captions and a graphics driver that can't sample HDR.
+Each project has its own color setting. An SDR project tone-maps HDR clips. **Keep HDR** delivers HLG or PQ to match the footage, with HEVC, AV1 or VP9 on an encoder that reports HDR editing support. Anything that can't stay HDR stops the export before it starts, instead of falling back quietly. That covers SDR clips or gaps on the video track, stacked HDR tracks, H.264, overlays that only render in SDR and a graphics driver that can't sample HDR.
 
 ## Before the export starts
 

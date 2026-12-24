@@ -47,7 +47,7 @@ object ExportResumePolicy {
         ) {
             return Decision(false, Reason.SPECIAL_EXPORT)
         }
-        if (config.subtitleFormat != null || config.burnSubtitles || config.watermark != null ||
+        if (config.subtitleFormat != null || config.drawsCaptions(tracks) || config.watermark != null ||
             config.timelineRange != null || config.chapters.isNotEmpty()
         ) {
             return Decision(false, Reason.SPECIAL_EXPORT)

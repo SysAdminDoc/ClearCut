@@ -29,7 +29,8 @@ data class ExportConfig(
     val includeChapterMarkers: Boolean = false,
     val chapters: List<ChapterMarker> = emptyList(),
     val subtitleFormat: SubtitleFormat? = null,
-    val burnSubtitles: Boolean = false,
+    /** Draw Captions-panel captions into the picture during the main encode. */
+    val burnSubtitles: Boolean = true,
     val transparentBackground: Boolean = false,
     val exportAsGif: Boolean = false,
     val gifFrameRate: Int = 15,

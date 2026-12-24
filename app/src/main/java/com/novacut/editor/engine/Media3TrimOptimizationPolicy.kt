@@ -128,7 +128,7 @@ object Media3TrimOptimizationPolicy {
         if (config.exportAudioOnly || config.exportStemsOnly || config.exportAsGif ||
             config.captureFrameOnly || config.exportAsContactSheet ||
             config.transparentBackground || config.timelineRange != null ||
-            config.subtitleFormat != null || config.burnSubtitles ||
+            config.subtitleFormat != null ||
             config.watermark != null || config.chapters.isNotEmpty() ||
             config.includeChapterMarkers || config.colorPolicy.keepsHdr ||
             config.forceConstantFrameRate

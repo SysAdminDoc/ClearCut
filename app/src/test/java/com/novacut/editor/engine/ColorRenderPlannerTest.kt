@@ -172,28 +172,15 @@ class ColorRenderPlannerTest {
     }
 
     @Test
-    fun burningCaptionsIntoAKeptHdrExportBlocksIt() {
+    fun captionsDrawnIntoAKeptHdrExportKeepIt() {
         val hlg = clip("a", 0L, transfer = "HLG")
         val captioned = hlg.copy(captions = listOf(Caption(text = "Hi", startTimeMs = 0L, endTimeMs = 500L)))
-        val burn = ExportConfig(codec = VideoCodec.HEVC, colorPolicy = keep, burnSubtitles = true)
+        val drawn = ExportConfig(codec = VideoCodec.HEVC, colorPolicy = keep, burnSubtitles = true)
 
-        val blocked = ColorRenderPlanner.planExport(burn, listOf(track(captioned)))
-        val noCaptions = ColorRenderPlanner.planExport(burn, listOf(track(hlg)))
-        val sidecarOnly = ColorRenderPlanner.planExport(burn.copy(burnSubtitles = false), listOf(track(captioned)))
-        val sdrPolicy = ColorRenderPlanner.planExport(
-            burn.copy(colorPolicy = ProjectColorPolicy.DEFAULT),
-            listOf(track(captioned)),
-        )
-        val sdrSource = ColorRenderPlanner.planExport(
-            burn,
-            listOf(track(clip("b", 0L, transfer = null).copy(captions = captioned.captions))),
-        )
+        val plan = ColorRenderPlanner.planExport(drawn, listOf(track(captioned)))
 
-        assertEquals(listOf(ColorPlanIssue.SUBTITLE_BURN_IN_IS_SDR), blocked.blockers)
-        assertFalse(noCaptions.isBlocked)
-        assertFalse(sidecarOnly.isBlocked)
-        assertFalse(sdrPolicy.isBlocked)
-        assertFalse(sdrSource.isBlocked)
+        assertFalse(plan.isBlocked)
+        assertEquals(ColorHdrMode.KEEP_HDR, plan.hdrMode)
     }
 
     @Test

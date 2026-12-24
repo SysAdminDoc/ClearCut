@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.novacut.editor.R
-import com.novacut.editor.model.Caption
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.ClipLabel
 import com.novacut.editor.model.KeyframeProperty
@@ -66,7 +65,6 @@ fun BoxScope.EditorOverlayHost(
     state: EditorState,
     viewModel: EditorViewModel,
     selectedClip: Clip?,
-    allCaptions: List<Caption>,
     playheadMs: Long,
     scopeFrame: Bitmap?,
     showClipLabelPicker: Boolean,
@@ -118,14 +116,6 @@ fun BoxScope.EditorOverlayHost(
             .align(Alignment.TopEnd)
             .padding(top = autoSaveTopPadding, end = 8.dp)
     )
-
-    if (allCaptions.isNotEmpty()) {
-        CaptionPreviewOverlay(
-            captions = allCaptions,
-            currentTimeMs = playheadMs,
-            modifier = Modifier.align(Alignment.Center)
-        )
-    }
 
     if (state.panels.isOpen(PanelId.KEYFRAME_EDITOR) && state.selectedClipId != null) {
         val clip = selectedClip
