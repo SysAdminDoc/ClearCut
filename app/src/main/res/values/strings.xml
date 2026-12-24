@@ -154,6 +154,52 @@
     <string name="compound_breadcrumb_fallback_format">Group %1$d</string>
     <string name="compound_breadcrumb_exit_cd">Exit compound clip</string>
 
+    <!-- Installed packs control center -->
+    <string name="settings_installed_packs_section_title">Installed packs</string>
+    <string name="settings_installed_packs_section_description">Templates, effects, caption styles, LUTs, fonts and stabilization profiles you\'ve added, all in one list.</string>
+    <string name="settings_installed_packs_open_label">Manage installed packs</string>
+    <string name="settings_installed_packs_open_description">See where each pack came from and what it needs, then remove it or bring back an earlier copy.</string>
+    <string name="settings_installed_packs_open_action">Open</string>
+    <string name="installed_packs_title">Installed packs</string>
+    <plurals name="installed_packs_active_count">
+        <item quantity="one">%1$d pack in use. Packs hold data only and never run code.</item>
+        <item quantity="other">%1$d packs in use. Packs hold data only and never run code.</item>
+        <item quantity="many">%1$d packs in use. Packs hold data only and never run code.</item>
+    </plurals>
+    <string name="installed_packs_loading">Reading installed packs…</string>
+    <string name="installed_packs_group_empty">Nothing installed yet.</string>
+    <string name="installed_packs_type_template">Templates</string>
+    <string name="installed_packs_type_effect">Saved effects</string>
+    <string name="installed_packs_type_style">Caption style packs</string>
+    <string name="installed_packs_type_lut">LUTs</string>
+    <string name="installed_packs_type_font">Fonts</string>
+    <string name="installed_packs_type_stabilization">Stabilization profiles</string>
+    <string name="installed_packs_state_active">In use</string>
+    <string name="installed_packs_state_removed">Removed</string>
+    <string name="installed_packs_version_label">Version</string>
+    <string name="installed_packs_origin_label">Origin</string>
+    <string name="installed_packs_hash_label">SHA-256</string>
+    <string name="installed_packs_needs_label">Needs</string>
+    <string name="installed_packs_rollback_label">Last rollback copy</string>
+    <string name="installed_packs_not_recorded">Not recorded</string>
+    <string name="installed_packs_needs_nothing">Nothing beyond the editor itself</string>
+    <string name="installed_packs_needs_more">%1$s and %2$d more</string>
+    <string name="installed_packs_hash_value">%1$s…</string>
+    <string name="installed_packs_rollback_none">None kept</string>
+    <string name="installed_packs_incompatible">This build can\'t use everything this pack needs.</string>
+    <string name="installed_packs_stabilization_note">Only one profile is active at a time. Import another one from the stabilize tool to replace it.</string>
+    <string name="installed_packs_action_remove">Remove</string>
+    <string name="installed_packs_action_restore">Restore</string>
+    <string name="installed_packs_action_restore_previous">Restore previous</string>
+    <string name="installed_packs_undo">Undo</string>
+    <string name="installed_packs_dismiss">Dismiss message</string>
+    <string name="installed_packs_close">Close</string>
+    <string name="installed_packs_removed_message">Removed %1$s.</string>
+    <string name="installed_packs_remove_failed_message">Couldn\'t remove %1$s. It\'s still installed.</string>
+    <string name="installed_packs_restored_message">Restored %1$s.</string>
+    <string name="installed_packs_restored_previous_message">Put back the previous version of %1$s.</string>
+    <string name="installed_packs_restore_failed_message">Couldn\'t restore %1$s. Nothing changed.</string>
+
     <!-- Privacy Dashboard panel (R5.5c UI) -->
     <string name="settings_privacy_section_title">Privacy</string>
     <string name="settings_privacy_section_description">Review what ClearCut keeps on this device and what it never sends anywhere.</string>

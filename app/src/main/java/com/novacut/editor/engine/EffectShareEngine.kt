@@ -45,6 +45,7 @@ class EffectShareEngine @Inject constructor(
     )
 
     private val shareDir = File(context.filesDir, "shared_effects").also { it.mkdirs() }
+    private val rollbackDir = File(shareDir, "rollback")
 
     /**
      * Export a clip's effects + color grade as a shareable .ncfx file.
@@ -423,14 +424,58 @@ class EffectShareEngine @Inject constructor(
     }
 
     /**
-     * Delete a saved effects file.
+     * Delete a saved effects file. A copy goes to `shared_effects/rollback/`
+     * first so [restoreSavedEffects] can undo it; if that copy can't be
+     * written, the file stays where it is.
      */
     fun deleteSavedEffects(file: File): Boolean {
         val canonicalShareDir = runCatching { shareDir.canonicalFile }.getOrNull() ?: return false
         val canonicalFile = runCatching { file.canonicalFile }.getOrNull() ?: return false
-        if (!canonicalFile.toPath().startsWith(canonicalShareDir.toPath())) return false
-        if (canonicalFile.extension != "ncfx") return false
+        if (canonicalFile.parentFile != canonicalShareDir) return false
+        if (canonicalFile.extension != "ncfx" || !canonicalFile.isFile) return false
+        val rollback = File(rollbackDir, canonicalFile.name)
+        try {
+            writeFileAtomically(rollback, requireNonEmpty = true) { tempFile ->
+                canonicalFile.inputStream().use { input ->
+                    tempFile.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Could not keep a rollback copy of saved effects: ${canonicalFile.redacted()}", e)
+            return false
+        }
         return canonicalFile.delete()
+    }
+
+    /** Saved effects files [restoreSavedEffects] can bring back, with the time each was removed. */
+    fun listRemovedSavedEffects(): List<PackRollbackPoint<File>> =
+        rollbackDir.listFiles()
+            ?.filter { it.isFile && it.extension == "ncfx" }
+            ?.map { PackRollbackPoint(it, it.lastModified()) }
+            .orEmpty()
+
+    /**
+     * Put a removed saved effects file back. Refuses unsafe names and never
+     * overwrites a saved file that already has the same name.
+     */
+    fun restoreSavedEffects(fileName: String): Boolean {
+        val safeName = File(fileName).name
+        if (safeName != fileName || !safeName.endsWith(".ncfx") || safeName == ".ncfx") return false
+        val rollback = File(rollbackDir, safeName)
+        val target = File(shareDir, safeName)
+        if (!rollback.isFile || target.exists()) return false
+        return try {
+            writeFileAtomically(target, requireNonEmpty = true) { tempFile ->
+                rollback.inputStream().use { input ->
+                    tempFile.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            rollback.delete()
+            true
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Could not restore saved effects: ${RedactedLog.assetId(safeName)}", e)
+            false
+        }
     }
 
     private fun readLutPayload(rawPath: String): EmbeddedLut? {

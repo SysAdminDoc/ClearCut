@@ -70,3 +70,5 @@ The histogram, waveform and vectorscope read the selected clip's frame at the pl
 - Import `.ncstyle` packs of caption and text styles into the style gallery.
 
 Before ClearCut installs a shared pack, it checks the pack's format version, the app version it needs, the capabilities it asks for and its file hashes. A pack that fails any of those is refused before anything is installed.
+
+To see everything you've installed, open **Settings > Installed packs**. Templates, saved effects, caption style packs, LUTs, fonts and the stabilization profile are listed by type with their version, origin, hash, what they need and whether a rollback copy is kept. **Remove** acts right away and offers **Undo**. A removed pack stays listed with **Restore** while its copy is kept, and a style pack, LUT or font you replaced by importing it again can go back one version with **Restore previous**.

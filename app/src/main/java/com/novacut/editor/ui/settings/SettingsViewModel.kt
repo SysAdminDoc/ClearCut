@@ -9,6 +9,11 @@ import com.novacut.editor.engine.AppearanceMode
 import com.novacut.editor.engine.AssetChoice
 import com.novacut.editor.engine.ConnectivityObserver
 import com.novacut.editor.engine.InstalledBuildAbi
+import com.novacut.editor.engine.InstalledPack
+import com.novacut.editor.engine.InstalledPackAction
+import com.novacut.editor.engine.InstalledPackCenter
+import com.novacut.editor.engine.InstalledPackState
+import com.novacut.editor.engine.InstalledPackType
 import com.novacut.editor.engine.ModelDownloadManager
 import com.novacut.editor.engine.ProxyEngine
 import com.novacut.editor.engine.managedMediaDir
@@ -87,6 +92,17 @@ data class UpdateCheckUiState(
     val updateAvailable: Boolean get() = latestVersion != null && releaseUrl != null
 }
 
+data class InstalledPacksUiState(
+    val packs: List<InstalledPack> = emptyList(),
+    val isLoading: Boolean = false,
+    /** Type and key of the pack an action is running on; other actions wait until it clears. */
+    val busyPack: Pair<InstalledPackType, String>? = null,
+    val message: String? = null,
+    val isError: Boolean = false,
+    /** The pack Undo brings back after a removal, through its manager's rollback copy. */
+    val undoPack: InstalledPack? = null,
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
@@ -98,6 +114,7 @@ class SettingsViewModel @Inject constructor(
     private val updateChecker: UpdateChecker,
     private val proxyEngine: ProxyEngine,
     private val connectivityObserver: ConnectivityObserver,
+    private val installedPackCenter: InstalledPackCenter,
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = repo.settings
@@ -124,6 +141,10 @@ class SettingsViewModel @Inject constructor(
 
     private val _updateCheck = MutableStateFlow(UpdateCheckUiState())
     val updateCheck: StateFlow<UpdateCheckUiState> = _updateCheck.asStateFlow()
+
+    private val _installedPacks = MutableStateFlow(InstalledPacksUiState())
+    /** Every installed data pack, for the Installed packs control center. */
+    val installedPacks: StateFlow<InstalledPacksUiState> = _installedPacks.asStateFlow()
 
     private val _installedBuildAbi = MutableStateFlow<InstalledBuildAbi.Kind>(InstalledBuildAbi.Kind.Unknown)
     /** Which release APK is installed (one ABI, or universal), for the About section. */
@@ -316,6 +337,74 @@ class SettingsViewModel @Inject constructor(
 
     fun dismissProjectStorageFeedback() {
         _projectStorage.update { it.copy(feedbackMessage = null) }
+    }
+
+    fun refreshInstalledPacks() {
+        _installedPacks.update { it.copy(isLoading = true) }
+        viewModelScope.launch {
+            try {
+                val packs = installedPackCenter.list()
+                _installedPacks.update { it.copy(packs = packs) }
+            } finally {
+                _installedPacks.update { it.copy(isLoading = false) }
+            }
+        }
+    }
+
+    /** Remove right away through the owning manager; the message offers Undo from its rollback copy. */
+    fun removeInstalledPack(pack: InstalledPack) = runInstalledPackAction(pack) {
+        if (installedPackCenter.remove(pack)) {
+            _installedPacks.update {
+                it.copy(
+                    message = appContext.getString(R.string.installed_packs_removed_message, pack.name),
+                    isError = false,
+                    undoPack = pack.takeIf { InstalledPackAction.RESTORE in InstalledPackCenter.supportedActions(pack.type) },
+                )
+            }
+        } else {
+            _installedPacks.update {
+                it.copy(
+                    message = appContext.getString(R.string.installed_packs_remove_failed_message, pack.name),
+                    isError = true,
+                )
+            }
+        }
+    }
+
+    fun restoreInstalledPack(pack: InstalledPack) = runInstalledPackAction(pack) {
+        val restored = installedPackCenter.restore(pack)
+        val messageRes = when {
+            !restored -> R.string.installed_packs_restore_failed_message
+            pack.state == InstalledPackState.ACTIVE -> R.string.installed_packs_restored_previous_message
+            else -> R.string.installed_packs_restored_message
+        }
+        _installedPacks.update {
+            it.copy(message = appContext.getString(messageRes, pack.name), isError = !restored)
+        }
+    }
+
+    fun undoInstalledPackRemoval() {
+        val pack = _installedPacks.value.undoPack ?: return
+        restoreInstalledPack(pack.copy(state = InstalledPackState.REMOVED))
+    }
+
+    fun dismissInstalledPackMessage() {
+        _installedPacks.update { it.copy(message = null, isError = false, undoPack = null) }
+    }
+
+    private fun runInstalledPackAction(pack: InstalledPack, action: suspend () -> Unit) {
+        if (_installedPacks.value.busyPack != null) return
+        _installedPacks.update {
+            it.copy(busyPack = pack.type to pack.key, message = null, isError = false, undoPack = null)
+        }
+        viewModelScope.launch {
+            try {
+                action()
+            } finally {
+                val packs = withContext(NonCancellable) { installedPackCenter.list() }
+                _installedPacks.update { it.copy(packs = packs, busyPack = null) }
+            }
+        }
     }
 
     fun setIncludeDiagnosticRawErrorText(v: Boolean) =

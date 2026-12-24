@@ -68,6 +68,9 @@ object ClearCutTestTags {
     const val SETTINGS_LICENSES_OPEN = "settings.licenses.open"
     const val SETTINGS_LICENSES_DIALOG = "settings.licenses.dialog"
     const val SETTINGS_LICENSES_CLOSE = "settings.licenses.close"
+    const val SETTINGS_INSTALLED_PACKS_OPEN = "settings.installedPacks.open"
+    const val SETTINGS_INSTALLED_PACKS_DIALOG = "settings.installedPacks.dialog"
+    const val SETTINGS_INSTALLED_PACKS_CLOSE = "settings.installedPacks.close"
 
     const val TUTORIAL_SCREEN = "tutorial.screen"
     const val TUTORIAL_SKIP = "tutorial.skip"

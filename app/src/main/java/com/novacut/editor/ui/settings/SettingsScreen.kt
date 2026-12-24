@@ -145,6 +145,8 @@ fun SettingsScreen(
     var pendingAiModelRemoval by remember { mutableStateOf<SettingsAiModelRemovalTarget?>(null) }
     var showPrivacyDashboard by remember { mutableStateOf(false) }
     var showOpenSourceLicenses by remember { mutableStateOf(false) }
+    var showInstalledPacks by remember { mutableStateOf(false) }
+    val installedPacks by viewModel.installedPacks.collectAsStateWithLifecycle()
     var notificationStatusRefreshKey by remember { mutableIntStateOf(0) }
 
     val projectStorage by viewModel.projectStorage.collectAsStateWithLifecycle()
@@ -712,6 +714,25 @@ fun SettingsScreen(
             )
         }
 
+        // Installed packs: one list of every data pack the owning managers hold.
+        SettingsSection(
+            title = stringResource(R.string.settings_installed_packs_section_title),
+            description = stringResource(R.string.settings_installed_packs_section_description)
+        ) {
+            SettingsActionRow(
+                icon = Icons.Default.Inventory2,
+                accent = ClearCutAccents.Lavender,
+                label = stringResource(R.string.settings_installed_packs_open_label),
+                description = stringResource(R.string.settings_installed_packs_open_description),
+                actionLabel = stringResource(R.string.settings_installed_packs_open_action),
+                onClick = {
+                    showInstalledPacks = true
+                    viewModel.refreshInstalledPacks()
+                },
+                modifier = Modifier.testTag(ClearCutTestTags.SETTINGS_INSTALLED_PACKS_OPEN)
+            )
+        }
+
         // Privacy (R5.5c UI) — opens the PrivacyDashboardPanel in a dialog.
         // Engine helpers (groupForDisplay / controlSummary) are pure so the
         // panel re-renders without any view-model state today.
@@ -927,6 +948,51 @@ fun SettingsScreen(
                                 text = stringResource(R.string.settings_privacy_close),
                                 onClick = { showPrivacyDashboard = false },
                                 modifier = Modifier.testTag(ClearCutTestTags.SETTINGS_PRIVACY_CLOSE)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showInstalledPacks) {
+            val closeInstalledPacks = {
+                showInstalledPacks = false
+                viewModel.dismissInstalledPackMessage()
+            }
+            androidx.compose.ui.window.Dialog(onDismissRequest = closeInstalledPacks) {
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.xxl),
+                    color = LocalClearCutColors.current.panelHighest,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 480.dp, max = 640.dp)
+                        .testTag(ClearCutTestTags.SETTINGS_INSTALLED_PACKS_DIALOG)
+                ) {
+                    Column {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            InstalledPacksPanel(
+                                state = installedPacks,
+                                onRemove = viewModel::removeInstalledPack,
+                                onRestore = viewModel::restoreInstalledPack,
+                                onUndo = viewModel::undoInstalledPackRemoval,
+                                onDismissMessage = viewModel::dismissInstalledPackMessage,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            ClearCutSecondaryButton(
+                                text = stringResource(R.string.installed_packs_close),
+                                onClick = closeInstalledPacks,
+                                modifier = Modifier.testTag(ClearCutTestTags.SETTINGS_INSTALLED_PACKS_CLOSE)
                             )
                         }
                     }

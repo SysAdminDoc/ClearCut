@@ -90,6 +90,27 @@ class LutRegistry @Inject constructor(
     fun canRollback(fileName: String): Boolean =
         rollbackFileForName(fileName)?.isFile == true
 
+    /** Every rollback copy [rollbackLut] could restore, with the time it was saved. */
+    fun listRollbackPoints(): List<PackRollbackPoint<ImportedLut>> {
+        return rollbackDir.listFiles()
+            ?.filter { it.isFile && it.extension.lowercase() in ALLOWED_EXTENSIONS }
+            ?.mapNotNull { rollback ->
+                val target = fileForName(rollback.name) ?: return@mapNotNull null
+                val lut = parse(rollback) ?: return@mapNotNull null
+                PackRollbackPoint(
+                    entry = ImportedLut(
+                        fileName = target.name,
+                        file = target,
+                        size = lut.size,
+                        contentHash = runCatching { DeclarativePackContract.sha256File(rollback) }.getOrDefault(""),
+                        canRollback = true,
+                    ),
+                    savedAtEpochMs = rollback.lastModified(),
+                )
+            }
+            .orEmpty()
+    }
+
     fun rollbackLut(fileName: String): Boolean {
         val target = fileForName(fileName) ?: return false
         val rollback = rollbackFileForName(fileName) ?: return false

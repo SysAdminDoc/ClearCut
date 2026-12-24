@@ -106,6 +106,27 @@ class FontRegistry @Inject constructor(
     fun canRollback(fileName: String): Boolean =
         rollbackFileForName(fileName)?.isFile == true
 
+    /** Every rollback copy [rollbackFont] could restore, with the time it was saved. */
+    fun listRollbackPoints(): List<PackRollbackPoint<ImportedFont>> {
+        return rollbackDir.listFiles()
+            ?.filter { it.isFile && it.extension.lowercase() in ALLOWED_FONT_EXTENSIONS }
+            ?.mapNotNull { rollback ->
+                val target = fileForName(rollback.name) ?: return@mapNotNull null
+                loadTypeface(rollback) ?: return@mapNotNull null
+                PackRollbackPoint(
+                    entry = ImportedFont(
+                        fileName = target.name,
+                        displayName = target.nameWithoutExtension.replace(Regex("[_-]"), " "),
+                        file = target,
+                        contentHash = runCatching { DeclarativePackContract.sha256File(rollback) }.getOrDefault(""),
+                        canRollback = true,
+                    ),
+                    savedAtEpochMs = rollback.lastModified(),
+                )
+            }
+            .orEmpty()
+    }
+
     fun rollbackFont(fileName: String): Boolean {
         val targetFile = fileForName(fileName) ?: return false
         val rollbackFile = rollbackFileForName(fileName) ?: return false

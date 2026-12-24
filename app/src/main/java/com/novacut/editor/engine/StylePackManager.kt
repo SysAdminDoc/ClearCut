@@ -191,6 +191,29 @@ class StylePackManager @Inject constructor(
     fun canRollback(packId: String): Boolean =
         rollbackFileForId(packId)?.isFile == true
 
+    /**
+     * Every rollback copy [rollbackPack] could restore, with the time it was
+     * saved. A copy that no longer passes the pack contract is left out, since
+     * [rollbackPack] would refuse it too.
+     */
+    fun listRollbackPoints(): List<PackRollbackPoint<StylePack>> {
+        val dir = rollbackDir
+        return dir.listFiles { f -> f.isFile && f.extension == "json" }
+            ?.mapNotNull { file ->
+                try {
+                    val root = JSONObject(file.readText(Charsets.UTF_8))
+                    val envelope = DeclarativePackContract.inspect(root, DeclarativePackKind.STYLE)
+                    val pack = if (envelope.issue == DeclarativePackIssue.NONE) parsePack(root) else null
+                    pack?.takeIf { rollbackFileForId(it.id)?.name == file.name }
+                        ?.let { PackRollbackPoint(it, file.lastModified()) }
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "Skipping unreadable style pack rollback: ${file.redacted()}", e)
+                    null
+                }
+            }
+            .orEmpty()
+    }
+
     /** Restore the most recent replaced or removed version of a pack. */
     fun rollbackPack(packId: String): Boolean {
         val targetFile = packFileForId(packId) ?: return false

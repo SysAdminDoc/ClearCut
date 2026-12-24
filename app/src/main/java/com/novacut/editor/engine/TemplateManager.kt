@@ -183,6 +183,19 @@ class TemplateManager @Inject constructor(
         return trashFile.renameTo(templateFile)
     }
 
+    /** Trashed templates [restoreTemplate] can still bring back, with the time each was trashed. */
+    fun listTrashedTemplates(): List<PackRollbackPoint<UserTemplate>> {
+        val trashDir = File(templateDir, "trash")
+        if (!trashDir.isDirectory) return emptyList()
+        return trashDir.listFiles { file -> file.isFile && file.extension == "json" }
+            ?.mapNotNull { file ->
+                loadTemplate(file)
+                    ?.takeIf { trashFileForId(it.id)?.name == file.name }
+                    ?.let { PackRollbackPoint(it, file.lastModified()) }
+            }
+            .orEmpty()
+    }
+
     private fun trashFileForId(id: String): File? {
         val templateFile = templateFileForId(id) ?: return null
         return File(File(templateDir, "trash"), templateFile.name)
