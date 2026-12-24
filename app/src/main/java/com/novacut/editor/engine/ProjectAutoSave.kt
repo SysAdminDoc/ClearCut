@@ -378,7 +378,12 @@ class ProjectAutoSave @Inject constructor(
         }
     }
 
-    suspend fun copyAutoSave(fromProjectId: String, toProjectId: String): Boolean {
+    /**
+     * Copies a project's autosave under [toProjectId]. [toProjectName] renames the copy's
+     * document too: the editor and every export take the name from the document, so a
+     * duplicate that kept the old one opened under it and wrote its exports over the original's.
+     */
+    suspend fun copyAutoSave(fromProjectId: String, toProjectId: String, toProjectName: String? = null): Boolean {
         return try {
             // Hold the mutex for the entire exists-check → read → mutate → write sequence.
             // Checking exists() outside the lock created a window where a concurrent
@@ -401,6 +406,7 @@ class ProjectAutoSave @Inject constructor(
                 }
                 val copiedProject = document.project.copy(
                     id = toProjectId,
+                    name = toProjectName ?: document.project.name,
                     createdAt = System.currentTimeMillis(),
                     updatedAt = System.currentTimeMillis(),
                 )

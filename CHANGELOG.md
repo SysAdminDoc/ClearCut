@@ -24,6 +24,7 @@
 - Smart Reframe can now reframe the whole timeline in one pass. The panel shows which clip it's on and has a Cancel button, one undo puts everything back, and the result says how many clips had no face to follow and were cropped around the busiest part of the shot.
 - Smart Reframe no longer says the face model didn't download when the model is there and the shot just has no face in it.
 - Making a new project from shared media no longer deletes a file another project still uses. When an item that was already in ClearCut's media library failed to open, the import used to delete it along with its copy.
+- A duplicated project now opens under its "(Copy)" name. It used to open with the original's name, and exporting a timeline file from it wrote over the original project's export.
 
 ## v3.82.0
 

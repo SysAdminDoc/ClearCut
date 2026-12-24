@@ -766,7 +766,7 @@ class ProjectListViewModel @Inject constructor(
                             newProject,
                             projectDao.getProjectMediaAssetEntities(project.id).map { it.copy(projectId = newId) }
                         )
-                        if (autoSave.copyAutoSave(project.id, newId)) {
+                        if (autoSave.copyAutoSave(project.id, newId, toProjectName = copyName)) {
                             productHealthLedger.record(HealthEvent.PROJECT_CREATED)
                             true
                         } else {
