@@ -2589,6 +2589,8 @@ class VideoEngine @Inject constructor(
         muted: Boolean,
         trackAudioGain: Float,
     ): List<AudioProcessor> = buildList {
+        // First, so every later processor and Media3's mixer only see mono or stereo.
+        add(surroundDownmixProcessor())
         if (muted) {
             add(
                 VolumeAudioProcessor(

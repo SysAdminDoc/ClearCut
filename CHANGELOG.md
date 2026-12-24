@@ -7,6 +7,7 @@
 - Vertical exports no longer fail their own final check. Media3 writes a 9:16 video as a landscape picture with a rotation flag, and the check compared the stored sides with the size you asked for, so a fine 1080x1920 file was thrown out as 1920x1080. It now reads the size the way a player shows it.
 - A failed export reports its error once. The export loop saw the failed state after the error had already been reported and reported it again as a bare Exception, which is what ended up in the copied report.
 - A timeline that starts with a gap exports at the size you picked. Media3 fills the gap with tiny blank frames and sized the encoder from the first one, so the whole export came out 128 pixels wide.
+- Clips with 5.1 surround sound play and export again. ClearCut now folds them to stereo before anything else touches the sound. Media3's own fold-down sent the LFE channel entirely to the right speaker, and a 5.1 clip at the start of a timeline made the export carry 6-channel audio when it promises stereo.
 
 ## v3.82.0
 
