@@ -93,6 +93,7 @@ object ExportRemediation {
         hdrRequested: Boolean,
         streamCopyAttempted: Boolean,
         codecLabel: String = "",
+        stillImageCount: Int = 0,
     ): String = when {
         failedPhase.equals("reverse-render", ignoreCase = true) ->
             "Shorten the reversed clip or turn reverse off for it, then export again."
@@ -111,8 +112,13 @@ object ExportRemediation {
             "Try a lower resolution; this device's encoder rejected the current settings."
         failedPhase.equals("encoder", ignoreCase = true) ->
             "Try a lower resolution or the H.264 codec; this device's encoder rejected the current settings."
-        failedPhase.equals("setup", ignoreCase = true) ||
-            failedPhase.equals("source", ignoreCase = true) ->
+        failedPhase.equals("setup", ignoreCase = true) && stillImageCount > 0 ->
+            "The export stopped before encoding began, while preparing the timeline's photos. " +
+                "Export a short range without photos to find the one it stops on, replace that photo, then export again."
+        failedPhase.equals("setup", ignoreCase = true) ->
+            "The export stopped before encoding began. Export a shorter range to find the clip it stops on, " +
+                "replace or remove that clip, then export again."
+        failedPhase.equals("source", ignoreCase = true) ->
             "Open Media Manager and relink any missing clips, then export again."
         failedPhase.equals("decoder", ignoreCase = true) ->
             "A clip couldn't be decoded on this device. Replace or remove the clip named in this report, then export again."
@@ -140,21 +146,48 @@ internal fun exportErrorName(error: Throwable?): String = when (error) {
     else -> error.javaClass.simpleName.ifBlank { error.javaClass.name }
 }
 
-/** The export stage a failure belongs to, so the report and its advice point at the right place. */
+/**
+ * The export stage a failure belongs to, so the report and its advice point at the right place.
+ *
+ * A plain exception carries no stage of its own, so [cause] (what the engine recorded when it
+ * stopped) decides. A failure with no stage, raised before any progress ([encodedAnything]
+ * false), happened while the export was being set up: blaming the encoder there sent people
+ * after a lower resolution when a photo never got as far as the encoder (#54).
+ */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-internal fun exportFailurePhase(error: Throwable): String = when (error) {
-    is ExportStageException -> error.stage
-    is ExportVerificationException -> "output-check"
-    is ExportException -> when (error.errorCode) {
-        in 2000..2999 -> "source"
-        in 3000..3999 -> "decoder"
-        in 4000..4999 -> "encoder"
-        in 5000..5999 -> "video-effects"
-        in 6000..6999 -> "audio-processing"
-        in 7000..7999 -> "muxer"
-        else -> "encoder"
+internal fun exportFailurePhase(
+    error: Throwable,
+    cause: VideoEngine.ExportFailureCause? = null,
+    encodedAnything: Boolean = true,
+): String {
+    val beforeEncoding = if (encodedAnything) "encoder" else "setup"
+    return when (error) {
+        is ExportStageException -> error.stage
+        is ExportVerificationException -> "output-check"
+        is ExportStorageException -> "storage"
+        is UnsupportedAudioExportException -> "audio-encoder"
+        is ExportException -> when (error.errorCode) {
+            in 2000..2999 -> "source"
+            in 3000..3999 -> "decoder"
+            in 4000..4999 -> "encoder"
+            in 5000..5999 -> "video-effects"
+            in 6000..6999 -> "audio-processing"
+            in 7000..7999 -> "muxer"
+            else -> beforeEncoding
+        }
+        else -> when (cause) {
+            VideoEngine.ExportFailureCause.SETUP_FAILED -> "setup"
+            VideoEngine.ExportFailureCause.STORAGE -> "storage"
+            VideoEngine.ExportFailureCause.EMPTY_OUTPUT -> "muxer"
+            VideoEngine.ExportFailureCause.VERIFICATION_FAILED -> "output-check"
+            VideoEngine.ExportFailureCause.AUDIO_ENCODE_FAILED -> "audio-encoder"
+            VideoEngine.ExportFailureCause.SUBTITLE_BURN_IN_FAILED -> "subtitle-burn"
+            VideoEngine.ExportFailureCause.GPU_EFFECT_DEGRADED -> "video-effects"
+            VideoEngine.ExportFailureCause.ENCODER_FAILED,
+            VideoEngine.ExportFailureCause.STALLED -> "encoder"
+            else -> beforeEncoding
+        }
     }
-    else -> "encoder"
 }
 
 @Singleton
@@ -363,6 +396,7 @@ object ExportIncidentBuilder {
         mediaBlockingCount: Int = 0,
         mediaHealthSummary: String? = null,
         subjectAssetId: String? = null,
+        stillImageCount: Int = 0,
     ): ExportIncidentBundle {
         val encoderPath = detectEncoderPath(codecLabel)
         val errorClassName = exportErrorName(error)
@@ -402,7 +436,9 @@ object ExportIncidentBuilder {
             mediaHealthSummary = mediaHealthSummary?.takeIf { it.isNotBlank() },
             timestampEpochMs = finishedAtMs,
             subjectAssetId = subjectAssetId?.takeIf { it.isNotBlank() },
-            remediation = ExportRemediation.forPhase(failedPhase, hdrRequested, streamCopyAttempted, codecLabel),
+            remediation = ExportRemediation.forPhase(
+                failedPhase, hdrRequested, streamCopyAttempted, codecLabel, stillImageCount,
+            ),
         )
     }
 

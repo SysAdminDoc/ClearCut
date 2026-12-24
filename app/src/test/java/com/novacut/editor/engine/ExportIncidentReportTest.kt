@@ -95,6 +95,36 @@ class ExportIncidentReportTest {
     }
 
     @Test
+    fun aFailureBeforeAnyEncodedFrameIsASetupFailureNotAnEncoderFailure() {
+        // #54: a photo export threw IllegalStateException from Media3's image loader
+        // 63 ms in, and the report blamed the encoder and suggested a lower resolution.
+        val plain = IllegalStateException("Image asset loader failed")
+        assertEquals(
+            "setup",
+            exportFailurePhase(plain, VideoEngine.ExportFailureCause.SETUP_FAILED, encodedAnything = false),
+        )
+        assertEquals("setup", exportFailurePhase(plain, cause = null, encodedAnything = false))
+
+        val unspecified = ExportException.createForAssetLoader(plain, ExportException.ERROR_CODE_UNSPECIFIED)
+        assertEquals("setup", exportFailurePhase(unspecified, encodedAnything = false))
+        assertEquals("encoder", exportFailurePhase(unspecified, encodedAnything = true))
+
+        assertEquals(
+            "muxer",
+            exportFailurePhase(IllegalStateException("Empty output file"), VideoEngine.ExportFailureCause.EMPTY_OUTPUT),
+        )
+
+        val photos = ExportRemediation.forPhase("setup", hdrRequested = false, streamCopyAttempted = false, stillImageCount = 3)
+        val noPhotos = ExportRemediation.forPhase("setup", hdrRequested = false, streamCopyAttempted = false)
+        assertTrue(photos.contains("photo"))
+        assertFalse(noPhotos.contains("photo"))
+        for (advice in listOf(photos, noPhotos)) {
+            assertFalse(advice.contains("lower resolution"))
+            assertFalse(advice.contains("relink"))
+        }
+    }
+
+    @Test
     fun aFailedOutputCheckIsItsOwnStageNotAnEncoderFailure() {
         val error = ExportVerificationException(
             ExportVerificationResult(valid = false, reason = "Video width mismatch (requested 852, actual 128)")
