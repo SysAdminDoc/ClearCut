@@ -141,6 +141,26 @@ class ColorRenderPlannerTest {
     }
 
     @Test
+    fun oneHdrClipWhoseDecoderCantToneMapReadsHdrAsSdrWithAWarning() {
+        val decoder = HdrDeviceSupport.DECODER_TONE_MAP_ONLY
+        val hevcOnly: (String?) -> Boolean = { it == "video/hevc" }
+        val hevc = clip("a", 0L, transfer = "HLG")
+        val vp9 = clip("b", 1_000L, transfer = "HLG", mimeType = "video/x-vnd.on2.vp9")
+        val sdrVp9 = clip("c", 2_000L, transfer = null, mimeType = "video/x-vnd.on2.vp9")
+
+        val mixed = plan(ProjectColorPolicy.DEFAULT, track(hevc, vp9), device = decoder, decoderToneMaps = hevcOnly)
+        val keepMixed = plan(keep, track(hevc, vp9), device = decoder, decoderToneMaps = hevcOnly)
+        // An SDR clip needs no tone-mapping, whatever its decoder can do.
+        val sdrVp9Beside = plan(ProjectColorPolicy.DEFAULT, track(hevc, sdrVp9), device = decoder, decoderToneMaps = hevcOnly)
+
+        assertEquals(ColorHdrMode.INTERPRET_HDR_AS_SDR, mixed.hdrMode)
+        assertEquals(setOf(ColorPlanIssue.HDR_READ_AS_SDR), mixed.issues)
+        assertEquals(ColorHdrMode.INTERPRET_HDR_AS_SDR, keepMixed.previewHdrMode)
+        assertEquals(ColorHdrMode.TONE_MAP_IN_DECODER, sdrVp9Beside.hdrMode)
+        assertTrue(sdrVp9Beside.issues.isEmpty())
+    }
+
+    @Test
     fun exportPlanUsesVp9ForTransparentOutput() {
         val tracks = listOf(track(clip("a", 0L, transfer = "HLG")))
         val opaque = ColorRenderPlanner.planExport(ExportConfig(codec = VideoCodec.H264, colorPolicy = keep), tracks)
@@ -211,6 +231,7 @@ class ColorRenderPlannerTest {
         codec: VideoCodec = VideoCodec.HEVC,
         overlays: HdrOverlaySummary? = null,
         device: HdrDeviceSupport = HdrDeviceSupport.OPEN_GL,
+        decoderToneMaps: (String?) -> Boolean = { true },
     ): ColorRenderPlan = ColorRenderPlanner.plan(
         policy = policy,
         visualTracks = tracks.toList(),
@@ -218,6 +239,7 @@ class ColorRenderPlannerTest {
         codec = codec,
         overlays = overlays,
         device = device,
+        decoderToneMaps = decoderToneMaps,
     )
 
     private fun track(vararg clips: Clip, index: Int = 0, type: TrackType = TrackType.VIDEO) = Track(

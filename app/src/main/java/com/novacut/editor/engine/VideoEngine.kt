@@ -1779,6 +1779,7 @@ class VideoEngine @Inject constructor(
             overlays = hdrOverlaySummary,
             device = HdrDeviceSupport.current,
             isStill = { isImageUri(it.sourceUri) },
+            decoderToneMaps = HdrDeviceSupport::decoderToneMaps,
         )
         colorPlan.blockers.firstOrNull()?.let { issue ->
             throw ExportStageException(
@@ -2511,6 +2512,7 @@ class VideoEngine @Inject constructor(
             totalDurationMs = compositionDurationMs,
             device = HdrDeviceSupport.current,
             isStill = { isImageUri(it.sourceUri) },
+            decoderToneMaps = HdrDeviceSupport::decoderToneMaps,
         )
         val previewHdrMode = colorPlan.previewHdrMode
         val visualSequences = buildVideoSequences(

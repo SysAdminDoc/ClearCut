@@ -373,6 +373,7 @@ fun ExportSheet(
             overlays = hdrOverlaySummary,
             device = HdrDeviceSupport.current,
             range = resolvedRange,
+            decoderToneMaps = HdrDeviceSupport::decoderToneMaps,
         )
     }
     val colorPlanIssue = colorPlan.blockers.firstOrNull() ?: colorPlan.warnings.firstOrNull()

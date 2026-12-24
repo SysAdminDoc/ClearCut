@@ -85,6 +85,7 @@ internal suspend fun exportColorPreflight(context: Context, state: EditorState):
         overlays = overlays,
         device = HdrDeviceSupport.current,
         range = state.resolvedExportRange(),
+        decoderToneMaps = HdrDeviceSupport::decoderToneMaps,
     )
     val blockers = plan.blockers.mapTo(mutableListOf()) { context.getString(it.messageRes) }
     if (plan.hdrMode == ColorHdrMode.KEEP_HDR && plan.expected.isHdr) {

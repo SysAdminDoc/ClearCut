@@ -46,25 +46,52 @@ enum class HdrDeviceSupport(val sdrMode: ColorHdrMode) {
     NONE(ColorHdrMode.INTERPRET_HDR_AS_SDR);
 
     companion object {
-        /** Probed once per process: a throwaway EGL context, and at most one HEVC decoder. */
+        private val decoderToneMapByMime = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+        /**
+         * Probed once per process: a throwaway EGL context, and at most one decoder per HDR
+         * codec. Phones record HDR in HEVC, so that decoder picks the route.
+         */
         val current: HdrDeviceSupport by lazy {
             @OptIn(UnstableApi::class)
             val glSamplesHdr = runCatching { GlUtil.isYuvTargetExtensionSupported() }.getOrDefault(false)
             when {
                 glSamplesHdr -> OPEN_GL
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hevcDecoderToneMaps() -> DECODER_TONE_MAP_ONLY
+                decoderToneMaps(MediaFormat.MIMETYPE_VIDEO_HEVC) -> DECODER_TONE_MAP_ONLY.also {
+                    // Ask the other HDR decoders now too, off the main thread, so the plan reads a cached answer.
+                    listOf(MediaFormat.MIMETYPE_VIDEO_VP9, MediaFormat.MIMETYPE_VIDEO_AV1).forEach(::decoderToneMaps)
+                }
                 else -> NONE
             }
         }
 
         /**
-         * Phones record HDR in HEVC, so that decoder decides the route. This is Media3's own
-         * check: configure with an SDR transfer request and see whether the decoder kept it.
+         * Whether this phone's decoder for [mimeType] tone-maps HDR to SDR itself, cached per
+         * codec. Dolby Vision and an unknown codec are asked as HEVC, which decodes them.
+         */
+        fun decoderToneMaps(mimeType: String?): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+            val mime = when (mimeType?.lowercase(Locale.US)) {
+                MediaFormat.MIMETYPE_VIDEO_VP9 -> MediaFormat.MIMETYPE_VIDEO_VP9
+                MediaFormat.MIMETYPE_VIDEO_AV1 -> MediaFormat.MIMETYPE_VIDEO_AV1
+                else -> MediaFormat.MIMETYPE_VIDEO_HEVC
+            }
+            return decoderToneMapByMime.getOrPut(mime) { probeDecoderToneMap(mime) }
+        }
+
+        /**
+         * Media3's own check: configure a 10-bit HLG decoder with an SDR transfer request and
+         * see whether it kept the request.
          */
         @RequiresApi(Build.VERSION_CODES.S)
-        private fun hevcDecoderToneMaps(): Boolean = runCatching {
-            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_HEVC, 1280, 720).apply {
-                setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10)
+        private fun probeDecoderToneMap(mime: String): Boolean = runCatching {
+            val profile = when (mime) {
+                MediaFormat.MIMETYPE_VIDEO_VP9 -> MediaCodecInfo.CodecProfileLevel.VP9Profile2HDR
+                MediaFormat.MIMETYPE_VIDEO_AV1 -> MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10HDR10
+                else -> MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
+            }
+            val format = MediaFormat.createVideoFormat(mime, 1280, 720).apply {
+                setInteger(MediaFormat.KEY_PROFILE, profile)
                 setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT2020)
                 setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_HLG)
                 setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
@@ -176,6 +203,7 @@ object ColorRenderPlanner {
         overlays: HdrOverlaySummary? = null,
         device: HdrDeviceSupport = HdrDeviceSupport.OPEN_GL,
         isStill: (Clip) -> Boolean = ::looksLikeStill,
+        decoderToneMaps: (mimeType: String?) -> Boolean = { true },
     ): ColorRenderPlan {
         val normalized = policy.normalized()
         val issues = linkedSetOf<ColorPlanIssue>()
@@ -184,7 +212,15 @@ object ColorRenderPlanner {
             .filterNot(isStill)
         val hdrTransfers = videoClips.mapNotNull { it.hdrTransfer() }
         // SDR footage renders the same in any mode, so only HDR footage takes the device's route.
-        val sdrMode = if (hdrTransfers.isEmpty()) ColorHdrMode.TONE_MAP_TO_SDR else device.sdrMode
+        // Decoder tone-mapping covers the whole render, so one HDR clip whose decoder can't do
+        // it means reading HDR as SDR, or that clip would fail the export.
+        val sdrMode = when {
+            hdrTransfers.isEmpty() -> ColorHdrMode.TONE_MAP_TO_SDR
+            device.sdrMode == ColorHdrMode.TONE_MAP_IN_DECODER && videoClips.any {
+                it.hdrTransfer() != null && !decoderToneMaps(it.sourceColorMetadata.mimeType)
+            } -> ColorHdrMode.INTERPRET_HDR_AS_SDR
+            else -> device.sdrMode
+        }
 
         if (normalized.input == ProjectColorPolicy.InputColor.INTERPRET_HDR_AS_SDR) {
             if (hdrTransfers.isNotEmpty()) issues += ColorPlanIssue.HDR_READ_AS_SDR
@@ -240,6 +276,7 @@ object ColorRenderPlanner {
         overlays: HdrOverlaySummary? = null,
         device: HdrDeviceSupport = HdrDeviceSupport.OPEN_GL,
         range: ResolvedTimelineExportRange? = null,
+        decoderToneMaps: (mimeType: String?) -> Boolean = { true },
     ): ColorRenderPlan {
         val tracks = exportRangeTracks(tracks, range)
         val overlayEndsMs = if (range == null) overlayEndsMs else {
@@ -253,6 +290,7 @@ object ColorRenderPlanner {
             codec = config.renderCodec,
             overlays = overlays,
             device = device,
+            decoderToneMaps = decoderToneMaps,
         )
     }
 
