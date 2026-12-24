@@ -34,6 +34,14 @@ class FFmpegEncoderSelectionTest {
     }
 
     @Test
+    fun burnInNamesTheCodecItDeliveredWhenItIsNotTheRequestedOne() {
+        assertEquals(null, engine.burnInDeliveredCodec(com.novacut.editor.model.VideoCodec.H264, H264Encoder.MEDIACODEC))
+        assertEquals("MPEG-4", engine.burnInDeliveredCodec(com.novacut.editor.model.VideoCodec.H264, H264Encoder.MPEG4))
+        assertEquals("H.264", engine.burnInDeliveredCodec(com.novacut.editor.model.VideoCodec.HEVC, H264Encoder.MEDIACODEC))
+        assertEquals("MPEG-4", engine.burnInDeliveredCodec(com.novacut.editor.model.VideoCodec.AV1, H264Encoder.MPEG4))
+    }
+
+    @Test
     fun onlyX264IsMarkedGpl() {
         assertTrue(H264Encoder.X264.isGpl)
         assertFalse(H264Encoder.MEDIACODEC.isGpl)

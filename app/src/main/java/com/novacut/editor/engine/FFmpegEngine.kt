@@ -5,6 +5,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import com.novacut.editor.engine.AppLog
+import com.novacut.editor.model.VideoCodec
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.FFmpegKitConfig
 import com.arthenica.ffmpegkit.ReturnCode
@@ -192,6 +193,7 @@ class FFmpegEngine @Inject constructor(
         expectAudio: Boolean,
         progressDurationMs: Long? = null,
         onProgress: (Float) -> Unit,
+        onEncoder: (H264Encoder) -> Unit = {},
         arguments: (H264Encoder) -> List<String>,
     ): Boolean {
         for (encoder in encoderAttempts(preferredIntermediateEncoder())) {
@@ -201,6 +203,7 @@ class FFmpegEngine @Inject constructor(
                 if (expectAudio && !hasUsableTrack(outputFile, "audio/")) {
                     AppLog.w(TAG, "The $label encode from ${encoder.ffmpegName} has no audio track although its source has one")
                 }
+                onEncoder(encoder)
                 return true
             }
 
@@ -415,7 +418,8 @@ class FFmpegEngine @Inject constructor(
         inputFile: File,
         subtitleFile: File,
         outputFile: File,
-        onProgress: (Float) -> Unit = {}
+        onProgress: (Float) -> Unit = {},
+        onEncoder: (H264Encoder) -> Unit = {},
     ): Boolean = withContext(Dispatchers.IO) {
         val vv = NativeProcessingPolicy.validateVideoFile(inputFile, "burnSubtitles")
         if (vv != null) return@withContext NativeProcessingPolicy.logAndReject(vv)
@@ -431,6 +435,7 @@ class FFmpegEngine @Inject constructor(
             expectAudio = hasUsableTrack(inputFile, "audio/"),
             progressDurationMs = mediaDurationMs(inputFile),
             onProgress = onProgress,
+            onEncoder = onEncoder,
         ) { encoder ->
             buildList {
                 addAll(listOf("-y", "-i", inputFile.absolutePath, "-vf", filter))
@@ -594,6 +599,16 @@ class FFmpegEngine @Inject constructor(
             AppLog.d(TAG, "Intermediate encoder: ${chosen.ffmpegName}")
         }
         return chosen
+    }
+
+    /**
+     * The codec a burn-in encode by [encoder] delivered, when it isn't the [requested] one.
+     * Burn-in re-encodes the finished export, so an HEVC export comes back H.264, and
+     * MPEG-4 when the H.264 encoder wrote no video.
+     */
+    internal fun burnInDeliveredCodec(requested: VideoCodec, encoder: H264Encoder): String? {
+        val delivered = if (encoder == H264Encoder.MPEG4) "MPEG-4" else VideoCodec.H264.label
+        return delivered.takeIf { it != requested.label }
     }
 
     /** Return the selected encoder followed by the always-available software floor. */

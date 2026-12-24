@@ -1772,7 +1772,8 @@ class ExportDelegate(
                                 outputFile.parentFile,
                                 "${outputFile.nameWithoutExtension}_burned.mp4"
                             )
-                            check(engine.burnSubtitles(outputFile, assFile, burnedFile)) {
+                            var burnEncoder: com.novacut.editor.engine.FFmpegEngine.H264Encoder? = null
+                            check(engine.burnSubtitles(outputFile, assFile, burnedFile, onEncoder = { burnEncoder = it })) {
                                 "libass subtitle rendering failed"
                             }
                             check(burnedFile.isFile && burnedFile.length() > 0L) {
@@ -1780,6 +1781,11 @@ class ExportDelegate(
                             }
                             check(outputFile.delete() && burnedFile.renameTo(outputFile)) {
                                 "Could not replace the uncaptioned export"
+                            }
+                            burnEncoder?.let { engine.burnInDeliveredCodec(configWithChapters.codec, it) }?.let { delivered ->
+                                val note = text(R.string.export_burn_in_codec_note, delivered, configWithChapters.codec.label)
+                                noteRuntimeExport(note)
+                                showToast(note)
                             }
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             // cancelExport() already reported CANCELLED; a cancelled

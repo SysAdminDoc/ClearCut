@@ -3411,6 +3411,7 @@
     <string name="export_failure_gpu_degraded_fix">Quita o simplifica el efecto indicado y vuelve a exportar. Los detalles muestran el efecto afectado y el número de sustituciones.</string>
     <string name="export_failure_graphics">Los gráficos de este dispositivo no pueden renderizar fotos, así que se detuvo la exportación. Tus archivos están bien.</string>
     <string name="export_failure_graphics_fix">Quita las fotos de la línea de tiempo y vuelve a exportar, o exporta este proyecto en un teléfono más nuevo. Los videos se exportan con normalidad aquí.</string>
+    <string name="export_burn_in_codec_note">Los subtítulos se grabaron con el codificador %1$s, así que este archivo es %1$s en lugar de %2$s.</string>
     <string name="vm_preview_graphics_unsupported_toast">Los gráficos de este dispositivo no pueden mostrar fotos en la vista previa. La foto está bien y los videos se siguen reproduciendo.</string>
     <string name="editor_photo_graphics_notice_toast">Aviso: los gráficos de este dispositivo no pueden renderizar fotos, así que no se verán ni se exportarán aquí. Los videos funcionan con normalidad.</string>
     <string name="export_failure_unknown_fix">Inténtalo de nuevo y, si se repite, usa «Copiar informe» en la tarjeta de error de exportación.</string>
