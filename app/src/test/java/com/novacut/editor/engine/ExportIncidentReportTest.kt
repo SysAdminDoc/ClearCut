@@ -1,5 +1,6 @@
 package com.novacut.editor.engine
 
+import androidx.media3.transformer.ExportException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,6 +57,51 @@ class ExportIncidentReportTest {
         assertTrue(hdr.contains("HDR"))
         assertTrue(streamCopy.contains("stream-copy"))
         assertTrue(plain.contains("H.264"))
+    }
+
+    @Test
+    fun anEncoderFailureOnH264DoesNotSuggestSwitchingToH264() {
+        val guidance = ExportRemediation.forPhase(
+            "encoder",
+            hdrRequested = false,
+            streamCopyAttempted = false,
+            codecLabel = "H.264",
+        )
+
+        assertFalse(guidance.contains("H.264"))
+        assertTrue(guidance.contains("lower resolution"))
+    }
+
+    @Test
+    fun aMedia3FailureIsNamedByItsErrorCodeAndFiledUnderItsStage() {
+        val cases = mapOf(
+            ExportException.ERROR_CODE_IO_FILE_NOT_FOUND to "source",
+            ExportException.ERROR_CODE_DECODER_INIT_FAILED to "decoder",
+            ExportException.ERROR_CODE_ENCODER_INIT_FAILED to "encoder",
+            ExportException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED to "video-effects",
+            ExportException.ERROR_CODE_AUDIO_PROCESSING_FAILED to "audio-processing",
+            ExportException.ERROR_CODE_MUXING_FAILED to "muxer",
+        )
+        for ((code, phase) in cases) {
+            val error = ExportException.createForAssetLoader(IllegalStateException("boom"), code)
+            assertEquals(phase, exportFailurePhase(error))
+            assertEquals("ExportException ${ExportException.getErrorCodeName(code)}", exportErrorName(error))
+            assertFalse(
+                "$phase fell through to the generic message",
+                ExportRemediation.forPhase(phase, hdrRequested = false, streamCopyAttempted = false) ==
+                    ExportRemediation.UNKNOWN,
+            )
+        }
+    }
+
+    @Test
+    fun aFailedOutputCheckIsItsOwnStageNotAnEncoderFailure() {
+        val error = ExportVerificationException(
+            ExportVerificationResult(valid = false, reason = "Video width mismatch (requested 852, actual 128)")
+        )
+
+        assertEquals("output-check", exportFailurePhase(error))
+        assertEquals("ExportVerificationException", exportErrorName(error))
     }
 
     @Test

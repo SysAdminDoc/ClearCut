@@ -30,6 +30,8 @@ import com.novacut.editor.engine.expectedContainerForExtension
 import com.novacut.editor.engine.ExportService
 import com.novacut.editor.engine.ExportStoragePolicy
 import com.novacut.editor.engine.ExportStageException
+import com.novacut.editor.engine.exportErrorName
+import com.novacut.editor.engine.exportFailurePhase
 import com.novacut.editor.engine.RenderDegradationException
 import com.novacut.editor.engine.ExportStorageException
 import com.novacut.editor.engine.ExportState
@@ -1894,14 +1896,15 @@ class ExportDelegate(
                         is ExportStageException ->
                             "Video export failed in the ${e.stage} stage" +
                                 (e.subjectId?.let { " on clip $it" } ?: "") + "."
-                        else -> "Video export failed in the encoder pipeline."
+                        else -> "Video export failed in the ${exportFailurePhase(e)} stage " +
+                            "(${exportErrorName(e)})."
                     },
                     healthReport = healthReport,
                     supersededHistoryId = failedResumeId,
                 )
                 recordExportIncident(
                     sourceState = currentState,
-                    failedPhase = (e as? ExportStageException)?.stage ?: "encoder",
+                    failedPhase = exportFailurePhase(e),
                     subjectClipId = (e as? ExportStageException)?.subjectId,
                     error = e,
                     errorMessage = technicalMessage,

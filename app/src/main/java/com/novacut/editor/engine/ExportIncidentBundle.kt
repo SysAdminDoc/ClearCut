@@ -3,6 +3,8 @@ package com.novacut.editor.engine
 import android.content.Context
 import android.media.MediaCodecList
 import android.os.Build
+import androidx.media3.transformer.ExportException
+import com.novacut.editor.model.VideoCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -86,7 +88,12 @@ data class ExportIncidentBundle(
 object ExportRemediation {
     const val UNKNOWN = "Retry the export. If it fails again, share this report."
 
-    fun forPhase(failedPhase: String, hdrRequested: Boolean, streamCopyAttempted: Boolean): String = when {
+    fun forPhase(
+        failedPhase: String,
+        hdrRequested: Boolean,
+        streamCopyAttempted: Boolean,
+        codecLabel: String = "",
+    ): String = when {
         failedPhase.equals("reverse-render", ignoreCase = true) ->
             "Shorten the reversed clip or turn reverse off for it, then export again."
         failedPhase.equals("storage", ignoreCase = true) ->
@@ -99,12 +106,55 @@ object ExportRemediation {
             "Turn off HDR metadata in Export settings — this device's encoder rejected the HDR profile."
         failedPhase.equals("encoder", ignoreCase = true) && streamCopyAttempted ->
             "Turn off fast stream-copy in Export settings so the timeline is fully re-encoded."
+        failedPhase.equals("encoder", ignoreCase = true) &&
+            codecLabel.equals(VideoCodec.H264.label, ignoreCase = true) ->
+            "Try a lower resolution; this device's encoder rejected the current settings."
         failedPhase.equals("encoder", ignoreCase = true) ->
             "Try a lower resolution or the H.264 codec; this device's encoder rejected the current settings."
-        failedPhase.equals("setup", ignoreCase = true) ->
+        failedPhase.equals("setup", ignoreCase = true) ||
+            failedPhase.equals("source", ignoreCase = true) ->
             "Open Media Manager and relink any missing clips, then export again."
+        failedPhase.equals("decoder", ignoreCase = true) ->
+            "A clip couldn't be decoded on this device. Replace or remove the clip named in this report, then export again."
+        failedPhase.equals("audio-processing", ignoreCase = true) ->
+            "A clip's sound couldn't be mixed. Mute the clip named in this report, then export again."
+        failedPhase.equals("video-effects", ignoreCase = true) ->
+            "Turn off the effects on the clip named in this report, then export again."
+        failedPhase.equals("muxer", ignoreCase = true) ->
+            "Free up device storage and export again. If it repeats, share this report."
+        failedPhase.equals("output-check", ignoreCase = true) ->
+            "The finished file didn't match the export settings. Export again, and share this report if it repeats."
         else -> UNKNOWN
     }
+}
+
+/**
+ * The error's name as a report shows it. Media3's ExportException carries the useful
+ * part in its error code; other names stay readable in release builds because
+ * proguard-rules.pro keeps Throwable class names.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal fun exportErrorName(error: Throwable?): String = when (error) {
+    null -> "Unknown"
+    is ExportException -> "ExportException ${error.errorCodeName}"
+    else -> error.javaClass.simpleName.ifBlank { error.javaClass.name }
+}
+
+/** The export stage a failure belongs to, so the report and its advice point at the right place. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal fun exportFailurePhase(error: Throwable): String = when (error) {
+    is ExportStageException -> error.stage
+    is ExportVerificationException -> "output-check"
+    is ExportException -> when (error.errorCode) {
+        in 2000..2999 -> "source"
+        in 3000..3999 -> "decoder"
+        in 4000..4999 -> "encoder"
+        in 5000..5999 -> "video-effects"
+        in 6000..6999 -> "audio-processing"
+        in 7000..7999 -> "muxer"
+        else -> "encoder"
+    }
+    else -> "encoder"
 }
 
 @Singleton
@@ -315,7 +365,7 @@ object ExportIncidentBuilder {
         subjectAssetId: String? = null,
     ): ExportIncidentBundle {
         val encoderPath = detectEncoderPath(codecLabel)
-        val errorClassName = error?.javaClass?.simpleName ?: "Unknown"
+        val errorClassName = exportErrorName(error)
         val safeMessage = DiagnosticExportEngine.redactSensitive(
             errorMessage ?: error?.message ?: "No error details"
         )
@@ -352,7 +402,7 @@ object ExportIncidentBuilder {
             mediaHealthSummary = mediaHealthSummary?.takeIf { it.isNotBlank() },
             timestampEpochMs = finishedAtMs,
             subjectAssetId = subjectAssetId?.takeIf { it.isNotBlank() },
-            remediation = ExportRemediation.forPhase(failedPhase, hdrRequested, streamCopyAttempted),
+            remediation = ExportRemediation.forPhase(failedPhase, hdrRequested, streamCopyAttempted, codecLabel),
         )
     }
 

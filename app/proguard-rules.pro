@@ -47,3 +47,7 @@
     public static int v(...);
     public static int d(...);
 }
+
+# Export failure reports and crash logs print exception class names. Renamed by
+# R8, a Media3 ExportException reached a bug report as "iw1".
+-keepnames class * extends java.lang.Throwable

@@ -8,6 +8,7 @@
 - A failed export reports its error once. The export loop saw the failed state after the error had already been reported and reported it again as a bare Exception, which is what ended up in the copied report.
 - A timeline that starts with a gap exports at the size you picked. Media3 fills the gap with tiny blank frames and sized the encoder from the first one, so the whole export came out 128 pixels wide.
 - Clips with 5.1 surround sound play and export again. ClearCut now folds them to stereo before anything else touches the sound. Media3's own fold-down sent the LFE channel entirely to the right speaker, and a 5.1 clip at the start of a timeline made the export carry 6-channel audio when it promises stereo.
+- Export failure reports name the real error again, like `ExportException ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`, instead of a scrambled name like `iw1`. The report also names the stage that failed (source, decoder, sound mixing, effects, encoder, muxer or the final check) and its advice fits that stage.
 
 ## v3.82.0
 
