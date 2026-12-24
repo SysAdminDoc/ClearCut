@@ -3844,4 +3844,15 @@
         <item quantity="other">%d items</item>
         <item quantity="many">%d items</item>
     </plurals>
+    <!-- Capture metadata line in the media bin -->
+    <string name="media_capture_reel">Reel %1$s</string>
+    <string name="media_capture_scene">Scene %1$s</string>
+    <string name="media_capture_take">Take %1$s</string>
+    <string name="media_capture_timecode">TC %1$s</string>
+    <string name="media_capture_shot">Shot %1$s</string>
+    <plurals name="media_capture_audio_channels">
+        <item quantity="one">%d audio channel</item>
+        <item quantity="other">%d audio channels</item>
+        <item quantity="many">%d audio channels</item>
+    </plurals>
 </resources>

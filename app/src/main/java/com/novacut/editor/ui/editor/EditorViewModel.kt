@@ -1409,7 +1409,7 @@ class EditorViewModel @Inject constructor(
             recovery.mediaAssets.forEach { asset ->
                 writeManagedMediaAssetAnnotations(appContext, asset)
             }
-            if (result.sidecarsCreated > 0) {
+            if (result.sidecarsCreated > 0 || result.captureRefreshed > 0) {
                 invalidateProjectMediaManifestCache()
                 AppLog.i(
                     "EditorViewModel",
@@ -6302,6 +6302,7 @@ class EditorViewModel @Inject constructor(
             if (saved == null) current else current.copy(
                 notes = normalizeMediaAssetNotes(saved.notes),
                 tags = normalizeMediaAssetTags(saved.tags),
+                capture = current.capture ?: saved.capture,
             )
         }
         val unused = stored.filterNot { saved ->

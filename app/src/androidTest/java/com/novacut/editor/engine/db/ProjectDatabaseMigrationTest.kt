@@ -200,6 +200,9 @@ class ProjectDatabaseMigrationTest {
             }
             assertTrue("project_media_assets.notes missing after v10", "notes" in columns)
             assertTrue("project_media_assets.tagsJson missing after v10", "tagsJson" in columns)
+            if (schemaVersion >= 11) {
+                assertTrue("project_media_assets.captureJson missing after v11", "captureJson" in columns)
+            }
         }
     }
 
@@ -236,7 +239,7 @@ class ProjectDatabaseMigrationTest {
 
     companion object {
         private const val FIRST_SCHEMA_VERSION = 1
-        private const val CURRENT_SCHEMA_VERSION = 10
+        private const val CURRENT_SCHEMA_VERSION = 11
         private const val DELETED_AT = 12_345L
         private const val TEST_DB = "clearcut-migration-test"
     }

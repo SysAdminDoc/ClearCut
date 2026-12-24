@@ -111,6 +111,7 @@ internal fun filterAndSortMediaAssets(
                 asset.uri.toString(),
                 asset.notes,
                 asset.tags.joinToString(" "),
+                asset.capture?.searchText().orEmpty(),
             ).any { value -> value.lowercase(Locale.ROOT).contains(search) }
         }
         .filter { asset ->

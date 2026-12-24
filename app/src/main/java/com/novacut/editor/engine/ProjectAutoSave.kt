@@ -1309,6 +1309,7 @@ data class AutoSaveState(
                         put("lastVerifiedAtEpochMs", asset.lastVerifiedAtEpochMs)
                         put("notes", normalizeMediaAssetNotes(asset.notes))
                         put("tags", mediaAssetTagsToJson(asset.tags))
+                        asset.capture?.let { put("capture", it.toJson()) }
                     })
                 }
             }
@@ -1340,6 +1341,7 @@ data class AutoSaveState(
                         lastVerifiedAtEpochMs = asset.optLong("lastVerifiedAtEpochMs", 0L).coerceAtLeast(0L),
                         notes = normalizeMediaAssetNotes(asset.optString("notes", "")),
                         tags = mediaAssetTagsFromJson(asset),
+                        capture = captureMetadataFromJson(asset.optJSONObject("capture")),
                     )
                 } catch (e: Exception) {
                     dropped("media asset", i, e)

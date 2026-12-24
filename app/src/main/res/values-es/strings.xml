@@ -3571,4 +3571,15 @@
         <item quantity="other">%d elementos</item>
         <item quantity="many">%d elementos</item>
     </plurals>
+    <!-- Capture metadata line in the media bin -->
+    <string name="media_capture_reel">Rollo %1$s</string>
+    <string name="media_capture_scene">Escena %1$s</string>
+    <string name="media_capture_take">Toma %1$s</string>
+    <string name="media_capture_timecode">TC %1$s</string>
+    <string name="media_capture_shot">Grabado el %1$s</string>
+    <plurals name="media_capture_audio_channels">
+        <item quantity="one">%d canal de audio</item>
+        <item quantity="other">%d canales de audio</item>
+        <item quantity="many">%d canales de audio</item>
+    </plurals>
 </resources>

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.novacut.editor.R
 import com.novacut.editor.ui.ClearCutTestTags
+import com.novacut.editor.engine.CaptureMetadata
 import com.novacut.editor.engine.MediaDiagnostic
 import com.novacut.editor.engine.MediaHealthReport
 import com.novacut.editor.engine.MediaRelinkProbe
@@ -85,6 +86,7 @@ data class MediaAsset(
     val diagnostic: MediaDiagnostic? = null,
     val notes: String = "",
     val tags: List<String> = emptyList(),
+    val capture: CaptureMetadata? = null,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1131,6 +1133,7 @@ private fun MediaAssetCard(
                     }
                 }
             } else {
+                asset.capture?.let { CaptureMetadataLine(capture = it) }
                 if (asset.notes.isNotBlank() || asset.tags.isNotEmpty()) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -1524,6 +1527,7 @@ private fun analyzeMediaAssets(
             diagnostic = diagnosticsByUri[uri.toString()],
             notes = persisted?.notes.orEmpty(),
             tags = persisted?.tags.orEmpty(),
+            capture = persisted?.capture,
         )
         probe.issueKind?.let { issueKind ->
             issues += MediaScanIssue(
@@ -1562,6 +1566,7 @@ private fun analyzeMediaAssets(
                 diagnostic = diagnosticsByUri[uri.toString()],
                 notes = persisted.notes,
                 tags = persisted.tags,
+                capture = persisted.capture,
             )
             probe.issueKind?.let { issueKind ->
                 issues += MediaScanIssue(

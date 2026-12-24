@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The media bin now shows camera details for imported video and audio when the file carries them: reel, scene, take, start timecode, camera, the day it was shot and how many audio channels it has. They're read from the file's own metadata, saved with the project and its archive, and the media bin search finds them. Location tags are never read into the project. Media ClearCut already copied into a project picks these up the next time the project opens.
 - The Markers panel has a new `Everything` tab that lists every clip and marker in the sequence. You can search clip names, file names, marker labels and marker notes, and narrow the list by track, clip label, offline media, proxies or markers only. Each row shows where it sits on the timeline, how long it runs and which part of the source it uses. Tap a row to jump there, and a clip row selects that clip too. The list is read straight from the timeline and keeps up as you edit.
 - Fixed a dark outline around stickers, text, captions and Lottie animations in exported video. Their soft edges had their transparency applied twice, once when Android drew them and again in the export's blend. The export now gets colors with the transparency left out, so it's applied once.
 - Reversed clips and constant frame rate exports no longer lose the end of a clip when the encoder stops early. A pre-render that came out shorter than its clip used to be kept, and the clip was quietly cut to match. Now it's tried again with the next encoder, and the export stops if every encoder comes up short.

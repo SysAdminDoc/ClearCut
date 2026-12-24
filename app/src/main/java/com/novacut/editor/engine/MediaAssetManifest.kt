@@ -27,7 +27,8 @@ internal data class MediaAssetReference(
 
 internal data class ManagedMediaAssetBackfillResult(
     val referencesScanned: Int,
-    val sidecarsCreated: Int
+    val sidecarsCreated: Int,
+    val captureRefreshed: Int = 0
 )
 
 data class ProjectMediaAsset(
@@ -45,7 +46,8 @@ data class ProjectMediaAsset(
     val importStatus: String,
     val lastVerifiedAtEpochMs: Long,
     val notes: String = "",
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    val capture: CaptureMetadata? = null
 )
 
 internal data class MediaAssetRecord(
@@ -63,7 +65,8 @@ internal data class MediaAssetRecord(
     val importedAtEpochMs: Long,
     val lastVerifiedAtEpochMs: Long,
     val notes: String = "",
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    val capture: CaptureMetadata? = null
 ) {
     fun toJson(): JSONObject {
         return JSONObject().apply {
@@ -87,6 +90,7 @@ internal data class MediaAssetRecord(
             put("lastVerifiedAtEpochMs", lastVerifiedAtEpochMs)
             put("notes", normalizeMediaAssetNotes(notes))
             put("tags", mediaAssetTagsToJson(tags))
+            put("capture", (capture ?: CaptureMetadata()).toJson())
         }
     }
 }
@@ -202,18 +206,39 @@ internal fun backfillManagedMediaAssetSidecars(
     val references = collectMediaAssetReferences(state)
     val managedDir = managedMediaDir(context)
     var created = 0
+    var captureRefreshed = 0
     references.forEach { reference ->
         val file = managedMediaFileForReference(reference.uri, managedDir) ?: return@forEach
-        if (!mediaAssetSidecarFileFor(file).isFile &&
-            writeManagedMediaAssetSidecar(context, reference.uri, reference.uri, reference.mediaType)
-        ) {
-            created++
+        val sidecar = mediaAssetSidecarFileFor(file)
+        if (!sidecar.isFile) {
+            if (writeManagedMediaAssetSidecar(context, reference.uri, reference.uri, reference.mediaType)) created++
+        } else if (reference.mediaType != "image" && addCaptureToSidecar(context, reference.uri, sidecar)) {
+            captureRefreshed++
         }
     }
     return ManagedMediaAssetBackfillResult(
         referencesScanned = references.size,
-        sidecarsCreated = created
+        sidecarsCreated = created,
+        captureRefreshed = captureRefreshed
     )
+}
+
+/** Adds capture metadata to a sidecar written before it was recorded. Returns true when it wrote. */
+private fun addCaptureToSidecar(context: Context, uri: Uri, sidecar: File): Boolean {
+    if (sidecar.length() <= 0L || sidecar.length() > MAX_MEDIA_ASSET_SIDECAR_BYTES) return false
+    return runCatching {
+        val json = sidecar.inputStream().use { input ->
+            JSONObject(readUtf8WithByteLimit(input, MAX_MEDIA_ASSET_SIDECAR_BYTES))
+        }
+        if (json.has("capture")) return false
+        val capture = readMediaMetadata(context, uri, readCapture = true).capture ?: CaptureMetadata()
+        json.put("capture", capture.toJson())
+        writeUtf8TextAtomically(targetFile = sidecar, contents = json.toString(2))
+        true
+    }.getOrElse { err ->
+        com.novacut.editor.engine.AppLog.w(MEDIA_ASSET_TAG, "Failed to add capture metadata for ${uri.redacted()}", err)
+        false
+    }
 }
 
 internal fun buildProjectMediaAssets(
@@ -352,6 +377,7 @@ internal fun projectMediaAssetFromJson(json: JSONObject): ProjectMediaAsset? {
         lastVerifiedAtEpochMs = json.optLong("lastVerifiedAtEpochMs", System.currentTimeMillis()),
         notes = normalizeMediaAssetNotes(json.optString("notes", "")),
         tags = mediaAssetTagsFromJson(json),
+        capture = captureMetadataFromJson(json.optJSONObject("capture")),
     )
 }
 
@@ -373,6 +399,7 @@ private fun ProjectMediaAsset.toSidecarJson(): JSONObject {
         put("lastVerifiedAtEpochMs", lastVerifiedAtEpochMs)
         put("notes", normalizeMediaAssetNotes(notes))
         put("tags", mediaAssetTagsToJson(tags))
+        capture?.let { put("capture", it.toJson()) }
     }
 }
 
@@ -393,6 +420,7 @@ private fun MediaAssetRecord.toProjectMediaAsset(): ProjectMediaAsset {
         lastVerifiedAtEpochMs = lastVerifiedAtEpochMs,
         notes = notes,
         tags = tags,
+        capture = capture?.takeUnless { it.isEmpty },
     )
 }
 
@@ -438,7 +466,7 @@ private fun buildMediaAssetRecord(
 ): MediaAssetRecord? {
     if (!managedFile.isFile || managedFile.length() <= 0L) return null
     val fingerprint = quickMediaAssetFingerprint(managedFile) ?: return null
-    val mediaMetadata = readMediaMetadata(context, managedUri)
+    val mediaMetadata = readMediaMetadata(context, managedUri, readCapture = mediaType != "image")
     val imageMetadata = if (mediaType == "image") readImageMetadata(managedFile) else null
     return MediaAssetRecord(
         assetId = "asset-${fingerprint.take(24)}",
@@ -453,22 +481,37 @@ private fun buildMediaAssetRecord(
         height = imageMetadata?.height ?: mediaMetadata.height,
         quickFingerprint = fingerprint,
         importedAtEpochMs = importedAtEpochMs,
-        lastVerifiedAtEpochMs = System.currentTimeMillis()
+        lastVerifiedAtEpochMs = System.currentTimeMillis(),
+        capture = mediaMetadata.capture
     )
 }
 
 private data class MediaDimensions(
     val durationMs: Long? = null,
     val width: Int? = null,
-    val height: Int? = null
+    val height: Int? = null,
+    val capture: CaptureMetadata? = null
 )
 
-private fun readMediaMetadata(context: Context, uri: Uri): MediaDimensions {
+private fun readMediaMetadata(context: Context, uri: Uri, readCapture: Boolean = false): MediaDimensions {
     val retrieverLease = CodecInstanceBudget.acquireRetrieverBlocking(context.contentResolver.getType(uri))
     val retriever = retrieverLease.resource
     return try {
         retriever.setDataSource(context, uri)
+        val capture = if (readCapture) {
+            readCaptureMetadata(context, uri, retriever).also { result ->
+                if (result.diagnostics.isNotEmpty()) {
+                    com.novacut.editor.engine.AppLog.i(
+                        MEDIA_ASSET_TAG,
+                        "Ignored capture metadata for ${uri.redacted()}: ${result.diagnostics.joinToString("; ")}"
+                    )
+                }
+            }.metadata
+        } else {
+            null
+        }
         MediaDimensions(
+            capture = capture,
             durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull()
                 ?.takeIf { it >= 0L },

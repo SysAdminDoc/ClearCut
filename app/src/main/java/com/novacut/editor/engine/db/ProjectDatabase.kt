@@ -6,15 +6,17 @@ import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import com.novacut.editor.engine.ProjectMediaAsset
+import com.novacut.editor.engine.captureMetadataFromJson
 import com.novacut.editor.engine.decodeMediaAssetTags
 import com.novacut.editor.engine.encodeMediaAssetTags
 import com.novacut.editor.engine.normalizeMediaAssetNotes
+import com.novacut.editor.engine.toJson
 import com.novacut.editor.model.Project
 import com.novacut.editor.model.AspectRatio
 import com.novacut.editor.model.Resolution
 import kotlinx.coroutines.flow.Flow
 
-@Database(entities = [Project::class, ProjectMediaAssetEntity::class], version = 10, exportSchema = true)
+@Database(entities = [Project::class, ProjectMediaAssetEntity::class], version = 11, exportSchema = true)
 @ColumnTypeConverters(Converters::class)
 abstract class ProjectDatabase : RoomDatabase() {
     abstract fun projectDao(): ProjectDao
@@ -122,6 +124,12 @@ abstract class ProjectDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override suspend fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE project_media_assets ADD COLUMN captureJson TEXT NOT NULL DEFAULT '{}'")
+            }
+        }
+
         val ALL_MIGRATIONS = arrayOf(
             MIGRATION_1_2,
             MIGRATION_2_3,
@@ -131,7 +139,8 @@ abstract class ProjectDatabase : RoomDatabase() {
             MIGRATION_6_7,
             MIGRATION_7_8,
             MIGRATION_8_9,
-            MIGRATION_9_10
+            MIGRATION_9_10,
+            MIGRATION_10_11
         )
     }
 }
@@ -169,7 +178,8 @@ data class ProjectMediaAssetEntity(
     val importStatus: String,
     val lastVerifiedAtEpochMs: Long,
     val notes: String = "",
-    val tagsJson: String = "[]"
+    val tagsJson: String = "[]",
+    val captureJson: String = "{}"
 )
 
 fun ProjectMediaAsset.toProjectMediaAssetEntity(projectId: String): ProjectMediaAssetEntity {
@@ -189,7 +199,8 @@ fun ProjectMediaAsset.toProjectMediaAssetEntity(projectId: String): ProjectMedia
         importStatus = importStatus,
         lastVerifiedAtEpochMs = lastVerifiedAtEpochMs,
         notes = normalizeMediaAssetNotes(notes),
-        tagsJson = encodeMediaAssetTags(tags)
+        tagsJson = encodeMediaAssetTags(tags),
+        captureJson = capture?.toJson()?.toString() ?: "{}"
     )
 }
 
@@ -209,7 +220,8 @@ fun ProjectMediaAssetEntity.toProjectMediaAsset(): ProjectMediaAsset {
         importStatus = importStatus,
         lastVerifiedAtEpochMs = lastVerifiedAtEpochMs,
         notes = normalizeMediaAssetNotes(notes),
-        tags = decodeMediaAssetTags(tagsJson)
+        tags = decodeMediaAssetTags(tagsJson),
+        capture = runCatching { captureMetadataFromJson(org.json.JSONObject(captureJson)) }.getOrNull()
     )
 }
 
