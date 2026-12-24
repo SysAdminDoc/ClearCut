@@ -35,6 +35,17 @@ class MediaImportEngine @Inject constructor(
         }
     }
 
+    /**
+     * [inspectSourceColor] for a source that opens right now, or null when it's missing or
+     * unreadable, so a project open never records "inspected" for media it couldn't read.
+     */
+    fun inspectSourceColorIfReadable(uri: Uri): SourceColorMetadata? {
+        val readable = runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length != 0L } ?: false
+        }.getOrDefault(false)
+        return if (readable) inspectSourceColor(uri) else null
+    }
+
     private fun inspectImage(uri: Uri, mimeType: String?): SourceColorMetadata {
         val formats = buildSet {
             inspectUltraHdrGainMapFormat(uri)?.let { add(it) }

@@ -276,6 +276,27 @@ class ClipEditingDelegate(
         )
     }
 
+    /**
+     * Reads, once per project open, the color of every clip imported before ClearCut
+     * inspected it and saves the result. Missing media stays uninspected.
+     */
+    fun backfillSourceColor() {
+        val sources = uninspectedColorSources(stateFlow.value.tracks)
+        if (sources.isEmpty()) return
+        scope.launch {
+            val inspected = withContext(Dispatchers.IO) {
+                sources.mapNotNull { (key, uri) ->
+                    mediaImportEngine.inspectSourceColorIfReadable(uri)?.let { key to it }
+                }.toMap()
+            }
+            if (inspected.isEmpty()) return@launch
+            stateFlow.update { it.copy(tracks = withBackfilledColor(it.tracks, inspected)) }
+            // HDR sources change how the preview tone-maps, so the player is rebuilt for them.
+            if (inspected.values.any { it.hasHdr }) rebuildPlayerTimeline()
+            saveProject()
+        }
+    }
+
     fun relinkMedia(oldUri: Uri, newUri: Uri) {
         scope.launch {
             val mediaInfo = try {

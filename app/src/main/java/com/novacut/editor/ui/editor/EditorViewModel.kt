@@ -1284,6 +1284,7 @@ class EditorViewModel @Inject constructor(
         applyAutoSaveSettings()
         if (outcome is ProjectAutoSave.LoadOutcome.Loaded) {
             refreshMediaRelinkReports(openPanelOnProblems = true)
+            clipEditingDelegate.backfillSourceColor()
         }
     }
 
