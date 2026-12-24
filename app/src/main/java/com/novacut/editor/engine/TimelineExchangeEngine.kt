@@ -46,6 +46,14 @@ class TimelineExchangeEngine @Inject constructor(
         const val OTIO_ROOT_SCHEMA = "Timeline.1"
         const val OTIO_SCHEMA_VERSION = "0.15"
         const val OTIO_ADAPTER_RANGE = "0.15-0.16"
+
+        /**
+         * Kept at 1.11 on purpose (reviewed 2026-12-24). Final Cut Pro 12 writes 1.14 and 13
+         * writes 1.15, and both still import 1.11. Every element and attribute the export
+         * writes is declared the same way in the 1.11 and 1.14 DTDs (1.15's isn't published),
+         * so a higher number adds nothing and shuts out readers that stop at an older version.
+         * Raise it only together with a change that needs a newer element.
+         */
         const val FCPXML_VERSION = "1.11"
         const val EDL_STANDARD = "CMX 3600"
         const val OTIO_SCHEMA_METADATA_KEY = "clearcut_otio_schema_version"
@@ -1450,7 +1458,9 @@ class TimelineExchangeEngine @Inject constructor(
             val assetId = "r${index + 1}"
             val hasVideo = if (videoEngine?.hasVisualTrack(clip.sourceUri) ?: true) "1" else "0"
             val hasAudio = if (videoEngine?.hasAudioTrack(clip.sourceUri) ?: true) "1" else "0"
-            sb.appendLine("""    <asset id="$assetId" name="${xmlEscape(clipDisplayName(clip))}" src="${xmlEscape(uri)}" start="0s" duration="${msToFcpxmlTime(clip.sourceDurationMs, timebase)}" hasVideo="$hasVideo" hasAudio="$hasAudio">""")
+            // Since FCPXML 1.9 the media location lives only on media-rep; an asset src
+            // attribute isn't declared, and Final Cut refuses a document that carries one.
+            sb.appendLine("""    <asset id="$assetId" name="${xmlEscape(clipDisplayName(clip))}" start="0s" duration="${msToFcpxmlTime(clip.sourceDurationMs, timebase)}" hasVideo="$hasVideo" hasAudio="$hasAudio">""")
             sb.appendLine("""      <media-rep kind="original-media" src="${xmlEscape(uri)}"/>""")
             sb.appendLine("""    </asset>""")
         }
@@ -1464,7 +1474,15 @@ class TimelineExchangeEngine @Inject constructor(
 
         // Primary storyline (first video track)
         val primaryTrack = tracks.firstOrNull { it.type == TrackType.VIDEO }
+        // A spine is serial: each item starts where the last one ended, so empty time
+        // between clips has to be an explicit gap rather than a jump in offset.
+        var spineEndMs = 0L
         primaryTrack?.clips?.sortedBy { it.timelineStartMs }?.forEach { clip ->
+            if (clip.timelineStartMs > spineEndMs) {
+                sb.appendLine(
+                    """            <gap name="Gap" offset="${msToFcpxmlTime(spineEndMs, timebase)}" duration="${msToFcpxmlTime(clip.timelineStartMs - spineEndMs, timebase)}"/>"""
+                )
+            }
             val assetIndex = mediaRefs.keys.indexOf(clip.sourceUri.toString())
             val assetId = "r${assetIndex + 1}"
             val offset = msToFcpxmlTime(clip.timelineStartMs, timebase)
@@ -1472,6 +1490,7 @@ class TimelineExchangeEngine @Inject constructor(
             val duration = msToFcpxmlTime(clip.trimEndMs - clip.trimStartMs, timebase)
 
             sb.appendLine("""            <asset-clip ref="$assetId" name="${xmlEscape(clipDisplayName(clip))}" offset="$offset" start="$start" duration="$duration"/>""")
+            spineEndMs = maxOf(spineEndMs, clip.timelineStartMs + (clip.trimEndMs - clip.trimStartMs))
         }
 
         sb.appendLine("""          </spine>""")

@@ -222,6 +222,73 @@ class TimelineExchangeEngineTest {
     }
 
     @Test
+    fun fcpxmlExportUsesOnlyWhatTheVersion111DtdDeclares() {
+        val opening = clip("opening", "file:///media/opening.mp4", 2_000L, name = "Opening")
+        val later = clip("later", "file:///media/later.mp4", 1_000L, timelineStartMs = 3_000L, name = "Later")
+        val xml = engine.exportToFcpxml(
+            tracks = listOf(Track(type = TrackType.VIDEO, index = 0, clips = listOf(opening, later))),
+            projectName = "DTD check",
+            timebase = TimelineTimebase(30),
+        )
+
+        // Attributes the FCPXML 1.11 DTD declares for each element the export writes, and
+        // the ones it marks #REQUIRED. Anything else makes Final Cut refuse the document.
+        val declared = mapOf(
+            "fcpxml" to setOf("version"),
+            "resources" to emptySet(),
+            "format" to setOf("id", "name", "frameDuration", "fieldOrder", "width", "height", "paspH", "paspV", "colorSpace", "projection", "stereoscopic"),
+            "asset" to setOf("id", "name", "uid", "start", "duration", "hasVideo", "format", "hasAudio", "videoSources", "audioSources", "audioChannels", "audioRate"),
+            "media-rep" to setOf("kind", "sig", "src", "suggestedFilename"),
+            "library" to setOf("location", "colorProcessing"),
+            "event" to setOf("name", "uid"),
+            "project" to setOf("name", "uid", "id", "modDate"),
+            "sequence" to setOf("format", "duration", "tcStart", "tcFormat", "audioLayout", "audioRate", "renderFormat", "keywords"),
+            "spine" to setOf("lane", "offset", "name", "format"),
+            "gap" to setOf("name", "offset", "start", "duration", "enabled"),
+            "asset-clip" to setOf("ref", "lane", "offset", "name", "start", "duration", "enabled", "srcEnable", "audioStart", "audioDuration", "format", "tcStart", "tcFormat", "modDate", "audioRole", "videoRole"),
+        )
+        val required = mapOf(
+            "format" to setOf("id"),
+            "asset" to setOf("id"),
+            "media-rep" to setOf("src"),
+            "sequence" to setOf("format"),
+            "gap" to setOf("duration"),
+            "asset-clip" to setOf("ref"),
+        )
+        val root = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(org.xml.sax.InputSource(java.io.StringReader(xml))).documentElement
+        assertEquals("1.11", root.getAttribute("version"))
+        fun elements(parent: org.w3c.dom.Element): List<org.w3c.dom.Element> =
+            (0 until parent.childNodes.length).mapNotNull { parent.childNodes.item(it) as? org.w3c.dom.Element }
+        fun check(element: org.w3c.dom.Element) {
+            val tag = element.tagName
+            val allowed = declared[tag]
+            assertTrue("<$tag> is not something the exporter should write", allowed != null)
+            for (index in 0 until element.attributes.length) {
+                val name = element.attributes.item(index).nodeName
+                assertTrue("<$tag $name> is not declared in FCPXML 1.11", name in allowed.orEmpty())
+            }
+            required[tag].orEmpty().forEach { name ->
+                assertTrue("<$tag> is missing its required $name", element.hasAttribute(name))
+            }
+            if (tag == "asset") assertTrue("<asset> needs a media-rep", elements(element).any { it.tagName == "media-rep" })
+            elements(element).forEach(::check)
+        }
+        check(root)
+
+        // The spine is serial, so the second between the clips is a gap, not a jump in offset.
+        val spine = root.getElementsByTagName("spine").item(0) as org.w3c.dom.Element
+        assertEquals(listOf("asset-clip", "gap", "asset-clip"), elements(spine).map { it.tagName })
+        assertEquals(listOf("0/30s", "2/1s", "3/1s"), elements(spine).map { it.getAttribute("offset") })
+        assertEquals("1/1s", elements(spine)[1].getAttribute("duration"))
+
+        val imported = engine.importFromFcpxml(xml, ::testUri)
+        assertEquals(emptyList<String>(), imported.warnings)
+        assertEquals(listOf(0L, 3_000L), imported.tracks.single().clips.map { it.timelineStartMs })
+        assertEquals("file:///media/later.mp4", imported.tracks.single().clips[1].sourceUri.toString())
+    }
+
+    @Test
     fun editDecisionJsonRoundTripMapsClipsMarkersCaptionsAndTimebase() {
         val source = clip(
             id = "decision-clip",
