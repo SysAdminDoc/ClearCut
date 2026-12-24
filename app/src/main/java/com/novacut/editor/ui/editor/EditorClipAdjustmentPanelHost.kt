@@ -388,6 +388,7 @@ fun BoxScope.EditorClipAdjustmentPanelHost(
             onTranslationTargetSelected = viewModel::runCaptionTranslation,
             onTranslationUserEdit = viewModel::applyCaptionTranslationEdit,
             onTranslationRegenerate = viewModel::regenerateCaptionTranslation,
+            onSeekTo = { clipTimeMs -> viewModel.seekTo(clipTimeMs + (clip?.timelineStartMs ?: 0L)) },
             onClose = viewModel::hideCaptionEditor
         )
     }

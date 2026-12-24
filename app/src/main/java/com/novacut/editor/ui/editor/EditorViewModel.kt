@@ -738,6 +738,7 @@ class EditorViewModel @Inject constructor(
     private var captionTranslationJob: Job? = null
     private var autoEditJob: Job? = null
     private var reframeJob: Job? = null
+    private val captionExportReview = CaptionExportReview()
     private var autoEditGenerationId: Long = 0L
     private var cutAssistantReviewJob: Job? = null
     private val projectMediaManifestCacheLock = Any()
@@ -5731,6 +5732,7 @@ class EditorViewModel @Inject constructor(
             showToast(text(R.string.vm_no_captions_to_export_toast))
             return
         }
+        captionExportReview.blockedMessage(_state.value.tracks, appContext)?.let { showToast(it); return }
         viewModelScope.launch {
             val dir = java.io.File(appContext.getExternalFilesDir(null), "subtitles")
             dir.mkdirs()
@@ -6053,7 +6055,13 @@ class EditorViewModel @Inject constructor(
         if (colorPolicyChanged) rebuildPlayerTimeline()
     }
 
-    fun startExport(outputDir: File) = exportDelegate.startExport(outputDir)
+    fun startExport(outputDir: File) {
+        // A subtitle sidecar gets the same warning review as a subtitle export.
+        if (_state.value.exportConfig.subtitleFormat != null) {
+            captionExportReview.blockedMessage(_state.value.tracks, appContext)?.let { showToast(it); return }
+        }
+        exportDelegate.startExport(outputDir)
+    }
     fun getShareIntent(): Intent? = exportDelegate.getShareIntent()
     fun saveToGallery() = exportDelegate.saveToGallery()
 

@@ -3144,6 +3144,24 @@
     <string name="vm_mute_range_no_audio_toast">El rango seleccionado no contiene un clip de audio.</string>
     <string name="vm_multi_effects_pasted_toast">Efectos pegados en %1$d clips</string>
     <string name="vm_no_captions_to_export_toast">No hay subtítulos para exportar</string>
+    <plurals name="subtitle_export_review">
+        <item quantity="one">%1$d aviso en los subtítulos. Revísalo en Subtítulos o vuelve a exportar para dejarlos como están.</item>
+        <item quantity="other">%1$d avisos en los subtítulos. Revísalos en Subtítulos o vuelve a exportar para dejarlos como están.</item>
+        <item quantity="many">%1$d avisos en los subtítulos. Revísalos en Subtítulos o vuelve a exportar para dejarlos como están.</item>
+    </plurals>
+    <string name="caption_checks_title">Revisión de subtítulos</string>
+    <string name="caption_checks_none">No se encontraron problemas.</string>
+    <string name="caption_checks_description">Son solo avisos y nada cambia a menos que lo edites. Toca uno para ir a ese subtítulo.</string>
+    <string name="caption_checks_cps_adult">%1$d caracteres por segundo</string>
+    <string name="caption_checks_cps_children">%1$d para niños</string>
+    <string name="caption_check_reading_speed">%1$s: %2$d caracteres por segundo (límite %3$d)</string>
+    <string name="caption_check_too_short">%1$s: en pantalla %2$.1f s (mínimo %3$.1f s)</string>
+    <string name="caption_check_too_long">%1$s: en pantalla %2$.1f s (máximo %3$.1f s)</string>
+    <string name="caption_check_too_many_lines">%1$s: %2$d líneas (máximo %3$d)</string>
+    <string name="caption_check_line_too_long">%1$s: una línea de %2$d caracteres (máximo %3$d)</string>
+    <string name="caption_check_overlap">%1$s: se solapa %2$.1f s con el siguiente subtítulo</string>
+    <string name="caption_check_safe_area">%1$s: queda fuera del área segura</string>
+    <string name="caption_check_invalid_timing">%1$s: no tiene duración, así que los reproductores lo omiten</string>
     <string name="vm_subtitle_exported_toast">Exportado a %1$s</string>
     <string name="vm_subtitle_export_failed_toast">La exportación falló</string>
     <string name="vm_need_voice_music_ducking_toast">Se necesitan pistas de voz y música para el ducking</string>

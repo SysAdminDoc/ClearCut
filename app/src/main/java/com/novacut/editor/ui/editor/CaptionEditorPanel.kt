@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.novacut.editor.R
+import com.novacut.editor.engine.CaptionQualityChecker
 import com.novacut.editor.engine.CaptionImportEngine
 import com.novacut.editor.engine.CaptionTranslationEngine.EditorRow
 import com.novacut.editor.engine.CaptionTranslationEngine.LanguagePairQuality
@@ -81,6 +83,7 @@ fun CaptionEditorPanel(
     onTranslationTargetSelected: (String) -> Unit = {},
     onTranslationUserEdit: (rowIndex: Int, newTargetText: String) -> Unit = { _, _ -> },
     onTranslationRegenerate: (rowIndex: Int) -> Unit = {},
+    onSeekTo: (clipTimeMs: Long) -> Unit = {},
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -98,6 +101,9 @@ fun CaptionEditorPanel(
     val isCompactLayout = LocalConfiguration.current.screenWidthDp < 430
     val captionStylesSectionDescription = stringResource(R.string.cd_caption_styles_section)
     val newCaptionText = stringResource(R.string.caption_new_default)
+    val context = LocalContext.current
+    var captionRules by remember { mutableStateOf(captionQualityRules(context)) }
+    val captionIssues = remember(captions, captionRules) { CaptionQualityChecker.check(captions, captionRules) }
 
     fun createCaption() {
         val newCaption = Caption(
@@ -203,6 +209,22 @@ fun CaptionEditorPanel(
                     modifier = Modifier.widthIn(min = 132.dp)
                 )
             }
+        }
+
+        if (captions.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            CaptionChecksCard(
+                issues = captionIssues,
+                rules = captionRules,
+                onMaxCpsChange = { cps ->
+                    saveCaptionMaxCps(context, cps)
+                    captionRules = captionRules.copy(maxCharsPerSecond = cps)
+                },
+                onIssueSelected = { issue ->
+                    editingCaption = captions.find { it.id == issue.captionId }
+                    onSeekTo(issue.startTimeMs)
+                },
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
