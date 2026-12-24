@@ -80,10 +80,10 @@ class DestructiveActionRecoverabilityTest {
         try {
             assertTrue(manager.deleteTemplate(templateId))
             assertFalse(templateFile.exists())
-            assertTrue(manager.isTemplateRestorable(templateId))
+            assertTrue(File(context.filesDir, "templates/trash/$templateId.json").isFile)
             assertTrue(manager.restoreTemplate(templateId))
             assertTrue(templateFile.isFile)
-            assertFalse(manager.isTemplateRestorable(templateId))
+            assertFalse(File(context.filesDir, "templates/trash/$templateId.json").exists())
         } finally {
             templateFile.delete()
             File(context.filesDir, "templates/trash/$templateId.json").delete()
@@ -141,7 +141,7 @@ class DestructiveActionRecoverabilityTest {
 
             assertTrue(manager.deleteTemplate(currentId))
             assertFalse(staleFile.exists())
-            assertTrue(manager.isTemplateRestorable(currentId))
+            assertTrue(File(trashDir, "$currentId.json").isFile)
         } finally {
             currentFile.delete()
             File(trashDir, "$currentId.json").delete()

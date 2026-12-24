@@ -183,9 +183,6 @@ class TemplateManager @Inject constructor(
         return trashFile.renameTo(templateFile)
     }
 
-    /** True when [id] is sitting in the trash and can still be restored. */
-    fun isTemplateRestorable(id: String): Boolean = trashFileForId(id)?.exists() == true
-
     private fun trashFileForId(id: String): File? {
         val templateFile = templateFileForId(id) ?: return null
         return File(File(templateDir, "trash"), templateFile.name)
