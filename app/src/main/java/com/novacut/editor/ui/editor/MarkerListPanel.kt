@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,11 +57,13 @@ fun MarkerListPanel(
     onDelete: (String) -> Unit,
     onUpdateLabel: (String, String) -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    indexContent: (@Composable () -> Unit)? = null
 ) {
     val semanticColors = LocalClearCutColors.current
     var filterColor by remember { mutableStateOf<MarkerColor?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+    var showIndex by rememberSaveable { mutableStateOf(false) }
     val filtered = markers
         .filter { filterColor == null || it.color == filterColor }
         .filter {
@@ -80,178 +83,185 @@ fun MarkerListPanel(
         modifier = modifier,
         scrollable = true
     ) {
-        PremiumPanelCard(accent = ClearCutAccents.Blue) {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val isCompactLayout = maxWidth < 420.dp
-                if (isCompactLayout) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column {
-                            Text(
-                                text = stringResource(R.string.panel_marker_header, filtered.size),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = semanticColors.text
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = if (markers.isEmpty()) {
-                                    stringResource(R.string.panel_marker_empty_description)
-                                } else {
-                                    stringResource(R.string.panel_marker_browse_description)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = semanticColors.subtext
-                            )
+        if (indexContent != null) {
+            SequenceIndexTabs(showIndex = showIndex, onShowIndex = { showIndex = it })
+        }
+        if (showIndex && indexContent != null) {
+            indexContent()
+        } else {
+            PremiumPanelCard(accent = ClearCutAccents.Blue) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val isCompactLayout = maxWidth < 420.dp
+                    if (isCompactLayout) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.panel_marker_header, filtered.size),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = semanticColors.text
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = if (markers.isEmpty()) {
+                                        stringResource(R.string.panel_marker_empty_description)
+                                    } else {
+                                        stringResource(R.string.panel_marker_browse_description)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = semanticColors.subtext
+                                )
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                PremiumPanelPill(
+                                    text = stringResource(R.string.panel_marker_total, markers.size),
+                                    accent = ClearCutAccents.Blue
+                                )
+                                PremiumPanelPill(
+                                    text = filterColor?.name ?: stringResource(R.string.panel_marker_all),
+                                    accent = filterColor?.let(::markerAccent) ?: ClearCutAccents.Green
+                                )
+                            }
                         }
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
                         ) {
-                            PremiumPanelPill(
-                                text = stringResource(R.string.panel_marker_total, markers.size),
-                                accent = ClearCutAccents.Blue
-                            )
-                            PremiumPanelPill(
-                                text = filterColor?.name ?: stringResource(R.string.panel_marker_all),
-                                accent = filterColor?.let(::markerAccent) ?: ClearCutAccents.Green
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.panel_marker_header, filtered.size),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = semanticColors.text
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = if (markers.isEmpty()) {
+                                        stringResource(R.string.panel_marker_empty_description)
+                                    } else {
+                                        stringResource(R.string.panel_marker_browse_description)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = semanticColors.subtext
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                PremiumPanelPill(
+                                    text = stringResource(R.string.panel_marker_total, markers.size),
+                                    accent = ClearCutAccents.Blue
+                                )
+                                PremiumPanelPill(
+                                    text = filterColor?.name ?: stringResource(R.string.panel_marker_all),
+                                    accent = filterColor?.let(::markerAccent) ?: ClearCutAccents.Green
+                                )
+                            }
                         }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.panel_marker_search),
+                            color = semanticColors.subtext
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = stringResource(R.string.cd_search),
+                            tint = semanticColors.subtext
+                        )
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ClearCutAccents.Blue,
+                        unfocusedBorderColor = semanticColors.cardStroke,
+                        focusedTextColor = semanticColors.text,
+                        unfocusedTextColor = semanticColors.text,
+                        cursorColor = ClearCutAccents.Blue
+                    )
+                )
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MarkerFilterChip(
+                        label = stringResource(R.string.panel_marker_all),
+                        accent = ClearCutAccents.Blue,
+                        selected = filterColor == null,
+                        onClick = { filterColor = null }
+                    )
+                    MarkerColor.entries.forEach { color ->
+                        MarkerFilterChip(
+                            label = color.name.lowercase().replaceFirstChar { it.uppercase() },
+                            accent = markerAccent(color),
+                            selected = filterColor == color,
+                            onClick = { filterColor = if (filterColor == color) null else color }
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            PremiumPanelCard(accent = ClearCutAccents.Green) {
+                if (filtered.isEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BookmarkBorder,
+                            contentDescription = stringResource(R.string.cd_bookmarks),
+                            tint = semanticColors.overlayStrong,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = if (markers.isEmpty()) {
+                                stringResource(R.string.panel_marker_no_markers)
+                            } else {
+                                stringResource(R.string.panel_marker_no_matches)
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = semanticColors.text
+                        )
+                        Text(
+                            text = if (markers.isEmpty()) {
+                                stringResource(R.string.panel_marker_empty_description)
+                            } else {
+                                stringResource(R.string.panel_marker_filtered_description)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = semanticColors.subtext
+                        )
                     }
                 } else {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.panel_marker_header, filtered.size),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = semanticColors.text
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = if (markers.isEmpty()) {
-                                    stringResource(R.string.panel_marker_empty_description)
-                                } else {
-                                    stringResource(R.string.panel_marker_browse_description)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = semanticColors.subtext
+                        filtered.forEach { marker ->
+                            MarkerRow(
+                                marker = marker,
+                                onJumpTo = { onJumpTo(marker.timeMs) },
+                                onDelete = { onDelete(marker.id) },
+                                onUpdateLabel = { onUpdateLabel(marker.id, it) }
                             )
                         }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            PremiumPanelPill(
-                                text = stringResource(R.string.panel_marker_total, markers.size),
-                                accent = ClearCutAccents.Blue
-                            )
-                            PremiumPanelPill(
-                                text = filterColor?.name ?: stringResource(R.string.panel_marker_all),
-                                accent = filterColor?.let(::markerAccent) ?: ClearCutAccents.Green
-                            )
-                        }
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.panel_marker_search),
-                        color = semanticColors.subtext
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = stringResource(R.string.cd_search),
-                        tint = semanticColors.subtext
-                    )
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ClearCutAccents.Blue,
-                    unfocusedBorderColor = semanticColors.cardStroke,
-                    focusedTextColor = semanticColors.text,
-                    unfocusedTextColor = semanticColors.text,
-                    cursorColor = ClearCutAccents.Blue
-                )
-            )
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                MarkerFilterChip(
-                    label = stringResource(R.string.panel_marker_all),
-                    accent = ClearCutAccents.Blue,
-                    selected = filterColor == null,
-                    onClick = { filterColor = null }
-                )
-                MarkerColor.entries.forEach { color ->
-                    MarkerFilterChip(
-                        label = color.name.lowercase().replaceFirstChar { it.uppercase() },
-                        accent = markerAccent(color),
-                        selected = filterColor == color,
-                        onClick = { filterColor = if (filterColor == color) null else color }
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        PremiumPanelCard(accent = ClearCutAccents.Green) {
-            if (filtered.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.BookmarkBorder,
-                        contentDescription = stringResource(R.string.cd_bookmarks),
-                        tint = semanticColors.overlayStrong,
-                        modifier = Modifier.size(30.dp)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (markers.isEmpty()) {
-                            stringResource(R.string.panel_marker_no_markers)
-                        } else {
-                            stringResource(R.string.panel_marker_no_matches)
-                        },
-                        style = MaterialTheme.typography.titleSmall,
-                        color = semanticColors.text
-                    )
-                    Text(
-                        text = if (markers.isEmpty()) {
-                            stringResource(R.string.panel_marker_empty_description)
-                        } else {
-                            stringResource(R.string.panel_marker_filtered_description)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = semanticColors.subtext
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    filtered.forEach { marker ->
-                        MarkerRow(
-                            marker = marker,
-                            onJumpTo = { onJumpTo(marker.timeMs) },
-                            onDelete = { onDelete(marker.id) },
-                            onUpdateLabel = { onUpdateLabel(marker.id, it) }
-                        )
                     }
                 }
             }

@@ -3549,4 +3549,26 @@
     <string name="trim_edges_exact_action">Cortar con precisión</string>
     <string name="trim_edges_exact_hint">Desactiva el recorte rápido para esta exportación. Tu recorte no cambia.</string>
     <string name="trim_edges_seconds">%1$s s</string>
+    <!-- Sequence index: the Everything tab of the markers panel -->
+    <string name="sequence_index_tab_markers">Marcadores</string>
+    <string name="sequence_index_tab_everything">Todo</string>
+    <string name="sequence_index_search">Buscar clips, medios y marcadores</string>
+    <string name="sequence_index_filter_markers">Solo marcadores</string>
+    <string name="sequence_index_filter_offline">Sin conexión</string>
+    <string name="sequence_index_filter_proxy">Con proxy</string>
+    <string name="sequence_index_track">%1$s %2$d</string>
+    <string name="sequence_index_marker">Marcador</string>
+    <string name="sequence_index_meta">%1$s · %2$s</string>
+    <string name="sequence_index_range">%1$s a %2$s</string>
+    <string name="sequence_index_duration">Dura %1$s</string>
+    <string name="sequence_index_source_range">Origen %1$s a %2$s</string>
+    <string name="sequence_index_empty">Todavía no hay nada en la línea de tiempo.</string>
+    <string name="sequence_index_no_matches">Nada coincide con estos filtros.</string>
+    <string name="sequence_index_clear_filters">Borrar filtros</string>
+    <string name="sequence_index_truncated">Se muestran los primeros %1$d. Busque o filtre para encontrar el resto.</string>
+    <plurals name="sequence_index_count">
+        <item quantity="one">%d elemento</item>
+        <item quantity="other">%d elementos</item>
+        <item quantity="many">%d elementos</item>
+    </plurals>
 </resources>

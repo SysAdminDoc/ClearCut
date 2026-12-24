@@ -37,6 +37,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.novacut.editor.R
+import com.novacut.editor.engine.SequenceIndexKind
+import com.novacut.editor.engine.buildSequenceIndex
 import com.novacut.editor.ui.ClearCutTestTags
 import com.novacut.editor.model.BatchExportSourceRange
 import com.novacut.editor.model.Clip
@@ -435,7 +437,25 @@ fun BoxScope.EditorUtilityPanelHost(
             onJumpTo = { viewModel.seekTo(it) },
             onDelete = viewModel::deleteTimelineMarker,
             onUpdateLabel = viewModel::updateMarkerLabel,
-            onClose = viewModel::hideMarkerList
+            onClose = viewModel::hideMarkerList,
+            indexContent = {
+                val indexRows = remember(state.tracks, state.timelineMarkers, state.media.relinkReports) {
+                    buildSequenceIndex(
+                        tracks = state.tracks,
+                        markers = state.timelineMarkers,
+                        offlineClipIds = state.media.relinkReports.filterValues { it.isMissing }.keys
+                    ) { clip -> clip.sourceUri.lastPathSegment?.substringAfterLast('/') }
+                }
+                SequenceIndexList(
+                    rows = indexRows,
+                    onRowSelected = { row ->
+                        if (row.kind == SequenceIndexKind.CLIP && row.trackId != null) {
+                            viewModel.selectClip(row.id, row.trackId)
+                        }
+                        viewModel.seekTo(row.timelineInMs)
+                    }
+                )
+            }
         )
     }
 
