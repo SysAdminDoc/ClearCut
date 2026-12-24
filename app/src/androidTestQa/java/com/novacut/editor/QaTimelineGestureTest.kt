@@ -1,6 +1,7 @@
 package com.novacut.editor
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -81,9 +82,8 @@ class QaTimelineGestureTest {
     @Test
     fun pinchingTheTimelineZoomsInWithoutAnUndoEntry() {
         val clip = editor.importFixture()
-        // Zoom out first. A new project is fitted to fill the timeline, and the clip
-        // block is measured against the timeline's width, so it has to stay narrower
-        // than the timeline at the end of the pinch for its width to read the zoom.
+        // Zoom out first. A new project is fitted to fill the timeline, and both
+        // fingers need bare track to the clip's right.
         val zoomOut = editor.targetContext.getString(R.string.cd_zoom_out)
         repeat(5) {
             compose.onNodeWithContentDescription(zoomOut).performClick()
@@ -113,6 +113,33 @@ class QaTimelineGestureTest {
         val zoom = editor.pixelsPerMs(clip) / scaleBefore
         assertTrue("pinching out should zoom in, zoomed ${"%.2f".format(zoom)}x", zoom in 1.5f..4.3f)
         assertEquals("zooming is a view change, not an edit", history, editor.undoHistory())
+    }
+
+    @Test
+    fun aClipZoomedPastTheScreenFillsItWhileScrolledThroughItsMiddle() {
+        val clip = editor.importFixture()
+        val zoomIn = editor.targetContext.getString(R.string.cd_zoom_in)
+        repeat(20) {
+            compose.onNodeWithContentDescription(zoomIn).performClick()
+            compose.waitForIdle()
+        }
+        // A tap on the overview's middle centers the view on the middle of the project.
+        compose.onNodeWithContentDescription(editor.targetContext.getString(R.string.cd_timeline_overview))
+            .performTouchInput { click(center) }
+        compose.waitForIdle()
+
+        val block = editor.clipNode(clip)
+        val ppm = editor.pixelsPerMs(clip, block)
+        assertEquals("full zoom draws 1.5 px per ms", 1.5f, ppm, 0.01f)
+        // boundsInRoot is what the track row shows of the block; the block's own
+        // bounds have to reach past it on both sides.
+        val shown = block.boundsInRoot
+        val left = block.positionInRoot.x
+        val right = left + block.size.width
+        assertTrue("the row shows ${shown.width}px of the clip", shown.width > 200f)
+        assertTrue("the block starts past the row's left ($left vs ${shown.left})", left < shown.left - 8f)
+        assertTrue("the block ends past the row's right ($right vs ${shown.right})", right > shown.right + 8f)
+        assertTrue("the clip is wider than the row", ppm * clip.durationMs > shown.width * 2f)
     }
 
     @Test

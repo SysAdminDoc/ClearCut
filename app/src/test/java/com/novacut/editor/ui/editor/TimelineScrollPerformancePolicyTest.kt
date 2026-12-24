@@ -21,17 +21,14 @@ class TimelineScrollPerformancePolicyTest {
     }
 
     @Test
-    fun timelineUsesLazyCacheWindowAndVisibilityGating() {
+    fun timelineGatesClipContentOnVisibilityAndDrawsOnlyTheFramesInView() {
         val source = locate("app/src/main/java/com/novacut/editor/ui/editor/Timeline.kt").readText()
 
-        assertTrue(source.contains("LazyLayoutCacheWindow"))
-        assertTrue(source.contains("LazyRow("))
-        assertTrue(source.contains("itemsIndexed("))
-        assertTrue(source.contains("rememberLazyListState(cacheWindow = cacheWindow)"))
         assertTrue(source.contains("onVisibilityChanged(minFractionVisible = 0f)"))
-        assertTrue(source.contains("TimelineScrollPerformancePolicy.CACHE_WINDOW_AHEAD_DP"))
         assertTrue(source.contains("TimelineScrollPerformancePolicy.shouldRenderExpensiveContent"))
-        assertTrue(source.contains("userScrollEnabled = false"))
+        // The strip draws the thumbnails inside the clip's on-screen slice and no others
+        // (TimelineClipLayoutTest covers which ones).
+        assertTrue(source.contains("drawTimelineThumbnails(thumbs, clipWindow.hiddenStartPx, clipWindow.hiddenEndPx)"))
     }
 
     @Test
@@ -42,14 +39,6 @@ class TimelineScrollPerformancePolicyTest {
 
         assertTrue(source.contains("FrameTimingMetric()"))
         assertTrue(source.contains("scrubTimelineViewport()"))
-    }
-
-    @Test
-    fun cacheWindowKeepsAheadPrefetchLargerThanBehindRetention() {
-        assertTrue(
-            TimelineScrollPerformancePolicy.CACHE_WINDOW_AHEAD_DP >
-                TimelineScrollPerformancePolicy.CACHE_WINDOW_BEHIND_DP
-        )
     }
 
     private fun locate(relativePath: String): File {

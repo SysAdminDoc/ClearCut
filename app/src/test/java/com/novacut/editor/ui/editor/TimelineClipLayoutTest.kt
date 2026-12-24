@@ -355,6 +355,35 @@ class TimelineClipLayoutTest {
         assertEquals(2_000L, trailing.targetMs)
     }
 
+    @Test
+    fun `a clip wider than the screen is laid out as the slice on screen plus a margin`() {
+        // Ten minutes at full zoom (1.5 px/ms) is 900,000 px, past what a Constraints width holds.
+        val long = TimelineClipLayout(startPx = -400_000f, widthPx = 900_000f)
+        val window = long.drawWindow(viewportWidthPx = 1_080f, marginPx = 126f)
+        assertEquals(-126f, window.startPx, 0f)
+        assertEquals(1_332f, window.widthPx, 0f)
+        assertEquals(399_874f, window.hiddenStartPx, 0f)
+        assertEquals(498_794f, window.hiddenEndPx, 0f)
+        assertEquals(long.widthPx, window.hiddenStartPx + window.widthPx + window.hiddenEndPx, 0.5f)
+
+        assertEquals(TimelineClipWindow(100f, 500f, 0f, 0f), TimelineClipLayout(100f, 500f).drawWindow(1_080f, 126f))
+
+        // An edge just past the screen stays inside the margin, so its trim handle is still laid out.
+        val nearLeftEdge = TimelineClipLayout(startPx = -60f, widthPx = 5_000f).drawWindow(1_080f, 126f)
+        assertEquals(TimelineClipWindow(-60f, 1_266f, 0f, 3_734f), nearLeftEdge)
+    }
+
+    @Test
+    fun `only the thumbnails inside the drawn slice are drawn`() {
+        // Twenty frames over 900,000 px are 45,000 px apart.
+        assertEquals(8..8, visibleThumbnailRange(20, 900_000f, 360_000f, 1_332f))
+        assertEquals(7..8, visibleThumbnailRange(20, 900_000f, 359_000f, 1_332f))
+        assertEquals(0..19, visibleThumbnailRange(20, 1_000f, 0f, 1_000f))
+        assertEquals(19..19, visibleThumbnailRange(20, 1_000f, 990f, 1_000f))
+        assertTrue(visibleThumbnailRange(0, 1_000f, 0f, 500f).isEmpty())
+        assertTrue(visibleThumbnailRange(5, 1_000f, 0f, 0f).isEmpty())
+    }
+
     private fun clip(
         id: String,
         timelineStartMs: Long,

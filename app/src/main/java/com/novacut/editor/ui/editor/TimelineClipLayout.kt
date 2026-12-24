@@ -1,5 +1,7 @@
 package com.novacut.editor.ui.editor
 
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import com.novacut.editor.model.Clip
 import com.novacut.editor.model.TimelineMarker
 import com.novacut.editor.model.Track
@@ -14,6 +16,45 @@ internal data class TimelineClipLayout(
         return widthPx > 0f && startPx + widthPx > 0f && startPx < viewportWidthPx
     }
 }
+
+/**
+ * The part of a clip block worth laying out: the viewport plus a margin on each side.
+ * A block sized to the whole clip was capped at the track row's width, so a clip wider
+ * than the screen ended early or slid off the left edge, and at full zoom a long clip
+ * is wider than a Constraints width can hold. [hiddenStartPx] and [hiddenEndPx] are
+ * how much of the clip lies beyond each side of the drawn part.
+ */
+internal data class TimelineClipWindow(
+    val startPx: Float,
+    val widthPx: Float,
+    val hiddenStartPx: Float,
+    val hiddenEndPx: Float,
+)
+
+internal fun TimelineClipLayout.drawWindow(viewportWidthPx: Float, marginPx: Float): TimelineClipWindow {
+    val endPx = startPx + widthPx
+    val drawStartPx = maxOf(startPx, -marginPx)
+    val drawEndPx = minOf(endPx, viewportWidthPx + marginPx).coerceAtLeast(drawStartPx)
+    return TimelineClipWindow(
+        startPx = drawStartPx,
+        widthPx = drawEndPx - drawStartPx,
+        hiddenStartPx = drawStartPx - startPx,
+        hiddenEndPx = (endPx - drawEndPx).coerceAtLeast(0f),
+    )
+}
+
+/** Which of [count] thumbnails spread evenly over [clipWidthPx] show in a slice of it. */
+internal fun visibleThumbnailRange(count: Int, clipWidthPx: Float, hiddenStartPx: Float, sliceWidthPx: Float): IntRange {
+    if (count <= 0 || clipWidthPx <= 0f || sliceWidthPx <= 0f) return IntRange.EMPTY
+    val slotPx = clipWidthPx / count
+    val first = (hiddenStartPx / slotPx).toInt().coerceIn(0, count - 1)
+    val last = (kotlin.math.ceil((hiddenStartPx + sliceWidthPx) / slotPx).toInt() - 1).coerceIn(first, count - 1)
+    return first..last
+}
+
+/** A clip block's full width in px, since its drawn bounds only cover what's on screen. */
+internal val TimelineClipWidthPxKey = SemanticsPropertyKey<Float>("TimelineClipWidthPx")
+internal var SemanticsPropertyReceiver.timelineClipWidthPx by TimelineClipWidthPxKey
 
 internal data class TimelineClipContentVisibility(
     val showTrackBadge: Boolean,

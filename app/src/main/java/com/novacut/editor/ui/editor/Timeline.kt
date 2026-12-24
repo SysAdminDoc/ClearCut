@@ -8,10 +8,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -32,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onVisibilityChanged
@@ -75,42 +72,6 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private const val BASE_SCALE = 0.15f // pixels per ms at zoom 1.0
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun TimelineThumbnailStrip(
-    clipId: String,
-    quantizedZoom: Float,
-    clipWidthPx: Float,
-    thumbnails: List<Bitmap>,
-    cacheWindow: LazyLayoutCacheWindow,
-) {
-    val density = LocalDensity.current
-    val listState = rememberLazyListState(cacheWindow = cacheWindow)
-    val thumbnailWidth = with(density) {
-        (clipWidthPx / thumbnails.size.coerceAtLeast(1)).coerceAtLeast(1f).toDp()
-    }
-
-    LazyRow(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        userScrollEnabled = false,
-    ) {
-        itemsIndexed(
-            items = thumbnails,
-            key = { index, _ -> "${clipId}_${quantizedZoom}_$index" },
-        ) { _, bitmap ->
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = stringResource(R.string.cd_clip_thumbnail),
-                modifier = Modifier
-                    .width(thumbnailWidth)
-                    .fillMaxHeight(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            )
-        }
-    }
-}
 
 private fun timelineTrackHeight(track: Track, compact: Boolean): Dp = when {
     track.isCollapsed -> if (compact) 56.dp else 64.dp
@@ -667,12 +628,9 @@ fun Timeline(
             )
         )
     }
-    val thumbnailCacheWindow = remember {
-        LazyLayoutCacheWindow(
-            ahead = TimelineScrollPerformancePolicy.CACHE_WINDOW_AHEAD_DP.dp,
-            behind = TimelineScrollPerformancePolicy.CACHE_WINDOW_BEHIND_DP.dp,
-        )
-    }
+    // Clip blocks are laid out this far past each side of the screen, wider than a trim
+    // handle's touch zone, so a cut-off block's rounded edge never shows.
+    val clipDrawMarginPx = with(density) { 48.dp.toPx() }
     // 8dp snap threshold in px — constant for the lifetime of the density scope.
     val snapThresholdPx = with(density) { 8.dp.toPx() }
     val currentIsTrimMode by rememberUpdatedState(isTrimMode)
@@ -1778,8 +1736,8 @@ fun Timeline(
                                     pixelsPerMs = pixelsPerMs,
                                     timelineOffsetMs = track.effectiveTimelineOffsetMs(clip),
                                 )
-                                val clipStartPx = clipLayout.startPx
                                 val clipWidthPx = clipLayout.widthPx
+                                val clipWindow = clipLayout.drawWindow(timelineWidthPx, clipDrawMarginPx)
                                 val nextClipTransition = clip.tailTransition ?: track.clips.getOrNull(clipIdx + 1)?.headTransition
 
                                 if (clipLayout.isVisibleIn(timelineWidthPx)) {
@@ -2003,6 +1961,9 @@ fun Timeline(
                                     // Brush instance until selection or track-color state changes.
                                     val isClipMissing = clip.id in missingClipIds
                                     var isClipContentVisible by remember(clip.id) { mutableStateOf(true) }
+                                    val currentHiddenStartPx by rememberUpdatedState(clipWindow.hiddenStartPx)
+                                    val hiddenStartDp = with(density) { clipWindow.hiddenStartPx.toDp() }
+                                    val hiddenEndDp = with(density) { clipWindow.hiddenEndPx.toDp() }
                                     val clipBackgroundBrush = remember(isSelected, isMultiSelected, isClipMissing, clipColor) {
                                         Brush.horizontalGradient(
                                             when {
@@ -2027,8 +1988,8 @@ fun Timeline(
                                     }
                                     Box(
                                         modifier = Modifier
-                                            .offset(x = with(density) { clipStartPx.toDp() })
-                                            .width(with(density) { clipWidthPx.toDp() })
+                                            .offset(x = with(density) { clipWindow.startPx.toDp() })
+                                            .width(with(density) { clipWindow.widthPx.toDp() })
                                             .fillMaxHeight()
                                             .padding(vertical = 4.dp, horizontal = 1.dp)
                                             .clip(RoundedCornerShape(Radius.xs))
@@ -2051,6 +2012,7 @@ fun Timeline(
                                             .semantics {
                                                 contentDescription = clipContentDescription
                                                 role = Role.Button
+                                                timelineClipWidthPx = clipWidthPx
                                                 selected = isSelected || isMultiSelected
                                                 if (track.isLocked) {
                                                     stateDescription = lockedClipStateLabel
@@ -2125,7 +2087,7 @@ fun Timeline(
                                                             totalDeltaXPx = 0f
                                                             val clipWidthLocal = currentClip?.durationMs?.times(ppm) ?: 0f
                                                             zone = resolveTimelineClipGestureZone(
-                                                                touchXPx = offset.x,
+                                                                touchXPx = offset.x + currentHiddenStartPx,
                                                                 clipWidthPx = clipWidthLocal,
                                                                 trimHandleWidthPx = trimHandleWidthPx,
                                                                 isTrimMode = currentIsTrimMode
@@ -2241,16 +2203,11 @@ fun Timeline(
                                                 isClipContentVisible
                                             ) && track.type == TrackType.VIDEO
                                         ) {
-                                            val key = "${clip.id}_${quantizedZoom}"
-                                            val thumbs = thumbnails[key]
+                                            val thumbs = thumbnails["${clip.id}_${quantizedZoom}"]
                                             if (thumbs != null && thumbs.isNotEmpty()) {
-                                                TimelineThumbnailStrip(
-                                                    clipId = clip.id,
-                                                    quantizedZoom = quantizedZoom,
-                                                    clipWidthPx = clipWidthPx,
-                                                    thumbnails = thumbs,
-                                                    cacheWindow = thumbnailCacheWindow,
-                                                )
+                                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                                    drawTimelineThumbnails(thumbs, clipWindow.hiddenStartPx, clipWindow.hiddenEndPx)
+                                                }
                                             }
                                         }
 
@@ -2271,12 +2228,14 @@ fun Timeline(
                                             Canvas(modifier = Modifier.fillMaxSize()) {
                                                 if (track.showWaveform) {
                                                     if (waveform != null && waveform.isNotEmpty()) {
-                                                        drawTimelineWaveform(waveform, clipColor)
+                                                        drawTimelineWaveform(waveform, clipColor, clipWindow.hiddenStartPx, clipWindow.hiddenEndPx)
                                                     } else {
                                                         drawTimelineWaveformPlaceholder(clipColor)
                                                     }
                                                 }
-                                                if (volumeKfs.size >= 2 && clip.durationMs > 0) {
+                                                if (volumeKfs.size >= 2 && clip.durationMs > 0) inset(
+                                                    -clipWindow.hiddenStartPx, 0f, -clipWindow.hiddenEndPx, 0f
+                                                ) {
                                                     val path = Path()
                                                     val steps = 100
                                                     for (i in 0..steps) {
@@ -2431,6 +2390,7 @@ fun Timeline(
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.CenterStart)
+                                                .offset(x = -hiddenStartDp)
                                                 .width(handleVisualWidth)
                                                 .fillMaxHeight()
                                                 .background(
@@ -2458,6 +2418,7 @@ fun Timeline(
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.CenterEnd)
+                                                .offset(x = hiddenEndDp)
                                                 .width(handleVisualWidth)
                                                 .fillMaxHeight()
                                                 .background(
@@ -2481,52 +2442,40 @@ fun Timeline(
                                             }
                                         }
 
-                                        // Transition-in zone overlay
-                                        if (clip.headTransition != null) {
-                                            val transWidthPx = clip.headTransition.durationMs * pixelsPerMs
-                                            Box(
-                                                modifier = Modifier
-                                                    .align(Alignment.CenterStart)
-                                                    .width(with(density) { transWidthPx.coerceAtLeast(8f).toDp() })
-                                                    .fillMaxHeight()
-                                                    .background(
-                                                        Brush.horizontalGradient(
-                                                            colors = listOf(
-                                                                ClearCutAccents.Yellow.copy(alpha = 0.5f),
-                                                                ClearCutAccents.Yellow.copy(alpha = 0f)
-                                                            )
+                                        // Transition zones, drawn across the clip's full width so a slice
+                                        // of a long clip shows its share of each.
+                                        val headTransition = clip.headTransition
+                                        if (headTransition != null || nextClipTransition != null) {
+                                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                                inset(-clipWindow.hiddenStartPx, 0f, -clipWindow.hiddenEndPx, 0f) {
+                                                    val faded = ClearCutAccents.Yellow.copy(alpha = 0f)
+                                                    val tinted = ClearCutAccents.Yellow.copy(alpha = 0.5f)
+                                                    if (headTransition != null) {
+                                                        val w = (headTransition.durationMs * pixelsPerMs).coerceAtLeast(8f)
+                                                        drawRect(Brush.horizontalGradient(listOf(tinted, faded), 0f, w), size = Size(w, size.height))
+                                                    }
+                                                    if (nextClipTransition != null) {
+                                                        val w = (nextClipTransition.durationMs * pixelsPerMs).coerceAtLeast(8f)
+                                                        val left = size.width - w
+                                                        drawRect(
+                                                            Brush.horizontalGradient(listOf(faded, tinted), left, size.width),
+                                                            topLeft = Offset(left, 0f),
+                                                            size = Size(w, size.height),
                                                         )
-                                                    )
-                                            ) {
-                                                // Transition type icon
-                                                Icon(
-                                                    imageVector = Icons.Filled.SwapHoriz,
-                                                    contentDescription = null,
-                                                    tint = ClearCutAccents.Yellow,
-                                                    modifier = Modifier
-                                                        .align(Alignment.CenterStart)
-                                                        .padding(start = 1.dp)
-                                                        .size(10.dp)
-                                                )
+                                                    }
+                                                }
                                             }
                                         }
-
-                                        // Transition-out zone overlay (next clip has a transition)
-                                        if (nextClipTransition != null) {
-                                            val transOutWidthPx = nextClipTransition.durationMs * pixelsPerMs
-                                            Box(
+                                        if (headTransition != null) {
+                                            Icon(
+                                                imageVector = Icons.Filled.SwapHoriz,
+                                                contentDescription = null,
+                                                tint = ClearCutAccents.Yellow,
                                                 modifier = Modifier
-                                                    .align(Alignment.CenterEnd)
-                                                    .width(with(density) { transOutWidthPx.coerceAtLeast(8f).toDp() })
-                                                    .fillMaxHeight()
-                                                    .background(
-                                                        Brush.horizontalGradient(
-                                                            colors = listOf(
-                                                                ClearCutAccents.Yellow.copy(alpha = 0f),
-                                                                ClearCutAccents.Yellow.copy(alpha = 0.5f)
-                                                            )
-                                                        )
-                                                    )
+                                                    .align(Alignment.CenterStart)
+                                                    .offset(x = -hiddenStartDp)
+                                                    .padding(start = 1.dp)
+                                                    .size(10.dp)
                                             )
                                         }
 
@@ -2535,6 +2484,7 @@ fun Timeline(
                                             Canvas(modifier = Modifier.fillMaxSize()) {
                                                 val clipDuration = clip.durationMs.toFloat()
                                                 if (clipDuration <= 0) return@Canvas
+                                                inset(-clipWindow.hiddenStartPx, 0f, -clipWindow.hiddenEndPx, 0f) {
                                                 clip.keyframes.distinctBy { it.timeOffsetMs }.forEach { kf ->
                                                     val x = (kf.timeOffsetMs / clipDuration) * size.width
                                                     if (x in 0f..size.width) {
@@ -2544,6 +2494,7 @@ fun Timeline(
                                                             center = Offset(x, size.height - 6f)
                                                         )
                                                     }
+                                                }
                                                 }
                                             }
                                         }

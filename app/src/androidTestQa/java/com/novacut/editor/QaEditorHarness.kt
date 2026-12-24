@@ -25,6 +25,7 @@ import com.novacut.editor.model.Clip
 import com.novacut.editor.model.Project
 import com.novacut.editor.model.TrackType
 import com.novacut.editor.ui.ClearCutTestTags
+import com.novacut.editor.ui.editor.TimelineClipWidthPxKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -128,11 +129,12 @@ internal class QaEditorHarness(
         compose.onNodeWithTag(ClearCutTestTags.TIMELINE_CLIP_PREFIX + clip.id).fetchSemanticsNode()
 
     /**
-     * Pixels per millisecond the timeline is drawn at, read off the clip block: the
-     * block is the clip's duration at that scale less its 1dp inset on each side.
+     * Pixels per millisecond the timeline is drawn at, read off the clip block's full
+     * width. The block reports it in semantics, since its drawn bounds stop a little
+     * past the screen's edges when the clip is wider than the screen.
      */
     fun pixelsPerMs(clip: Clip, node: SemanticsNode = clipNode(clip)): Float =
-        (node.size.width + 2f * density) / clip.durationMs
+        node.config[TimelineClipWidthPxKey] / clip.durationMs
 
     /** Runs touch input in root coordinates, so a gesture can start anywhere on the editor. */
     fun touchInRoot(block: TouchInjectionScope.(toLocal: (Offset) -> Offset) -> Unit) {
