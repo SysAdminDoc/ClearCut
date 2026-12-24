@@ -12,10 +12,13 @@ import com.novacut.editor.model.TrackType
 import com.novacut.editor.model.Watermark
 import com.novacut.editor.model.WatermarkPosition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.security.MessageDigest
 
@@ -34,6 +37,25 @@ class ProjectArchiveTest {
 
         assertEquals(9_600L, plan.expandedBytes)
         assertEquals(3, plan.extractableEntryCount)
+    }
+
+    @Test
+    fun anEstimateThatCouldNotReadAFileSaysItIsAFloorAndHowManyItMissed() {
+        val estimate = ProjectArchive.estimateFromSources(
+            listOf(
+                { ByteArrayInputStream(ByteArray(10_000)) },
+                { throw FileNotFoundException("grant revoked") },
+                { ByteArrayInputStream(ByteArray(2_000)) },
+            )
+        )
+        // 4096 is the room the estimate keeps for the project JSON.
+        assertEquals(12_000L + 4_096L, estimate.bytes)
+        assertEquals(1, estimate.unreadableFiles)
+        assertTrue(estimate.isLowerBound)
+
+        val complete = ProjectArchive.estimateFromSources(listOf { ByteArrayInputStream(ByteArray(5)) })
+        assertEquals(0, complete.unreadableFiles)
+        assertFalse(complete.isLowerBound)
     }
 
     @Test

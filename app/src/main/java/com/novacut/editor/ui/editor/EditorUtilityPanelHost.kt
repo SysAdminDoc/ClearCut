@@ -595,7 +595,8 @@ fun BoxScope.EditorUtilityPanelHost(
 
         CloudBackupPanel(
             lastBackupTime = lastBackupTime,
-            estimatedSizeBytes = backupSize,
+            estimatedSizeBytes = backupSize.bytes,
+            unreadableFiles = backupSize.unreadableFiles,
             isExporting = isExportingBackup,
             isImporting = isImportingBackup,
             onExportBackup = viewModel::exportProjectBackup,

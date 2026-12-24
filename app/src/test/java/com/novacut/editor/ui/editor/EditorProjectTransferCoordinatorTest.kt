@@ -25,7 +25,7 @@ class EditorProjectTransferCoordinatorTest {
                 archiveDirectory = root,
                 importRootDirectory = root,
                 nowMs = { 1L },
-                estimateArchiveSize = { 0L },
+                estimateArchiveSize = { ProjectArchive.ArchiveSizeEstimate(0L) },
                 exportArchive = { _, output ->
                     stagedFiles += output
                     output.writeText("archive")
@@ -77,7 +77,7 @@ class EditorProjectTransferCoordinatorTest {
                 archiveDirectory = root,
                 importRootDirectory = root,
                 nowMs = { 42L },
-                estimateArchiveSize = { 0L },
+                estimateArchiveSize = { ProjectArchive.ArchiveSizeEstimate(0L) },
                 exportArchive = { _, _ -> false },
                 copyToDownloads = { _, _ -> error("not used") },
                 existingProjectIds = { setOf("existing") },

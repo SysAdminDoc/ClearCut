@@ -2276,6 +2276,12 @@
     <string name="panel_cloud_backup_title">Archive Transfer</string>
     <string name="panel_cloud_backup_description">Export a portable project archive to Downloads/ClearCut/. Import it later to restore this edit on a device you control.</string>
     <string name="panel_cloud_backup_estimated_size">Estimated Size</string>
+    <string name="panel_cloud_backup_size_at_least">At least %1$s</string>
+    <plurals name="panel_cloud_backup_unreadable_files">
+        <item quantity="one">%1$d project file couldn\'t be read, so the archive may be bigger than this.</item>
+        <item quantity="other">%1$d project files couldn\'t be read, so the archive may be bigger than this.</item>
+        <item quantity="many">%1$d project files couldn\'t be read, so the archive may be bigger than this.</item>
+    </plurals>
     <string name="panel_cloud_backup_last_backup">Last Archive</string>
     <string name="panel_cloud_backup_never">Never</string>
     <string name="panel_cloud_backup_exporting">Exporting\u2026</string>

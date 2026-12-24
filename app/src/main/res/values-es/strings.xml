@@ -2163,6 +2163,12 @@
     <string name="panel_cloud_backup_title">Transferencia de archivo</string>
     <string name="panel_cloud_backup_description">Exporte un archivo portátil del proyecto a Descargas/ClearCut/. Impórtelo después para restaurar esta edición en un dispositivo que controle.</string>
     <string name="panel_cloud_backup_estimated_size">Tamaño estimado</string>
+    <string name="panel_cloud_backup_size_at_least">Al menos %1$s</string>
+    <plurals name="panel_cloud_backup_unreadable_files">
+        <item quantity="one">No se pudo leer %1$d archivo del proyecto, así que la exportación puede ocupar más.</item>
+        <item quantity="other">No se pudieron leer %1$d archivos del proyecto, así que la exportación puede ocupar más.</item>
+        <item quantity="many">No se pudieron leer %1$d archivos del proyecto, así que la exportación puede ocupar más.</item>
+    </plurals>
     <string name="panel_cloud_backup_last_backup">Último archivo</string>
     <string name="panel_cloud_backup_never">nunca</string>
     <string name="panel_cloud_backup_exporting">Exportando\u2026</string>

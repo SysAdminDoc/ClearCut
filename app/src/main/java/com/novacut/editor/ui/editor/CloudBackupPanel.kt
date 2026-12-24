@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +52,7 @@ import java.util.Locale
 fun CloudBackupPanel(
     lastBackupTime: Long?,
     estimatedSizeBytes: Long,
+    unreadableFiles: Int = 0,
     isExporting: Boolean,
     isImporting: Boolean,
     onExportBackup: () -> Unit,
@@ -62,6 +64,12 @@ fun CloudBackupPanel(
     val hasBackup = lastBackupTime != null
     val isBusy = isExporting || isImporting
     val lastBackupLabel = lastBackupTime?.let(::formatBackupTime) ?: stringResource(R.string.panel_cloud_backup_never)
+    // A file the estimate couldn't read added nothing, so the number is only a floor.
+    val sizeLabel = if (unreadableFiles > 0) {
+        stringResource(R.string.panel_cloud_backup_size_at_least, formatBackupFileSize(estimatedSizeBytes))
+    } else {
+        formatBackupFileSize(estimatedSizeBytes)
+    }
     val status = when {
         isExporting -> BackupStatus(
             title = stringResource(R.string.panel_cloud_backup_status_exporting_title),
@@ -129,7 +137,7 @@ fun CloudBackupPanel(
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     PremiumPanelPill(
-                        text = formatBackupFileSize(estimatedSizeBytes),
+                        text = sizeLabel,
                         accent = ClearCutAccents.Blue
                     )
                     PremiumPanelPill(
@@ -145,7 +153,7 @@ fun CloudBackupPanel(
             ) {
                 BackupMetric(
                     title = stringResource(R.string.panel_cloud_backup_estimated_size),
-                    value = formatBackupFileSize(estimatedSizeBytes),
+                    value = sizeLabel,
                     accent = ClearCutAccents.Peach,
                     modifier = Modifier.weight(1f)
                 )
@@ -154,6 +162,18 @@ fun CloudBackupPanel(
                     value = lastBackupLabel,
                     accent = if (hasBackup) ClearCutAccents.Green else semanticColors.overlay,
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (unreadableFiles > 0) {
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.panel_cloud_backup_unreadable_files,
+                        unreadableFiles,
+                        unreadableFiles
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = semanticColors.subtext
                 )
             }
 

@@ -2975,8 +2975,8 @@ class EditorViewModel @Inject constructor(
     fun showCloudBackup() = showPanel(PanelId.CLOUD_BACKUP)
     fun hideCloudBackup() = hidePanel(PanelId.CLOUD_BACKUP)
 
-    private val _backupEstimatedSize = MutableStateFlow(0L)
-    val backupEstimatedSize: StateFlow<Long> = _backupEstimatedSize.asStateFlow()
+    private val _backupEstimatedSize = MutableStateFlow(ProjectArchive.ArchiveSizeEstimate(0L))
+    val backupEstimatedSize: StateFlow<ProjectArchive.ArchiveSizeEstimate> = _backupEstimatedSize.asStateFlow()
     private val _lastBackupTime = MutableStateFlow<Long?>(null)
     val lastBackupTime: StateFlow<Long?> = _lastBackupTime.asStateFlow()
     private val _isExportingBackup = MutableStateFlow(false)

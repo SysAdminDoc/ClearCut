@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The archive transfer panel no longer shows a size that's too small without saying so. A project file it couldn't read used to add nothing to the estimate. Now the size reads "At least" and the panel says how many files it missed. An export whose tracks name no duration at all is also reported that way, apart from one whose duration is zero.
 - Export history now checks every file a stems export writes. Only the first stem used to be read back, so stems 2 and up could be broken while the row said the export matched. Any stem that comes out unreadable or different now marks the row, by file name. Still frames you save from the preview get a history row too, with the format and size read from the saved image.
 - After Android kills ClearCut for memory, the diagnostic report now shows what was really held at the time. Decoded audio used to stay at its peak after the decode finished, so a kill hours later blamed buffers already freed. The report also lists the Smart Reframe face detector and how many decoders and players were open.
 - The crash report you save from the projects screen never includes a memory dump now. With `Include the last memory dump` on, that ZIP used to carry the raw dump with nothing on screen saying so, and people attach it to public issues. The switch still applies to the diagnostic export in Settings, and its description says so.

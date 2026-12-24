@@ -32,7 +32,7 @@ class EditorProjectTransferCoordinator internal constructor(
     private val archiveDirectory: File,
     private val importRootDirectory: File,
     private val nowMs: () -> Long,
-    private val estimateArchiveSize: suspend (AutoSaveState) -> Long,
+    private val estimateArchiveSize: suspend (AutoSaveState) -> ProjectArchive.ArchiveSizeEstimate,
     private val exportArchive: suspend (ProjectDocument, File) -> Boolean,
     private val copyToDownloads: suspend (File, String) -> String,
     private val existingProjectIds: suspend () -> Set<String>,
@@ -73,7 +73,7 @@ class EditorProjectTransferCoordinator internal constructor(
         },
     )
 
-    suspend fun estimateBackupSize(state: AutoSaveState): Long = withContext(Dispatchers.IO) {
+    suspend fun estimateBackupSize(state: AutoSaveState): ProjectArchive.ArchiveSizeEstimate = withContext(Dispatchers.IO) {
         estimateArchiveSize(state)
     }
 

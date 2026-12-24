@@ -92,6 +92,19 @@ class ExportOutputVerifierTest {
     }
 
     @Test
+    fun aFileWhoseTracksNameNoDurationIsReportedApartFromAZeroLength() {
+        assertEquals(
+            "Output reports no duration",
+            missingDurationReason(anyTrackReportedDuration = false, durationMs = 0L),
+        )
+        assertEquals(
+            "Output has zero duration",
+            missingDurationReason(anyTrackReportedDuration = true, durationMs = 0L),
+        )
+        assertNull(missingDurationReason(anyTrackReportedDuration = true, durationMs = 1_500L))
+    }
+
+    @Test
     fun outputWithinDurationToleranceRemainsValid() {
         assertNull(
             outputDurationFailureReason(

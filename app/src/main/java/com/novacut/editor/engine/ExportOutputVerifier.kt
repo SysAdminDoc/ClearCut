@@ -49,6 +49,16 @@ class ExportVerificationException(
     val verification: ExportVerificationResult,
 ) : IllegalStateException(verification.reason ?: "Export output contract rejected the artifact")
 
+/**
+ * Why the file's own length fails: no audio or video track named a duration at all,
+ * or the ones that did all said zero. Null once a track reports a positive length.
+ */
+internal fun missingDurationReason(anyTrackReportedDuration: Boolean, durationMs: Long): String? = when {
+    !anyTrackReportedDuration -> "Output reports no duration"
+    durationMs <= 0L -> "Output has zero duration"
+    else -> null
+}
+
 /** Return a failure only when an encoded artifact is materially shorter than requested. */
 internal fun outputDurationFailureReason(
     expectedDurationMs: Long,
@@ -110,6 +120,7 @@ object ExportOutputVerifier {
             var hasVideo = false
             var hasAudio = false
             var maxDurationUs = 0L
+            var durationReported = false
             var width = 0
             var height = 0
             var videoMimeType: String? = null
@@ -133,14 +144,20 @@ object ExportOutputVerifier {
                         width = displayWidth
                         height = displayHeight
                         frameRate = format.getFloatSafe(MediaFormat.KEY_FRAME_RATE)
-                        val dur = format.getLongSafe(MediaFormat.KEY_DURATION)
-                        if (dur > maxDurationUs) maxDurationUs = dur
+                        if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                            durationReported = true
+                            val dur = format.getLongSafe(MediaFormat.KEY_DURATION)
+                            if (dur > maxDurationUs) maxDurationUs = dur
+                        }
                     }
                     mime.startsWith("audio/") -> {
                         hasAudio = true
                         audioMimeType = mime
-                        val dur = format.getLongSafe(MediaFormat.KEY_DURATION)
-                        if (dur > maxDurationUs) maxDurationUs = dur
+                        if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                            durationReported = true
+                            val dur = format.getLongSafe(MediaFormat.KEY_DURATION)
+                            if (dur > maxDurationUs) maxDurationUs = dur
+                        }
                     }
                 }
             }
@@ -189,10 +206,10 @@ object ExportOutputVerifier {
                 )
             }
 
-            if (durationMs <= 0L) {
+            missingDurationReason(durationReported, durationMs)?.let { reason ->
                 return ExportVerificationResult(
                     false,
-                    reason = "Output has zero duration",
+                    reason = reason,
                     hasVideo = hasVideo, hasAudio = hasAudio,
                     durationMs = 0L, width = width, height = height,
                     trackCount = trackCount,

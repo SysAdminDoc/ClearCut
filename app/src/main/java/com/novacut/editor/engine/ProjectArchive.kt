@@ -880,32 +880,45 @@ object ProjectArchive {
     }
 
     /**
+     * Bytes an archive would hold. A file that couldn't be read adds nothing to [bytes],
+     * so with [unreadableFiles] above zero the number is only a floor.
+     */
+    data class ArchiveSizeEstimate(val bytes: Long, val unreadableFiles: Int = 0) {
+        val isLowerBound: Boolean get() = unreadableFiles > 0
+    }
+
+    /**
      * Get the estimated archive size in bytes.
      */
     suspend fun estimateArchiveSize(
         context: Context,
         state: AutoSaveState
-    ): Long = withContext(Dispatchers.IO) {
-        var totalSize = 0L
+    ): ArchiveSizeEstimate = withContext(Dispatchers.IO) {
         val dependencies = collectArchivedDependencies(context, state)
             .filter { it.manifest.archivePolicy == ProjectDependencyArchivePolicy.INCLUDE.name }
+        estimateFromSources(dependencies.map { dependency -> { openDependency(context, dependency) } })
+    }
 
-        for (dependency in dependencies) {
+    /** Sums every source it can read, counts the ones it can't, and adds room for the project JSON. */
+    internal fun estimateFromSources(sources: List<() -> InputStream>): ArchiveSizeEstimate {
+        var totalSize = 0L
+        var unreadable = 0
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        for (open in sources) {
             try {
-                openDependency(context, dependency).use { input ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                open().use { input ->
                     while (true) {
                         val read = input.read(buffer)
                         if (read < 0) break
                         totalSize = (totalSize + read).coerceAtMost(MAX_ARCHIVE_TOTAL_BYTES)
                     }
                 }
-            } catch (_: Exception) {
-                // Skip unreadable files
+            } catch (e: Exception) {
+                unreadable++
+                AppLog.w("ProjectArchive", "Archive estimate couldn't read a project file: ${e.javaClass.simpleName}")
             }
         }
-
-        totalSize + 4096 // Add overhead for project JSON
+        return ArchiveSizeEstimate(bytes = totalSize + 4096, unreadableFiles = unreadable)
     }
 
     private data class LegacyMediaSource(val originalUri: String, val uri: Uri, val entryName: String)
