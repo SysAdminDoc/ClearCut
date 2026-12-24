@@ -828,6 +828,10 @@
     <string name="audio_record_voiceover">Grabar voz en off</string>
     <string name="audio_voiceover">Voz en off</string>
     <string name="audio_mic_permission_required">Se necesita permiso del micrófono para grabar voces en off.</string>
+    <string name="voiceover_mic_explain">ClearCut necesita el micrófono para grabar tu voz en off. Solo escucha mientras grabas.</string>
+    <string name="voiceover_mic_allow">Permitir micrófono</string>
+    <string name="voiceover_mic_blocked">El micrófono está desactivado para ClearCut. Actívalo en Ajustes y la grabación empezará cuando vuelvas.</string>
+    <string name="voiceover_mic_open_settings">Abrir ajustes</string>
     <string name="audio_cancel">Cancelar</string>
     <string name="panel_audio_subtitle">Equilibra la mezcla del clip, los fundidos y la voz en off sin salir de la edición.</string>
     <string name="panel_voiceover_subtitle">Grabe la narración directamente sobre el corte.</string>

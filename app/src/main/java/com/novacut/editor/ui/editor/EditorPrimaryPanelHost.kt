@@ -40,7 +40,9 @@ fun BoxScope.EditorPrimaryPanelHost(
     embeddedExportPaneWidth: Dp,
     context: Context,
     onStartExportRequested: (File) -> Unit = { outputDir -> viewModel.startExport(outputDir) },
-    onStartVoiceoverRecording: () -> Unit
+    onStartVoiceoverRecording: () -> Unit,
+    micPermissionNotice: MicPermissionNotice? = null,
+    onMicPermissionNoticeAction: () -> Unit = {}
 ) {
     BottomSheetSlot(
         visible = state.panels.isOpen(PanelId.MEDIA_PICKER),
@@ -331,7 +333,9 @@ fun BoxScope.EditorPrimaryPanelHost(
             recordingDurationMs = state.voiceoverDurationMs,
             onStartRecording = onStartVoiceoverRecording,
             onStopRecording = viewModel::stopVoiceover,
-            onClose = viewModel::hideVoiceoverPanel
+            onClose = viewModel::hideVoiceoverPanel,
+            permissionNotice = micPermissionNotice,
+            onPermissionNoticeAction = onMicPermissionNoticeAction
         )
     }
 }

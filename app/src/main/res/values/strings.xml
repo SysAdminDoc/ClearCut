@@ -857,6 +857,10 @@
     <string name="audio_record_voiceover">Record Voiceover</string>
     <string name="audio_voiceover">Voiceover</string>
     <string name="audio_mic_permission_required">Microphone permission is needed to record voiceovers.</string>
+    <string name="voiceover_mic_explain">ClearCut needs the microphone to record your voiceover. It only listens while you\'re recording.</string>
+    <string name="voiceover_mic_allow">Allow microphone</string>
+    <string name="voiceover_mic_blocked">Microphone access is off for ClearCut. Turn it on in Settings, and recording starts when you come back.</string>
+    <string name="voiceover_mic_open_settings">Open settings</string>
     <string name="audio_cancel">Cancel</string>
     <string name="panel_audio_subtitle">Balance the clip mix, fades, and voiceover without leaving the edit.</string>
     <string name="panel_voiceover_subtitle">Record narration directly over the cut.</string>

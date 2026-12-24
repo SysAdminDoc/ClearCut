@@ -137,15 +137,10 @@ fun EditorScreen(
     val selectClipChromaKey = stringResource(R.string.editor_select_clip_chroma_key)
     val selectClipCaptions = stringResource(R.string.editor_select_clip_captions)
     val selectClipNormalize = stringResource(R.string.editor_select_clip_normalize)
-    val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            viewModel.startVoiceover()
-        } else {
-            viewModel.showToast(audioMicPermissionRequired)
-        }
-    }
+    val micPermission = rememberMicPermissionFlow(
+        onGranted = viewModel::startVoiceover,
+        onSettingsUnavailable = { viewModel.showToast(audioMicPermissionRequired) },
+    )
 
     // LUT file picker
     val lutPickerLauncher = rememberLauncherForActivityResult(
@@ -1251,17 +1246,9 @@ fun EditorScreen(
             embeddedExportPaneWidth = embeddedExportPaneWidth,
             context = context,
             onStartExportRequested = ::startExportWithNotificationPermission,
-            onStartVoiceoverRecording = {
-                if (ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.RECORD_AUDIO
-                    ) == PackageManager.PERMISSION_GRANTED
-                ) {
-                    viewModel.startVoiceover()
-                } else {
-                    recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                }
-            }
+            onStartVoiceoverRecording = micPermission.onRecordTapped,
+            micPermissionNotice = micPermission.notice,
+            onMicPermissionNoticeAction = micPermission.onNoticeAction
         )
 
         if (!isImmersivePreview) EditorAiPanelHost(

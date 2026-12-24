@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.novacut.editor.R
@@ -305,7 +306,9 @@ fun VoiceoverRecorder(
     onStartRecording: () -> Unit,
     onStopRecording: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    permissionNotice: MicPermissionNotice? = null,
+    onPermissionNoticeAction: () -> Unit = {}
 ) {
     val semanticColors = LocalClearCutColors.current
     val recordingControlDescription = if (isRecording) {
@@ -386,6 +389,40 @@ fun VoiceoverRecorder(
                     color = semanticColors.subtext,
                     style = MaterialTheme.typography.bodyMedium
                 )
+
+                if (permissionNotice != null && !isRecording) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(
+                            if (permissionNotice == MicPermissionNotice.EXPLAIN) {
+                                R.string.voiceover_mic_explain
+                            } else {
+                                R.string.voiceover_mic_blocked
+                            }
+                        ),
+                        color = semanticColors.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onPermissionNoticeAction,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, ClearCutAccents.Sapphire.copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (permissionNotice == MicPermissionNotice.EXPLAIN) {
+                                    R.string.voiceover_mic_allow
+                                } else {
+                                    R.string.voiceover_mic_open_settings
+                                }
+                            ),
+                            color = ClearCutAccents.Sapphire,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
             }
         }
 
