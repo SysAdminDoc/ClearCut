@@ -128,61 +128,17 @@ object EncoderCapabilityProbe {
         framerate: Int,
         bitrate: Int
     ): Capability {
-        if (width <= 0 || height <= 0 || framerate <= 0 || bitrate <= 0) {
-            return Capability(false, "Invalid export dimensions")
-        }
         val mimeType = codec.mimeType
-        val codecInfos = try {
+        val encoders = try {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
                 .filter { it.isEncoder }
                 .filter { it.supportedTypes.any { t -> t.equals(mimeType, ignoreCase = true) } }
+                .mapNotNull { EncoderFacts.from(it, mimeType) }
         } catch (e: Exception) {
             AppLog.w(TAG, "MediaCodecList lookup failed for ${codec.label}", e)
-            return Capability(
-                supported = false,
-                reason = "Encoder capability could not be queried; output will be verified after export.",
-                known = false,
-            )
+            null
         }
-        if (codecInfos.isEmpty()) {
-            return Capability(
-                false,
-                "No ${codec.label} encoder present, so H.264 is the safer choice."
-            )
-        }
-
-        // Accumulate the reason from the *best* encoder that declines
-        // so the warning explains which limit was hit. Many devices
-        // expose a software encoder that accepts anything — if any
-        // encoder says yes we report supported=true.
-        var firstReason: String? = null
-        for (info in codecInfos) {
-            val caps = try {
-                info.getCapabilitiesForType(mimeType)
-            } catch (_: IllegalArgumentException) {
-                continue
-            } ?: continue
-            val videoCaps = caps.videoCapabilities ?: continue
-
-            if (!videoCaps.isSizeSupported(width, height)) {
-                firstReason = firstReason ?: "${codec.label} on this device tops out at " +
-                    "${videoCaps.supportedWidths.upper}×${videoCaps.supportedHeights.upper}"
-                continue
-            }
-            if (!videoCaps.areSizeAndRateSupported(width, height, framerate.toDouble())) {
-                firstReason = firstReason ?: "${codec.label} at ${width}×${height} " +
-                    "is capped to ${videoCaps.getSupportedFrameRatesFor(width, height).upper.toInt()} fps on this device"
-                continue
-            }
-            val bitrateRange = videoCaps.bitrateRange
-            if (bitrate !in bitrateRange.lower..bitrateRange.upper) {
-                firstReason = firstReason ?: "${codec.label} bitrate is capped at " +
-                    "${bitrateRange.upper / 1_000_000} Mbps on this device"
-                continue
-            }
-            return Capability(true)
-        }
-        return Capability(false, firstReason ?: "${codec.label} can't encode this configuration")
+        return evaluateEncoderCapability(codec, encoders, width, height, framerate, bitrate)
     }
 
     /**

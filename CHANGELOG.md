@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- If Android can't list the phone's video encoders, the export sheet now opens with every codec available and says the choice couldn't be confirmed, instead of crashing.
 - Exports now report their pace to Android's performance hint API on Android 12 and later, so the scheduler can see when an export falls behind the speed it started at. While ClearCut is in the background on Android 15 and later, the export asks for power-efficient scheduling instead. Phones without the API export exactly as before, and the diagnostic bundle says whether the hint was used and why not.
 - Timeline filmstrips are now decoded by one Media3 frame extractor per clip that stays open between frames and scales each frame on the GPU. Before, every thumbnail reopened the file and decoded a full-size frame. If the extractor can't read a file, the old path fills in the missing frames.
 - The media bin now shows camera details for imported video and audio when the file carries them: reel, scene, take, start timecode, camera, the day it was shot and how many audio channels it has. They're read from the file's own metadata, saved with the project and its archive, and the media bin search finds them. Location tags are never read into the project. Media ClearCut already copied into a project picks these up the next time the project opens.

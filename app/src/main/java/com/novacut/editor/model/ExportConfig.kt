@@ -161,23 +161,18 @@ data class ExportConfig(
         )
 
         /**
-         * Query the device's hardware encoder support and return available video codecs.
-         * H.264 is always included (guaranteed on all Android devices).
-         * HEVC, AV1, and VP9 are included only if a hardware encoder is present.
+         * Video codecs the export sheet offers: H.264 plus every codec the device advertises
+         * an encoder for (hardware or software). When the encoder list can't be read, every
+         * codec stays selectable and the capability check says nothing was confirmed.
          */
         fun getAvailableCodecs(): List<VideoCodec> {
-            val list = mutableListOf(VideoCodec.H264) // Always available
-            val codecList = android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS)
-            codecList.codecInfos.filter { it.isEncoder }.forEach { info ->
-                info.supportedTypes.forEach { type ->
-                    when (type.lowercase()) {
-                        "video/hevc" -> if (VideoCodec.HEVC !in list) list.add(VideoCodec.HEVC)
-                        "video/av01" -> if (VideoCodec.AV1 !in list) list.add(VideoCodec.AV1)
-                        "video/x-vnd.on2.vp9" -> if (VideoCodec.VP9 !in list) list.add(VideoCodec.VP9)
-                    }
-                }
-            }
-            return list
+            val advertised = runCatching {
+                android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
+                    .filter { it.isEncoder }
+                    .flatMap { it.supportedTypes.asList() }
+                    .toSet()
+            }.getOrNull()
+            return selectableVideoCodecs(advertised)
         }
     }
 
@@ -210,6 +205,17 @@ data class ExportConfig(
             ExportQuality.HIGH -> 80_000_000
         }
     }
+}
+
+/**
+ * Codecs the export sheet lets the user pick from the encoder MIME types a device
+ * advertises. H.264 always stays, since every export path can fall back to it. A null
+ * set means the list couldn't be read, so nothing is ruled out.
+ */
+internal fun selectableVideoCodecs(encoderMimeTypes: Set<String>?): List<VideoCodec> {
+    if (encoderMimeTypes == null) return VideoCodec.entries.toList()
+    val advertised = encoderMimeTypes.map { it.lowercase() }.toSet()
+    return VideoCodec.entries.filter { it == VideoCodec.H264 || it.mimeType.lowercase() in advertised }
 }
 
 enum class VideoCodec(val mimeType: String, val label: String) {
