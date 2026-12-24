@@ -72,3 +72,19 @@ The histogram, waveform and vectorscope read the selected clip's frame at the pl
 Before ClearCut installs a shared pack, it checks the pack's format version, the app version it needs, the capabilities it asks for and its file hashes. A pack that fails any of those is refused before anything is installed.
 
 To see everything you've installed, open **Settings > Installed packs**. Templates, saved effects, caption style packs, LUTs, fonts and the stabilization profile are listed by type with their version, origin, hash, what they need and whether a rollback copy is kept. **Remove** acts right away and offers **Undo**. A removed pack stays listed with **Restore** while its copy is kept, and a style pack, LUT or font you replaced by importing it again can go back one version with **Restore previous**.
+
+## Stabilization profiles
+
+`Stabilize` in AI Tools measures camera shake from the clip itself and counters it with a small crop. Its settings can be kept as a profile. `Export profile` saves an `.ncstabilization` file and `Import profile` reads one back. You see what a profile holds before it's used, and nothing changes until you tap `Activate profile`. A profile file opened from another app gets the same review on the Projects screen.
+
+`Import profile` also reads Gyroflow project files (`.gyroflow`, format v4 and older). ClearCut turns the project's lens, sync, smoothing and zoom settings into an ordinary profile and lists anything it had to leave out:
+
+- Smoothness and the smoothing time become ClearCut's smoothing strength and window. Gyroflow smooths camera rotation from gyro data, while ClearCut smooths the shift it sees in the picture, so expect a close result rather than an identical one.
+- The zoom limit becomes a fixed crop, up to 130%.
+- The sync points become one offset, their median.
+- The lens name, focal length and first two distortion terms are kept with the stabilization. ClearCut doesn't undistort the picture.
+- Gyro data saved in the project is left out, and so are file paths and export settings.
+
+A project is refused, with a reason code in the dialog, when it carries script content, uses a format newer than v4 or holds a value outside Gyroflow's own ranges. It's also refused when it relies on something ClearCut can't reproduce, like horizon lock, a projection other than rectilinear, a digital or stretched lens, an extra rotation or offset, or animated framing. Turn those off in Gyroflow and export the project again. Files over 8 MB are refused too, so export the project without gyro data.
+
+ClearCut reads Gyroflow's file format to bring your settings over and doesn't include any of its code. [Gyroflow](https://github.com/gyroflow/gyroflow) is GPL-3.0 software made by its contributors.

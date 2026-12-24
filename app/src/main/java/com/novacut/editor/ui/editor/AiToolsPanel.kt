@@ -721,6 +721,22 @@ private fun StabilizationProfileImportDialog(
                     color = semanticColors.subtext,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                profile?.importedFrom?.let { source ->
+                    val appVersion = source.appVersion
+                    Text(
+                        text = if (appVersion != null) {
+                            stringResource(
+                                R.string.ai_stabilization_profile_source_gyroflow_app,
+                                source.formatVersion,
+                                appVersion,
+                            )
+                        } else {
+                            stringResource(R.string.ai_stabilization_profile_source_gyroflow, source.formatVersion)
+                        },
+                        color = semanticColors.subtext,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 validation.warnings.forEach { warning ->
                     Text(
                         text = warning,

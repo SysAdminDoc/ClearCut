@@ -432,7 +432,7 @@
     <string name="ai_stabilization_preview_apply">Aplicar estabilización</string>
     <string name="ai_stabilization_preview_cancel">Conservar original</string>
     <string name="ai_stabilization_profiles_title">Perfiles de estabilización sin conexión</string>
-    <string name="ai_stabilization_profiles_description">Guarde los supuestos de lente, movimiento, recorte y sincronización en un perfil local seguro. No usa red ni contenido ejecutable.</string>
+    <string name="ai_stabilization_profiles_description">Guarde los supuestos de lente, movimiento, recorte y sincronización en un perfil local seguro, o impórtelos desde un proyecto de Gyroflow. No usa red ni contenido ejecutable.</string>
     <string name="ai_stabilization_profile_import">Importar perfil</string>
     <string name="ai_stabilization_profile_export">Exportar perfil</string>
     <string name="ai_stabilization_profile_preview_title">Revisar perfil de estabilización</string>
@@ -444,6 +444,8 @@
     <string name="ai_stabilization_profile_activated">Perfil de estabilización activo: %1$s</string>
     <string name="ai_stabilization_profile_exported">Perfil de estabilización exportado: %1$s</string>
     <string name="ai_stabilization_profile_share_title">Compartir perfil de estabilización</string>
+    <string name="ai_stabilization_profile_source_gyroflow">Convertido desde un proyecto de Gyroflow (formato v%1$d).</string>
+    <string name="ai_stabilization_profile_source_gyroflow_app">Convertido desde un proyecto de Gyroflow (formato v%1$d, guardado con Gyroflow %2$s).</string>
     <string name="ai_tool_hint_stabilize_local">Análisis de movimiento sin conexión con una vista previa de recorte reversible; no requiere modelos ni red.</string>
     <string name="ai_model_size_not_available">La disponibilidad varía según el paquete de modelos.</string>
     <string name="audio_mastering_unknown_preset">Ese ajuste de masterización no está disponible.</string>

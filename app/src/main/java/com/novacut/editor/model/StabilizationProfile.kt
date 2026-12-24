@@ -12,6 +12,8 @@ data class StabilizationProfile(
     val motion: StabilizationMotionProfile = StabilizationMotionProfile(),
     val cropScale: Float = 1.1f,
     val syncOffsetMs: Long = 0L,
+    /** Set when the profile was converted from another app's file, kept for provenance. */
+    val importedFrom: StabilizationProfileSource? = null,
 ) {
     init {
         require(id.isNotBlank() && id.length <= 128) { "Stabilization profile id is invalid" }
@@ -22,6 +24,31 @@ data class StabilizationProfile(
         require(syncOffsetMs in -60_000L..60_000L) {
             "Stabilization profile sync offset must remain within 60 seconds"
         }
+    }
+}
+
+/**
+ * The file a profile was converted from: its format and version, the app version that wrote it when the
+ * file says, and the SHA-256 of the original bytes. Never a path to that file.
+ */
+data class StabilizationProfileSource(
+    val format: String,
+    val formatVersion: Int,
+    val appVersion: String? = null,
+    val sourceSha256: String,
+) {
+    init {
+        require(format in SUPPORTED_FORMATS) { "Stabilization profile source format is not supported" }
+        require(formatVersion in 1..999) { "Stabilization profile source version is invalid" }
+        require(appVersion == null || appVersion.length in 1..40) { "Stabilization profile source app version is invalid" }
+        require(sourceSha256.length == 64 && sourceSha256.all { it in "0123456789abcdef" }) {
+            "Stabilization profile source hash must be a lowercase SHA-256"
+        }
+    }
+
+    companion object {
+        const val GYROFLOW = "gyroflow"
+        val SUPPORTED_FORMATS = setOf(GYROFLOW)
     }
 }
 

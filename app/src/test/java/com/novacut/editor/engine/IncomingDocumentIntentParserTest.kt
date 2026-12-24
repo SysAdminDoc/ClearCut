@@ -260,6 +260,10 @@ class IncomingDocumentIntentParserTest {
             IncomingDocumentIntentParser.classify("handheld.ncstabilization", "application/json")
         )
         assertEquals(
+            IncomingDocumentKind.STABILIZATION_PROFILE,
+            IncomingDocumentIntentParser.classify("Beach run.gyroflow", "application/octet-stream")
+        )
+        assertEquals(
             IncomingDocumentKind.CAPTION_SRT,
             IncomingDocumentIntentParser.classify("captions.srt", "text/plain")
         )

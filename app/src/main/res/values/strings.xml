@@ -449,7 +449,7 @@
     <string name="ai_stabilization_preview_apply">Apply stabilization</string>
     <string name="ai_stabilization_preview_cancel">Keep original</string>
     <string name="ai_stabilization_profiles_title">Offline stabilization profiles</string>
-    <string name="ai_stabilization_profiles_description">Save lens, motion, crop, and sync assumptions as a safe local profile. No network or executable payload is used.</string>
+    <string name="ai_stabilization_profiles_description">Save lens, motion, crop, and sync assumptions as a safe local profile, or import them from a Gyroflow project. No network or executable payload is used.</string>
     <string name="ai_stabilization_profile_import">Import profile</string>
     <string name="ai_stabilization_profile_export">Export profile</string>
     <string name="ai_stabilization_profile_preview_title">Review stabilization profile</string>
@@ -461,6 +461,8 @@
     <string name="ai_stabilization_profile_activated">Active stabilization profile: %1$s</string>
     <string name="ai_stabilization_profile_exported">Exported stabilization profile: %1$s</string>
     <string name="ai_stabilization_profile_share_title">Share stabilization profile</string>
+    <string name="ai_stabilization_profile_source_gyroflow">Converted from a Gyroflow project (format v%1$d).</string>
+    <string name="ai_stabilization_profile_source_gyroflow_app">Converted from a Gyroflow project (format v%1$d, saved by Gyroflow %2$s).</string>
     <string name="ai_tool_hint_stabilize_local">Offline motion analysis with a reversible crop preview; no model download or network required.</string>
     <string name="ai_model_size_not_available">Availability varies by model pack.</string>
     <string name="audio_mastering_unknown_preset">That mastering preset is not available.</string>

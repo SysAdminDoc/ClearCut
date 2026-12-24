@@ -43,7 +43,8 @@ enum class IncomingDocumentKind(
     STABILIZATION_PROFILE(
         displayName = "Offline stabilization profile",
         targetAction = "Review and activate stabilization assumptions",
-        maxBytes = StabilizationProfileManager.MAX_PROFILE_BYTES,
+        // Gyroflow projects come in here too; a ClearCut profile is still held to MAX_PROFILE_BYTES.
+        maxBytes = StabilizationProfileManager.MAX_IMPORT_BYTES,
     ),
     PROJECT_ARCHIVE(
         displayName = "ClearCut project archive",
@@ -205,6 +206,8 @@ internal object IncomingDocumentIntentParser {
             lower.endsWith(".fcpxml") -> IncomingDocumentKind.TIMELINE_FCPXML
             lower.endsWith(".edl") -> IncomingDocumentKind.TIMELINE_EDL
             lower.endsWith(".${EditDecisionJsonEngine.FILE_EXTENSION}") -> IncomingDocumentKind.EDIT_DECISION_JSON
+            lower.endsWith(".${StabilizationEngine.GYROFLOW_PROJECT_FILE_EXTENSION}") ->
+                IncomingDocumentKind.STABILIZATION_PROFILE
             lower.endsWith(".srt") -> IncomingDocumentKind.CAPTION_SRT
             lower.endsWith(".vtt") -> IncomingDocumentKind.CAPTION_WEBVTT
             else -> null

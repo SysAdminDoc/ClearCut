@@ -3,6 +3,7 @@ package com.novacut.editor.engine
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import com.novacut.editor.model.StabilizationProfile
 import com.novacut.editor.model.TimelineTimebase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -255,7 +256,7 @@ class IncomingDocumentImportRouter @Inject constructor(
     }
 
     private suspend fun previewStabilizationProfile(item: IncomingDocumentItem): IncomingDocumentImportPreview {
-        val result = stabilizationProfileManager.validateUri(item.uri)
+        val result = stabilizationProfileManager.validateUri(item.uri, item.displayName)
         val profile = result.profile
             ?: return invalid(
                 item = item,
@@ -274,6 +275,8 @@ class IncomingDocumentImportRouter @Inject constructor(
                 "Motion: ${profile.motion.algorithm}",
                 "Crop scale: ${"%.2f".format(profile.cropScale)}",
                 "Sync offset: ${profile.syncOffsetMs} ms",
+                "Smoothing: ${"%.2f".format(profile.motion.smoothingStrength)} over ${profile.motion.smoothingWindow} samples",
+            ) + stabilizationSourceDetails(profile) + listOf(
                 "Schema: v${result.schemaVersion}",
                 "Content hash: ${result.contentHash ?: "not recorded"}",
                 "Source: ${result.provenanceSource ?: "not specified"}",
@@ -285,7 +288,7 @@ class IncomingDocumentImportRouter @Inject constructor(
     }
 
     private suspend fun importStabilizationProfile(item: IncomingDocumentItem): IncomingDocumentImportPreview {
-        val result = stabilizationProfileManager.importFromUri(item.uri)
+        val result = stabilizationProfileManager.importFromUri(item.uri, item.displayName)
         val profile = result.profile
             ?: return invalid(
                 item = item,
@@ -304,6 +307,7 @@ class IncomingDocumentImportRouter @Inject constructor(
                 "Motion: ${profile.motion.algorithm}",
                 "Crop scale: ${"%.2f".format(profile.cropScale)}",
                 "Sync offset: ${profile.syncOffsetMs} ms",
+            ) + stabilizationSourceDetails(profile) + listOf(
                 "Reason code: ${result.reasonCode}",
             ),
             warnings = result.warnings,
@@ -695,6 +699,15 @@ class IncomingDocumentImportRouter @Inject constructor(
         }
     }
 
+    private fun stabilizationSourceDetails(profile: StabilizationProfile): List<String> {
+        val source = profile.importedFrom ?: return emptyList()
+        return listOfNotNull(
+            "Converted from: ${source.format.replaceFirstChar { it.uppercase() }} project, format v${source.formatVersion}",
+            source.appVersion?.let { "Written by: Gyroflow $it" },
+            "Original file SHA-256: ${source.sourceSha256}",
+        )
+    }
+
     private fun stabilizationProfileFailureMessage(failure: StabilizationProfileFailure): String {
         return when (failure) {
             StabilizationProfileFailure.NONE -> "Stabilization profile validation failed."
@@ -709,6 +722,10 @@ class IncomingDocumentImportRouter @Inject constructor(
             StabilizationProfileFailure.MISSING_CONTENT_HASH -> "Current-schema profiles must include a content hash."
             StabilizationProfileFailure.HASH_MISMATCH -> "Profile content failed its integrity check."
             StabilizationProfileFailure.UNKNOWN_REQUIRED_CAPABILITY -> "Profile requires a capability this ClearCut build does not support."
+            StabilizationProfileFailure.FILE_TOO_LARGE -> "This file is larger than ClearCut's stabilization import limit."
+            StabilizationProfileFailure.TOO_COMPLEX -> "This file is nested too deeply or holds too many values to read safely."
+            StabilizationProfileFailure.VALUE_OUT_OF_RANGE -> "A setting in this file is outside the range its format allows."
+            StabilizationProfileFailure.UNSUPPORTED_TRANSFORM -> "This file uses a lens, projection, smoothing or transform ClearCut can't reproduce."
         }
     }
 

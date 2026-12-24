@@ -96,6 +96,26 @@ class StabilizationProfileManagerTest {
     }
 
     @Test
+    fun gyroflowProjectBecomesAnOrdinaryProfileThatKeepsItsProvenance() {
+        val bytes = GyroflowProjectFixture.json().toString().toByteArray()
+
+        val validation = manager.validateDocument(bytes, "Field rig.gyroflow")
+
+        assertTrue(validation.warnings.joinToString(), validation.isValid)
+        assertEquals("GYROFLOW_MAPPED", validation.reasonCode)
+        assertEquals(DeclarativePackContract.CURRENT_SCHEMA_VERSION, validation.schemaVersion)
+        assertNotNull(validation.contentHash)
+        assertEquals("Gyroflow project, format v4, Gyroflow 1.6.1", validation.provenanceSource)
+        assertEquals("Field rig", validation.profile?.name)
+
+        manager.install(validation)
+        val reopened = StabilizationProfileManager(context).activeProfile()
+
+        assertEquals(DeclarativePackContract.sha256Hex(bytes), reopened?.importedFrom?.sourceSha256)
+        assertEquals(-43L, reopened?.syncOffsetMs)
+    }
+
+    @Test
     fun validProfileCanBeInstalledAndReopenedAsActive() {
         val validation = manager.validateJson(manager.encode(StabilizationProfile(name = "Field rig")).toString())
 

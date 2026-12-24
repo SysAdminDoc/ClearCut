@@ -2,16 +2,20 @@ package com.novacut.editor.engine
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import com.novacut.editor.BuildConfig
 import com.novacut.editor.model.StabilizationLensProfile
 import com.novacut.editor.model.StabilizationMotionProfile
 import com.novacut.editor.model.StabilizationProfile
+import com.novacut.editor.model.StabilizationProfileSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,6 +32,10 @@ enum class StabilizationProfileFailure {
     HASH_MISMATCH,
     UNKNOWN_REQUIRED_CAPABILITY,
     INCOMPATIBLE_APP_VERSION,
+    FILE_TOO_LARGE,
+    TOO_COMPLEX,
+    VALUE_OUT_OF_RANGE,
+    UNSUPPORTED_TRANSFORM,
 }
 
 data class StabilizationProfileValidation(
@@ -42,7 +50,11 @@ data class StabilizationProfileValidation(
     val isValid: Boolean get() = profile != null && failure == StabilizationProfileFailure.NONE
 }
 
-/** Local-first storage and validation for reusable, non-executable profiles. */
+/**
+ * Local-first storage and validation for reusable, non-executable profiles. A Gyroflow project is read
+ * through [GyroflowProjectImporter] and lands here as an ordinary ClearCut profile, checked by the same
+ * envelope, previewed and activated the same way.
+ */
 @Singleton
 class StabilizationProfileManager @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -50,9 +62,13 @@ class StabilizationProfileManager @Inject constructor(
     companion object {
         const val FILE_EXTENSION = "ncstabilization"
         const val MAX_PROFILE_BYTES = 1_000_000L
+
+        /** The most any import reads: a ClearCut profile is still held to [MAX_PROFILE_BYTES]. */
+        const val MAX_IMPORT_BYTES = GyroflowProjectImporter.MAX_PROJECT_BYTES
         private const val PROFILE_VERSION = 1
         private const val ACTIVE_FILE_NAME = "active.json"
         private const val TAG = "StabilizationProfileManager"
+        private const val CLEARCUT_SOURCE = "ClearCut offline stabilization profile"
 
         val DEFAULT_PROFILE = StabilizationProfile()
     }
@@ -99,17 +115,116 @@ class StabilizationProfileManager @Inject constructor(
         }.onFailure { AppLog.w(TAG, "Could not export stabilization profile", it) }.getOrNull()
     }
 
-    suspend fun validateUri(uri: Uri): StabilizationProfileValidation = withContext(Dispatchers.IO) {
-        val json = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { readUtf8WithByteLimit(it, MAX_PROFILE_BYTES) }
-        }.onFailure { AppLog.w(TAG, "Could not read stabilization profile", it) }.getOrNull()
-            ?: return@withContext StabilizationProfileValidation(failure = StabilizationProfileFailure.UNREADABLE)
-        validateJson(json)
+    /**
+     * Read and validate a `.ncstabilization` profile or a Gyroflow project without activating it.
+     * [displayName] is the document's name when the caller knows it, otherwise it is looked up.
+     */
+    suspend fun validateUri(uri: Uri, displayName: String? = null): StabilizationProfileValidation =
+        withContext(Dispatchers.IO) {
+            val unreadable = StabilizationProfileValidation(failure = StabilizationProfileFailure.UNREADABLE)
+            val read = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { readAtMost(it, MAX_IMPORT_BYTES) }
+            }.onFailure { AppLog.w(TAG, "Could not read stabilization profile", it) }.getOrNull()
+                ?: return@withContext unreadable
+            val name = displayName ?: queryDisplayName(uri)
+            val bytes = read.bytes ?: return@withContext tooLarge(
+                limitBytes = MAX_IMPORT_BYTES,
+                reasonCode = if (GyroflowProjectImporter.hasProjectExtension(name)) {
+                    GyroflowProjectImporter.REASON_TOO_LARGE
+                } else {
+                    "PROFILE_TOO_LARGE"
+                },
+            )
+            validateDocument(bytes, name)
+        }
+
+    suspend fun importFromUri(uri: Uri, displayName: String? = null): StabilizationProfileValidation =
+        withContext(Dispatchers.IO) {
+            install(validateUri(uri, displayName))
+        }
+
+    /**
+     * Route a document to the right reader. A Gyroflow project is mapped to a ClearCut profile, then
+     * encoded and validated by [validateJson] like any other profile, so it passes the same envelope,
+     * capability, version and hash checks before it can be previewed or activated.
+     */
+    fun validateDocument(
+        bytes: ByteArray,
+        displayName: String?,
+        supportedAppVersion: String = BuildConfig.VERSION_NAME,
+    ): StabilizationProfileValidation {
+        val text = bytes.toString(Charsets.UTF_8)
+        if (GyroflowProjectImporter.looksLikeProject(text, displayName)) {
+            val sourceSha256 = DeclarativePackContract.sha256Hex(bytes)
+            when (val result = GyroflowProjectImporter.mapProject(text, bytes.size.toLong(), sourceSha256, displayName)) {
+                GyroflowProjectImporter.Result.NotGyroflow -> Unit
+                is GyroflowProjectImporter.Result.Rejected -> return StabilizationProfileValidation(
+                    failure = failureFor(result.reasonCode),
+                    warnings = listOf(result.message),
+                    reasonCode = result.reasonCode,
+                )
+                is GyroflowProjectImporter.Result.Mapped -> {
+                    val converted = validateJson(encode(result.profile).toString(), supportedAppVersion)
+                    return converted.copy(
+                        warnings = result.warnings + converted.warnings,
+                        reasonCode = if (converted.isValid) GyroflowProjectImporter.REASON_MAPPED else converted.reasonCode,
+                    )
+                }
+            }
+        }
+        if (bytes.size > MAX_PROFILE_BYTES) {
+            return tooLarge(limitBytes = MAX_PROFILE_BYTES, reasonCode = "PROFILE_TOO_LARGE")
+        }
+        GyroflowProjectImporter.shapeRejection(text)?.let { shape ->
+            return StabilizationProfileValidation(
+                failure = StabilizationProfileFailure.TOO_COMPLEX,
+                warnings = listOf(shape.message),
+                reasonCode = "PROFILE_TOO_COMPLEX",
+            )
+        }
+        return validateJson(text, supportedAppVersion)
     }
 
-    suspend fun importFromUri(uri: Uri): StabilizationProfileValidation = withContext(Dispatchers.IO) {
-        install(validateUri(uri))
+    private fun failureFor(reasonCode: String): StabilizationProfileFailure = when (reasonCode) {
+        GyroflowProjectImporter.REASON_TOO_LARGE -> StabilizationProfileFailure.FILE_TOO_LARGE
+        GyroflowProjectImporter.REASON_TOO_DEEP,
+        GyroflowProjectImporter.REASON_TOO_COMPLEX -> StabilizationProfileFailure.TOO_COMPLEX
+        GyroflowProjectImporter.REASON_INVALID_JSON -> StabilizationProfileFailure.INVALID_JSON
+        GyroflowProjectImporter.REASON_INVALID_VERSION -> StabilizationProfileFailure.INVALID_SCHEMA
+        GyroflowProjectImporter.REASON_FUTURE_VERSION -> StabilizationProfileFailure.INCOMPATIBLE_VERSION
+        GyroflowProjectImporter.REASON_SCRIPT_CONTENT -> StabilizationProfileFailure.UNSAFE_CONTENT
+        GyroflowProjectImporter.REASON_VALUE_OUT_OF_RANGE -> StabilizationProfileFailure.VALUE_OUT_OF_RANGE
+        else -> StabilizationProfileFailure.UNSUPPORTED_TRANSFORM
     }
+
+    private fun tooLarge(limitBytes: Long, reasonCode: String) = StabilizationProfileValidation(
+        failure = StabilizationProfileFailure.FILE_TOO_LARGE,
+        warnings = listOf("The file is larger than the ${limitBytes / 1_000_000} MB import limit."),
+        reasonCode = reasonCode,
+    )
+
+    private class BoundedRead(val bytes: ByteArray?)
+
+    /** Read up to [limit] bytes; a longer stream comes back with no bytes instead of being cut short. */
+    private fun readAtMost(input: InputStream, limit: Long): BoundedRead {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > limit) return BoundedRead(null)
+            output.write(buffer, 0, count)
+        }
+        return BoundedRead(output.toByteArray())
+    }
+
+    private fun queryDisplayName(uri: Uri): String? = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
 
     fun validateJson(json: String, supportedAppVersion: String = BuildConfig.VERSION_NAME): StabilizationProfileValidation {
         val root = try {
@@ -146,7 +261,7 @@ class StabilizationProfileManager @Inject constructor(
             )
         }
 
-        val profile = runCatching { parse(root) }.getOrElse { error ->
+        val profile = runCatching { parse(root, envelope.source) }.getOrElse { error ->
             AppLog.w(TAG, "Stabilization profile metadata is incomplete", error)
             return StabilizationProfileValidation(
                 failure = StabilizationProfileFailure.MISSING_REQUIRED_METADATA,
@@ -201,7 +316,20 @@ class StabilizationProfileManager @Inject constructor(
         put("packType", DeclarativePackKind.STABILIZATION_PROFILE.wireName)
         put("minAppVersion", BuildConfig.VERSION_NAME)
         put("requiredCapabilities", JSONArray().put(DeclarativePackContract.STABILIZATION_PROFILE_CAPABILITY))
-        put("provenance", JSONObject().put("source", "ClearCut offline stabilization profile"))
+        put("provenance", JSONObject().apply {
+            val source = profile.importedFrom
+            if (source == null) {
+                put("source", CLEARCUT_SOURCE)
+            } else {
+                put("source", sourceLabel(source))
+                put("importedFrom", JSONObject().apply {
+                    put("format", source.format)
+                    put("formatVersion", source.formatVersion)
+                    source.appVersion?.let { put("appVersion", it) }
+                    put("sourceSha256", source.sourceSha256)
+                })
+            }
+        })
         put("profileVersion", PROFILE_VERSION)
         put("profileId", profile.id)
         put("name", profile.name)
@@ -225,8 +353,32 @@ class StabilizationProfileManager @Inject constructor(
         put("contentHash", DeclarativePackContract.contentHash(this))
     }
 
-    private fun parse(root: JSONObject): StabilizationProfile {
+    private fun sourceLabel(source: StabilizationProfileSource): String = when (source.format) {
+        StabilizationProfileSource.GYROFLOW -> buildString {
+            append("Gyroflow project, format v").append(source.formatVersion)
+            source.appVersion?.let { append(", Gyroflow ").append(it) }
+        }
+        else -> source.format
+    }
+
+    private fun parseImportedFrom(root: JSONObject): StabilizationProfileSource? {
+        val raw = root.optJSONObject("provenance")?.opt("importedFrom") ?: return null
+        val source = raw as? JSONObject ?: error("provenance.importedFrom")
+        val formatVersion = source.opt("formatVersion")
+        require(formatVersion is Number && formatVersion.toDouble() % 1.0 == 0.0)
+        return StabilizationProfileSource(
+            format = source.optString("format", ""),
+            formatVersion = formatVersion.toInt(),
+            appVersion = source.optString("appVersion", "").trim().takeIf { it.isNotEmpty() },
+            sourceSha256 = source.optString("sourceSha256", ""),
+        )
+    }
+
+    private fun parse(root: JSONObject, provenanceSource: String?): StabilizationProfile {
         require(root.optInt("profileVersion", -1) == PROFILE_VERSION)
+        val importedFrom = parseImportedFrom(root)
+        // The label is what the dialog and router show, so it has to agree with the recorded source.
+        require(importedFrom == null || provenanceSource == sourceLabel(importedFrom))
         val id = root.optString("profileId", "").trim().takeIf { it.isNotEmpty() } ?: error("profileId")
         val name = root.optString("name", "").trim().takeIf { it.isNotEmpty() } ?: error("name")
         require(root.has("cropScale") && root.has("syncOffsetMs"))
@@ -282,6 +434,7 @@ class StabilizationProfileManager @Inject constructor(
             motion = motion,
             cropScale = root.optDouble("cropScale", Double.NaN).toFloat(),
             syncOffsetMs = root.optLong("syncOffsetMs", Long.MIN_VALUE),
+            importedFrom = importedFrom,
         )
     }
 
