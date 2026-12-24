@@ -141,7 +141,7 @@ class PublicFeatureClaimsTest {
     @Test
     fun stubbedEnginesAreNotAdvertisedAsAvailable() {
         val readme = locate("README.md").readText()
-        val fastlane = locate("fastlane/metadata/android/en-US/full_description.txt").readText()
+        val uiStrings = stringResources(locate("app/src/main/res/values/strings.xml")).values
 
         val stubbedEngines = mapOf(
             "CaptionTranslationEngine" to listOf("caption translation ready", "translate captions automatically", "real-time translation"),
@@ -162,8 +162,8 @@ class PublicFeatureClaimsTest {
                         readme.contains(claim, ignoreCase = true)
                     )
                     assertFalse(
-                        "Fastlane must not claim '$claim' while $engineName is a stub",
-                        fastlane.contains(claim, ignoreCase = true)
+                        "UI strings must not claim '$claim' while $engineName is a stub",
+                        uiStrings.any { it.contains(claim, ignoreCase = true) }
                     )
                 }
             }

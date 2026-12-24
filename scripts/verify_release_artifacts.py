@@ -148,9 +148,7 @@ def verify_local_trust_controls(apks: list[Path]) -> None:
     run_python_script("write_release_checksums.py", "--root", str(APK_ROOT), "--check")
     run_python_script("write_apk_signing_fingerprints.py", "--root", str(APK_ROOT), "--check")
     run_python_script("check_apk_size.py")
-    run_python_script("validate_play_listing_assets.py", "--quiet")
     run_python_script("validate_package_identity.py")
-    run_python_script("validate_distribution_readiness.py")
     # These two shipped as workflow steps before the local migration; they are
     # release gates (unearned capability claims / audio API policy), not lint.
     run_python_script("validate_public_claims.py")
@@ -291,9 +289,7 @@ def run_self_tests() -> None:
                 ("write_release_checksums.py", "--root", str(APK_ROOT), "--check"),
                 ("write_apk_signing_fingerprints.py", "--root", str(APK_ROOT), "--check"),
                 ("check_apk_size.py",),
-                ("validate_play_listing_assets.py", "--quiet"),
                 ("validate_package_identity.py",),
-                ("validate_distribution_readiness.py",),
                 ("validate_public_claims.py",),
                 ("validate_android_audio_api_policy.py",),
                 ("verify_published_release_sidecars.py",),

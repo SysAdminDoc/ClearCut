@@ -1,6 +1,6 @@
 # ClearCut Privacy Policy
 
-**Last updated: 2026-07-29**
+**Last updated: 2026-12-24**
 
 ClearCut is a local-first Android video editor. Your projects, media, and edits
 stay on your device. ClearCut has no account system, no advertising, and no
@@ -85,8 +85,8 @@ Media is read through the Android photo picker and Storage Access Framework, so
 ClearCut requests no broad storage permission and can only see files you pick.
 
 The `NEARBY_WIFI_DEVICES` and `ACCESS_LOCAL_NETWORK` permissions appear **only**
-in the separate `streaming` build flavor, which is not what is published on Play
-or GitHub Releases. Normal builds declare neither, and the release gate fails if
+in the separate `streaming` build flavor, which is not what is published on
+GitHub Releases. Normal builds declare neither, and the release gate fails if
 they appear.
 
 ## Deletion

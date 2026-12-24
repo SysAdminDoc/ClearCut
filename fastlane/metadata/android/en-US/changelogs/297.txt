@@ -1,3 +1,0 @@
-- Added a translation contribution path with a locale guide, recursive UI literal budget, translated-resource locale-config parity test, and reproducible validation command.
-- Dependency freshness now declares a 30-day evidence horizon, fails stale snapshot or upstream facts, and prints an offline report that separates stale evidence from intentionally held candidates with executable probe provenance.
-- Extracted the timeline toolbar from Timeline.kt behind a callback-driven owner and pure z...

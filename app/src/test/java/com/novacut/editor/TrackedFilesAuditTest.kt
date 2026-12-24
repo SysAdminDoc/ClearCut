@@ -75,15 +75,13 @@ class TrackedFilesAuditTest {
             return
         }
 
-        // The privacy policy and Data safety worksheet are part of the public
-        // release contract: the Play listing's privacy URL points at the tracked
-        // GitHub blob, so they must not be swept up by the local-only *.md rule.
+        // These docs are public: the README links to the tracked GitHub blobs,
+        // so they must not be swept up by the local-only *.md rule.
         val releaseContractMarkdown = setOf(
             "README.md",
             "CHANGELOG.md",
             "docs/models.md",
             "docs/privacy-policy.md",
-            "docs/play-data-safety.md",
             "docs/translations.md",
         )
         val trackedPrivateMarkdown = tracked.filter { path ->
@@ -191,7 +189,6 @@ class TrackedFilesAuditTest {
             "README.md",
             "LICENSE",
             "docs/privacy-policy.md",
-            "docs/play-data-safety.md",
             "app/build.gradle.kts",
             "app/src/main/AndroidManifest.xml",
             "gradle/libs.versions.toml",

@@ -9,9 +9,8 @@ package com.novacut.editor.engine
  * model directly so the displayed surface is automatically in sync with
  * what the engines actually do.
  *
- * The dashboard is **also** the source for any future Play Store data-safety
- * form changes — if a category is not represented here, it must not be
- * collected. New categories are added by appending a [Category] entry plus
+ * The dashboard is **also** the source for docs/privacy-policy.md: if a
+ * category is not represented here, it must not be collected. New categories are added by appending a [Category] entry plus
  * a [DashboardEntry] with the engine that owns the data.
  *
  * Pure Kotlin. Tests verify the invariants the dashboard's UX depends on

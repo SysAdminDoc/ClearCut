@@ -1,1 +1,0 @@
-Fixed timeline preview failures caused by detached surfaces or hardware-decoder restarts at plain cut boundaries. Runtime stalls recover without incorrectly claiming the clip cannot be decoded.

@@ -129,17 +129,9 @@ def read_text(path: Path) -> str:
 
 
 def public_surfaces(root: Path = ROOT) -> list[PublicSurface]:
-    fastlane = root / "fastlane" / "metadata" / "android" / "en-US"
-    images = fastlane / "images"
-    paths = [
-        root / "README.md",
-        fastlane / "title.txt",
-        fastlane / "short_description.txt",
-        fastlane / "full_description.txt",
-        images / "asset_inventory.json",
-        root / "scripts" / "generate_play_listing_assets.py",
-    ]
-    paths.extend(sorted((images / "_source").glob("*.svg")))
+    # Pitch copy only. UI strings are labels and status messages, not claims, and
+    # docs/models.md is a planning registry that lists future tools by design.
+    paths = [root / "README.md"]
     return [PublicSurface(path, read_text(path)) for path in paths if path.is_file()]
 
 
@@ -281,14 +273,8 @@ def write_fixture(root: Path, relative: str, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def write_minimal_sources(root: Path, readme: str, full_description: str, svg_text: str = "") -> None:
+def write_minimal_sources(root: Path, readme: str) -> None:
     write_fixture(root, "README.md", readme)
-    write_fixture(root, "fastlane/metadata/android/en-US/title.txt", "ClearCut\n")
-    write_fixture(root, "fastlane/metadata/android/en-US/short_description.txt", "Private Android video editor.\n")
-    write_fixture(root, "fastlane/metadata/android/en-US/full_description.txt", full_description)
-    write_fixture(root, "fastlane/metadata/android/en-US/images/asset_inventory.json", '{"assets": []}\n')
-    write_fixture(root, "fastlane/metadata/android/en-US/images/_source/export.svg", svg_text)
-    write_fixture(root, "scripts/generate_play_listing_assets.py", svg_text)
     write_fixture(
         root,
         "app/src/main/java/com/novacut/editor/engine/AiToolRequirements.kt",
@@ -314,9 +300,12 @@ def run_self_tests() -> None:
         root = Path(temp)
         write_minimal_sources(
             root,
-            readme="| **Auto Captions** | ONNX Runtime Whisper (multilingual, 99 languages) | Yes |\n",
-            full_description="- On-device AI tools: video stabilization, style transfer\nClearCut requires no internet connection for editing.\n",
-            svg_text="<text>Disclosure metadata ready for share targets</text>\n",
+            readme=(
+                "| **Auto Captions** | ONNX Runtime Whisper (multilingual, 99 languages) | Yes |\n\n"
+                "- On-device AI tools: video stabilization, style transfer\n\n"
+                "ClearCut requires no internet connection for editing.\n\n"
+                "Disclosure metadata ready for share targets.\n"
+            ),
         )
         rule_ids = {violation.rule.rule_id for violation in validate(root)}
         expected = {"ai_caption_language_gate", "dependency_missing_ai_tools", "offline_network_boundary", "screenshot_disclosure_gate"}
@@ -332,16 +321,13 @@ def run_self_tests() -> None:
                 "### v3.78.0 Historical release note\n"
                 "- A failed motion analysis once reported stabilization as successful.\n"
                 "## Live capabilities\n"
-                "| **Auto Captions** | ONNX Runtime Whisper tiny.en (English; multilingual path gated) | Yes |\n"
-            ),
-            full_description=(
-                "AI-assisted tools with clear gates: auto captions, background removal, object removal, scene detection, "
-                "smart crop, motion tracking, auto color, and audio denoise; planned stabilization and style transfer "
-                "stay labeled until dependency review.\n\n"
+                "| **Auto Captions** | ONNX Runtime Whisper tiny.en (English; multilingual path gated) | Yes |\n\n"
+                "AI-assisted tools with clear gates: auto captions, background removal, object removal; "
+                "planned stabilization and style transfer stay labeled until dependency review.\n\n"
                 "Core editing works offline. Network use is explicit for optional model downloads, provider-backed assets, "
-                "cloud-capable tools, remote signing, LAN streaming, and user-directed share/export handoff.\n"
+                "cloud-capable tools, remote signing, LAN streaming, and user-directed share/export handoff.\n\n"
+                "AI disclosure sidecar and manual platform reminders.\n"
             ),
-            svg_text="<text>AI disclosure sidecar and manual platform reminders</text>\n",
         )
         violations = validate(root)
         if violations:

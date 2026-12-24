@@ -1,3 +1,0 @@
-- Accessibility / UX
-- Localized the remaining AI tool status/result toasts, including scene detection, captions, crop/color, stabilization, denoise, background tools, tracking, style transfer, reframe, and upscale feedback.
-- Replaced unfinished AI tool feedback such as pending object-removal painting and OpenCV stabilization implementation copy with releasable fallback messages.

@@ -661,8 +661,7 @@ verifyResolvedAdvisoryFloors.configure {
 }
 
 // The public-claim and repository-contract tests read files that live outside any
-// compiled source set: the README, the version catalog, the Fastlane listing copy,
-// the wrapper pin. Gradle cannot infer those as task inputs, so editing one left the
+// compiled source set: the README, the version catalog, the docs, the wrapper pin. Gradle cannot infer those as task inputs, so editing one left the
 // test task UP-TO-DATE and the assertion silently never ran -- a claim validator that
 // cannot fail. Declare them so a change to public copy re-runs the checks that police it.
 // The signing identity is not a build detail: it is the only thing that lets an
@@ -738,8 +737,6 @@ tasks.withType<Test>().configureEach {
         "third_party/ffmpeg-kit-next/native-lock.json",
         "gradle/libs.versions.toml",
         "gradle/wrapper/gradle-wrapper.properties",
-        "fastlane/metadata/android/en-US/full_description.txt",
-        "fastlane/metadata/android/es-ES/full_description.txt",
     ).forEach { relative ->
         val declared = rootProject.file(relative)
         if (declared.isFile) {

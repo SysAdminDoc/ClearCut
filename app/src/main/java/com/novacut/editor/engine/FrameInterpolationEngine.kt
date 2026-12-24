@@ -22,7 +22,7 @@ import javax.inject.Singleton
  *
  *   1. Self-build `librife.so` from https://github.com/nihui/rife-ncnn-vulkan
  *      with NDK r28+ so the resulting binary is 16 KB page-size aligned
- *      (R6.1 Play Store gate). Drop into `app/src/main/jniLibs/arm64-v8a/`.
+ *      (16 KB page-size devices). Drop into `app/src/main/jniLibs/arm64-v8a/`.
  *   2. Ship the RIFE v4.6 model pair (`flownet.param` + `flownet.bin`) under
  *      `assets/models/rife/` or fetch on first use via ModelDownloadManager.
  *      Either path requires the SHA-256 column in docs/models.md §1 to be

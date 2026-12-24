@@ -63,7 +63,7 @@ class LocaleResourceCoverageTest {
     }
 
     @Test
-    fun everyTranslatedLocaleMirrorsResourcesAndPlayMetadata() {
+    fun everyTranslatedLocaleMirrorsResources() {
         val repoRoot = locateRepoRoot()
         val resourceRoot = File(repoRoot, "app/src/main/res")
         val base = readResourceContracts(File(resourceRoot, "values"))
@@ -80,23 +80,6 @@ class LocaleResourceCoverageTest {
                 assertEquals("$directory placeholder contract differs for $key.", contract, translated[key])
             }
             assertTrue("$directory must be listed in locales_config.xml.", androidTag in localeTags)
-
-            val playDirectory = File(repoRoot, "fastlane/metadata/android")
-                .listFiles()
-                .orEmpty()
-                .firstOrNull { candidate ->
-                    candidate.isDirectory && candidate.name.substringBefore('-')
-                        .equals(androidTag.substringBefore('-'), ignoreCase = true)
-            }
-            assertTrue("Missing Play metadata directory for $androidTag.", playDirectory?.isDirectory == true)
-            if (playDirectory == null) return@forEach
-            listOf("title.txt", "short_description.txt", "full_description.txt", "privacy_policy_url.txt")
-                .forEach { fileName ->
-                    assertTrue(
-                        "Missing Play metadata file $fileName for $androidTag.",
-                        File(playDirectory, fileName).isFile,
-                    )
-                }
         }
     }
 

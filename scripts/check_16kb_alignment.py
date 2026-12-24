@@ -192,7 +192,7 @@ def check(target: Path) -> int:
         print(f"  - skip {note}")
     if misaligned:
         print()
-        print("MISALIGNED LIBRARIES — Play Store will reject this AAB/APK:")
+        print("MISALIGNED LIBRARIES (16 KB page-size devices can't load them as packaged):")
         for display, seg, reason in misaligned:
             print(
                 f"  - {display}: PT_LOAD at offset=0x{seg.offset:x} "
