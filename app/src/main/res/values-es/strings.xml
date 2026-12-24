@@ -738,6 +738,12 @@
     <string name="settings_update_available_label">Actualización disponible: %1$s</string>
     <string name="settings_update_available_description">Abre la página de versiones de GitHub para que puedas descargar la nueva versión.</string>
     <string name="settings_update_view_action">Ver</string>
+    <string name="settings_update_download_action">Descargar</string>
+    <string name="settings_update_asset_description">Compilación para este dispositivo (%1$s): %2$s, %3$s.</string>
+    <string name="settings_update_universal_description">No hay una compilación para la ABI de este dispositivo (%1$s), así que descarga la universal: %2$s, %3$s.</string>
+    <string name="settings_build_abi">Compilación instalada</string>
+    <string name="settings_build_abi_universal">Universal (%1$s)</string>
+    <string name="settings_abi_unknown">Desconocida</string>
     <string name="settings_whisper_installed_feedback">Whisper instalado. Los subtítulos ya pueden usar voz a texto local.</string>
     <string name="settings_whisper_verify_failed_feedback">Whisper no se pudo verificar. Reintente la descarga antes de usar voz a texto local.</string>
     <string name="settings_model_wifi_only_feedback">Las descargas de modelos solo por Wi-Fi están activadas. Conéctese a Wi-Fi o cambie el ajuste.</string>
@@ -755,10 +761,10 @@
     <string name="settings_about">Acerca de</string>
     <string name="settings_about_description">Detalles de compilación y motor para solución de problemas y soporte.</string>
     <string name="settings_version">Versión</string>
-    <string name="settings_engine">motor</string>
-    <string name="settings_engine_value">Transformador Media3 1.11.1</string>
-    <string name="settings_ai_models_value">Susurro ONNX + MediaPipe</string>
-    <string name="settings_on">encendido</string>
+    <string name="settings_engine">Motor</string>
+    <string name="settings_engine_value">Media3 Transformer 1.11.1</string>
+    <string name="settings_ai_models_value">Whisper ONNX + MediaPipe</string>
+    <string name="settings_on">Encendido</string>
     <string name="settings_off">Apagado</string>
     <string name="preview_scopes">Alcances</string>
     <string name="preview_composition_guides">Guías de composición</string>

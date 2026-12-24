@@ -34,13 +34,15 @@ GitHub Releases is the only place ClearCut is published. There's no app store li
 
 | File ends with | Size in v3.82.0 | For |
 | --- | --- | --- |
-| `-arm64-v8a.apk` | 93 MB | Most phones and tablets |
-| `-armeabi-v7a.apk` | 95 MB | Older 32-bit ARM phones |
-| `-x86_64.apk` | 111 MB | x86_64 Chromebooks and emulators |
-| `-x86.apk` | 110 MB | 32-bit x86 emulators |
-| `-universal.apk` | 365 MB | Any supported device |
+| `-arm64-v8a.apk` | 89 MB | Most phones and tablets |
+| `-armeabi-v7a.apk` | 91 MB | Older 32-bit ARM phones |
+| `-x86_64.apk` | 105 MB | x86_64 Chromebooks and emulators |
+| `-x86.apk` | 105 MB | 32-bit x86 emulators |
+| `-universal.apk` | 348 MB | Any supported device |
 
-ClearCut needs Android 8.0 or newer and a GPU with OpenGL ES 3.0. A new version installs over the old one and keeps your projects. If you want ClearCut to tell you when a release is out, turn on **Settings > Updates > Check for updates**. It's off by default, and ClearCut never downloads or installs an update on its own.
+ClearCut needs Android 8.0 or newer and a GPU with OpenGL ES 3.0. A new version installs over the old one and keeps your projects. **Settings > About > Installed build** shows which APK you have.
+
+If you want ClearCut to tell you when a release is out, turn on **Settings > Updates > Check for updates**. It's off by default. When there's a new version, the notice names the APK built for your phone, with its size, and **Download** opens that file in your browser. If the release has no APK for your phone's ABI, it points you to the universal one. ClearCut never downloads or installs an update on its own.
 
 ### Verify the download
 
@@ -334,7 +336,7 @@ If a future legal, ownership or distribution decision requires a different appli
 ```
 com.novacut.editor/
 ├── ai/                     # AI features (captions, scene detect, stabilize, auto-edit)
-├── engine/                 # Core engines (77 injectable singletons across 202 files)
+├── engine/                 # Core engines (77 injectable singletons across 208 files)
 │   ├── VideoEngine          # Media3 playback + export
 │   ├── AudioEngine          # Waveform extraction + PCM processing
 │   ├── AudioEffectsEngine   # DSP chain (EQ, compressor, chorus, etc.)

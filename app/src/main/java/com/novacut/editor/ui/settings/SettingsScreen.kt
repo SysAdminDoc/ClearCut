@@ -57,6 +57,8 @@ import com.novacut.editor.ClearCutApp
 import com.novacut.editor.R
 import com.novacut.editor.engine.AppearanceMode
 import com.novacut.editor.engine.AppSettings
+import com.novacut.editor.engine.AssetChoice
+import com.novacut.editor.engine.InstalledBuildAbi
 import com.novacut.editor.engine.PrivacyDashboard
 import com.novacut.editor.engine.ThumbnailCachePolicy
 import com.novacut.editor.engine.segmentation.SegmentationModelState
@@ -106,6 +108,7 @@ fun SettingsScreen(
     val diagnosticExport by viewModel.diagnosticExport.collectAsStateWithLifecycle()
     val settingsResetNotice by viewModel.settingsResetNotice.collectAsStateWithLifecycle()
     val updateCheck by viewModel.updateCheck.collectAsStateWithLifecycle()
+    val installedBuildAbi by viewModel.installedBuildAbi.collectAsStateWithLifecycle()
     val networkAvailable by viewModel.networkAvailable.collectAsStateWithLifecycle()
     val whisperModelState by viewModel.whisperModelState.collectAsStateWithLifecycle()
     val segmentationModelState by viewModel.segmentationModelState.collectAsStateWithLifecycle()
@@ -698,6 +701,9 @@ fun SettingsScreen(
                 )
                 if (settings.updateCheckEnabled) {
                     if (updateCheck.updateAvailable) {
+                        val asset = updateCheck.asset
+                        val unknownAbi = stringResource(R.string.settings_abi_unknown)
+                        val hasDirectDownload = asset is AssetChoice.Matching || asset is AssetChoice.Universal
                         SettingsActionRow(
                             icon = Icons.Default.NewReleases,
                             accent = ClearCutAccents.Green,
@@ -705,16 +711,33 @@ fun SettingsScreen(
                                 R.string.settings_update_available_label,
                                 updateCheck.latestVersion.orEmpty()
                             ),
-                            description = stringResource(
-                                if (networkAvailable) {
-                                    R.string.settings_update_available_description
+                            description = when {
+                                !networkAvailable -> stringResource(R.string.settings_update_offline)
+                                asset is AssetChoice.Matching -> stringResource(
+                                    R.string.settings_update_asset_description,
+                                    asset.deviceAbi,
+                                    asset.asset.name,
+                                    formatStorageBytes(asset.asset.sizeBytes),
+                                )
+                                asset is AssetChoice.Universal -> stringResource(
+                                    R.string.settings_update_universal_description,
+                                    asset.deviceAbi.ifBlank { unknownAbi },
+                                    asset.asset.name,
+                                    formatStorageBytes(asset.asset.sizeBytes),
+                                )
+                                else -> stringResource(R.string.settings_update_available_description)
+                            },
+                            actionLabel = stringResource(
+                                if (hasDirectDownload) {
+                                    R.string.settings_update_download_action
                                 } else {
-                                    R.string.settings_update_offline
+                                    R.string.settings_update_view_action
                                 }
                             ),
-                            actionLabel = stringResource(R.string.settings_update_view_action),
-                            actionIcon = Icons.AutoMirrored.Filled.OpenInNew,
-                            onClick = { updateCheck.releaseUrl?.let { uriHandler.openUri(it) } },
+                            actionIcon = if (hasDirectDownload) Icons.Default.Download else Icons.AutoMirrored.Filled.OpenInNew,
+                            onClick = {
+                                (updateCheck.downloadUrl ?: updateCheck.releaseUrl)?.let { uriHandler.openUri(it) }
+                            },
                             enabled = networkAvailable,
                         )
                     } else {
@@ -743,6 +766,19 @@ fun SettingsScreen(
             description = stringResource(R.string.settings_about_description)
         ) {
             SettingsInfo(Icons.Default.Info, stringResource(R.string.settings_version), ClearCutApp.VERSION, ClearCutAccents.Sapphire)
+            SettingsInfo(
+                Icons.Default.Memory,
+                stringResource(R.string.settings_build_abi),
+                when (val kind = installedBuildAbi) {
+                    is InstalledBuildAbi.Kind.Single -> kind.abi
+                    is InstalledBuildAbi.Kind.Universal -> stringResource(
+                        R.string.settings_build_abi_universal,
+                        kind.abis.joinToString(", ")
+                    )
+                    InstalledBuildAbi.Kind.Unknown -> stringResource(R.string.settings_abi_unknown)
+                },
+                ClearCutAccents.Teal
+            )
             SettingsInfo(Icons.Default.Movie, stringResource(R.string.settings_engine), stringResource(R.string.settings_engine_value), ClearCutAccents.Peach)
             SettingsInfo(Icons.Default.AutoAwesome, stringResource(R.string.settings_ai_models), stringResource(R.string.settings_ai_models_value), ClearCutAccents.Mauve)
         }

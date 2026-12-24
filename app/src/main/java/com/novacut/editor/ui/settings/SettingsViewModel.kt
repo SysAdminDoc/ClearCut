@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.novacut.editor.R
 import com.novacut.editor.engine.AppSettings
 import com.novacut.editor.engine.AppearanceMode
+import com.novacut.editor.engine.AssetChoice
 import com.novacut.editor.engine.ConnectivityObserver
+import com.novacut.editor.engine.InstalledBuildAbi
 import com.novacut.editor.engine.ModelDownloadManager
 import com.novacut.editor.engine.ProxyEngine
 import com.novacut.editor.engine.managedMediaDir
@@ -72,6 +74,9 @@ data class UpdateCheckUiState(
     val isChecking: Boolean = false,
     val latestVersion: String? = null,
     val releaseUrl: String? = null,
+    /** The APK that fits this device, linked directly; the release page when there's none. */
+    val downloadUrl: String? = null,
+    val asset: AssetChoice? = null,
     val message: String? = null,
     val isError: Boolean = false,
 ) {
@@ -115,9 +120,22 @@ class SettingsViewModel @Inject constructor(
     private val _updateCheck = MutableStateFlow(UpdateCheckUiState())
     val updateCheck: StateFlow<UpdateCheckUiState> = _updateCheck.asStateFlow()
 
+    private val _installedBuildAbi = MutableStateFlow<InstalledBuildAbi.Kind>(InstalledBuildAbi.Kind.Unknown)
+    /** Which release APK is installed (one ABI, or universal), for the About section. */
+    val installedBuildAbi: StateFlow<InstalledBuildAbi.Kind> = _installedBuildAbi.asStateFlow()
+
     init {
         refreshAiModelStorage()
         refreshSettingsResetNoticeAfterSettingsLoad()
+        refreshInstalledBuildAbi()
+    }
+
+    private fun refreshInstalledBuildAbi() {
+        viewModelScope.launch {
+            val info = appContext.applicationInfo
+            val apkPaths = listOfNotNull(info.sourceDir) + info.splitSourceDirs.orEmpty()
+            _installedBuildAbi.value = withContext(Dispatchers.IO) { InstalledBuildAbi.read(apkPaths) }
+        }
     }
 
     fun setResolution(v: Resolution) = viewModelScope.launch { repo.updateResolution(v) }
@@ -184,6 +202,8 @@ class SettingsViewModel @Inject constructor(
                 is UpdateChecker.Result.UpdateAvailable -> UpdateCheckUiState(
                     latestVersion = result.latestVersion,
                     releaseUrl = result.releaseUrl,
+                    downloadUrl = result.downloadUrl,
+                    asset = result.asset,
                     message = null,
                 )
                 UpdateChecker.Result.UpToDate -> UpdateCheckUiState(

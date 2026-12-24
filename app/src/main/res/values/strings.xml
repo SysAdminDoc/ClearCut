@@ -761,6 +761,12 @@
     <string name="settings_update_available_label">Update available: %1$s</string>
     <string name="settings_update_available_description">Opens the GitHub releases page so you can download the new version.</string>
     <string name="settings_update_view_action">View</string>
+    <string name="settings_update_download_action">Download</string>
+    <string name="settings_update_asset_description">Built for this device (%1$s): %2$s, %3$s.</string>
+    <string name="settings_update_universal_description">There\'s no build for this device\'s ABI (%1$s), so take the universal one: %2$s, %3$s.</string>
+    <string name="settings_build_abi">Installed build</string>
+    <string name="settings_build_abi_universal">Universal (%1$s)</string>
+    <string name="settings_abi_unknown">Unknown</string>
     <string name="settings_whisper_installed_feedback">Whisper installed. Captions can now use local speech-to-text.</string>
     <string name="settings_whisper_verify_failed_feedback">Whisper could not be verified. Retry the download before using local speech-to-text.</string>
     <string name="settings_model_wifi_only_feedback">Wi-Fi-only model downloads are on. Connect to Wi-Fi or change the setting.</string>
