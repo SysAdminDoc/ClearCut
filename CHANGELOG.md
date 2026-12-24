@@ -47,6 +47,10 @@
 - Burning captions into an export now tells you when the file came out in a different codec than you picked, for example MPEG-4 when the phone's H.264 encoder fails, or H.264 for an HEVC export. The note shows when the export finishes and stays in its export history.
 - Normalize audio now measures only the part of the clip that plays, so a clip trimmed to a quiet stretch of a loud recording gets the right gain. A clip with no sound keeps its volume and you're told why, instead of being pushed to the 2x cap. Normalizing a clip again also lands on the target instead of stacking on its earlier volume.
 - Opening a project made before ClearCut read source color now checks those clips once in the background and saves the result, so older projects get fast trims and an accurate Keep HDR plan again. Clips whose media is missing are left for later without slowing the open.
+- Releases now carry APKs only. The `.aab` app bundle is gone, since no phone can install one. Pick the APK that matches your device.
+- When an update is available, Settings names the APK built for your phone's ABI and its size, and Download opens that file directly. A phone with no matching build is pointed to the universal APK.
+- Settings > About now shows which APK you have installed, one ABI or universal.
+- A few Spanish Settings labels no longer translate product names (Whisper, Media3 Transformer).
 
 ## v3.82.0
 
@@ -248,3 +252,139 @@ v3.81.0 was also the first published build of this earlier work:
 - Extracted pure composition track planning and shared Media3 composition assembly from `VideoEngine`, keeping preview and export on the same tested selection/build contracts.
 - Moved mutable editor-state construction behind a tested `EditorStateStore`; the existing ViewModel/delegate APIs remain behavior-compatible while screens observe a read-only flow.
 - Conformed the unsigned C2PA draft to 2.4 generator-info and actions-v2 metadata, removed the retired training-mining assertion, and made the no-signing/no-embed status invariant explicit in sidecars and UI copy.
+
+## v3.77.0
+
+**Truthful exports, per-ABI downloads, and redacted diagnostics**
+
+- **Downloads are about a quarter of the size.** Per-ABI APKs are now published alongside the universal build: the arm64-v8a release is 92 MB instead of 349 MB, and the app bundle produces 46.5 to 55.0 MB compressed per-device sets. Every ABI is checksum- and certificate-verified, 16 KB-aligned, and install-tested.
+- **Exports stop before they lie.** Preflight warnings are itemized and shown before any work starts, and the export waits for you to accept them; accepting is recorded in export history. A reversed clip whose backend is unavailable or which exceeds the reverse limit is disclosed up front instead of quietly exporting forward, and an unexpected reverse failure now stops the export naming the clip and stage. Audio that will be resampled is disclosed too.
+- **Noise reduction reports what actually happened.** Analysis measures the audio instead of assuming 20 dB SNR, and results distinguish applied, no-op, unavailable, and failed. A run that cannot improve the audio no longer replaces your clip with a copy and claims an SNR gain, and the spectral-gate backend is now actually wired up.
+- **Previewing a style pack no longer installs it.** Validation and installation are separate; confirming dispatches by document kind instead of routing everything through the template importer.
+- **Project saves are atomic.** The project row and its media manifest are written in one transaction, closing a window where a crash could leave a project with an erased media list.
+- **Trash stays reachable.** Deleting your last project no longer hides Restore behind an empty state, and the confirmation says what deleting actually does: it is a 30-day restorable soft delete.
+- **Android's system backup fits again.** ClearCut's share of Android Auto Backup is bounded to project documents, because that quota is 25 MB and all-or-nothing: one big render was silently failing the entire backup. Generated media and app-owned custom fonts/LUTs travel by device-to-device transfer or an Archive Transfer you export; partial files and external URI-backed watermark/media references remain explicit relink work.
+- **Logs no longer print your file names.** Every log site that names an asset now emits a stable digest, and export failures produce a copyable report naming stage, codec, device, clip, and what to try.
+- Privacy dashboard rows only offer actions that run, and say where the control lives otherwise. Published privacy policy and Data safety worksheet are live and tracked. Transitive protobuf constrained above GHSA-735f-pc8j-v9w8, Gradle wrapper checksum pinned, and the release gate now reads the resolved dependency graph.
+
+## v3.76.0
+
+**One UI 8.5 interface hardening and first-run tutorial restored**
+
+- The first-run tips wizard auto-shows again on a fresh install: the auto-show call was lost in an earlier menu-chrome refactor, which also made Settings > Reset tutorial a no-op. (#49)
+- The tutorial overlay's touch scrim no longer competes with its own Next/Skip/Back buttons for pointer events; the consume-everything handler moved from the shared root container to a back-most sibling layer, so the buttons now have exclusive claim to their touches on every input pipeline. (#49)
+- AndroidX input/navigation stack refreshed (activity 1.10.1, core-ktx 1.19.0, navigation 2.9.8) for Android 16 / One UI compatibility fixes.
+
+v3.76.0 was also the first published build of this earlier work:
+
+- Custom font import is bounded and atomic: only validated `.ttf`/`.otf` files install, the copy is capped at 48 MB, and the file is verified as a real typeface and fsync'd before an atomic move: a failed or partial import can no longer land as a broken font.
+
+## v3.75.0
+
+**Track-verified audio-only and stem exports**
+
+- Audio-only and stem exports now produce real standalone `.m4a` (`audio/mp4`) files with no video track, instead of silently emitting a video file or failing on a picture-less timeline. Audio-only mixes every audible track (including video-embedded audio) into one AAC file; stems write one deterministic `.m4a` per audible timeline track. Standalone audio saves through `MediaStore.Audio`, and the output verifier now confirms an audio track is present and that no video track leaked. Opus/FLAC fail before any encoder work starts rather than falling back to video.
+
+v3.75.0 was also the first published build of this earlier work:
+
+- Managed-media garbage collection no longer deletes live projects' imported clips: the reference scan un-escapes on-device JSON URIs (Android escaped `/`), scans crash-window `.bak` recovery files, and sweeps stranded archive-import directories; trash purge now clears purged projects' recovery data.
+- Exports are honest again: timeline gaps no longer vanish from stream-copy/mixed-render output, Android 14 exports no longer crash at start, audio-less reverse clips render reversed instead of silently forward, and the export watchdog only cancels a genuine hang rather than any export over ten minutes.
+- Editor curve/keyframe/mask handles are draggable again (they died after one frame), speed-curve and color-grade drags capture a single undo entry and one save instead of thousands, and snapshots/backup imports restore global transitions and the AI ledger.
+- Audio analysis math corrected: beat detection and multicam sync read the real sample rate, AI decode loops are memory-bounded, and the recommended noise gate no longer chops speech.
+- Gradle version metadata is now the only runtime release-version source; Settings/About continues to derive its label from `BuildConfig.VERSION_NAME`.
+- Local release verification ignores gitignored planning Markdown and rejects any reintroduced `app_version` resource duplicate through a fixture-backed self-test.
+- Incoming `.clearcut` previews now read bounded project/manifest metadata without extracting media.
+- Intentional imports preflight compressed, expanded, per-entry, compression-ratio, and free-space limits, then install from a sibling staging directory so rejection or cancellation leaves no partial project.
+- Slipping a clip whose source is shorter than 100 ms no longer crashes; the slip window is clamped to the source and the trim end stays within it.
+- Timecode for fractional rates (29.97/59.94) now tracks wall-clock time instead of drifting ~3.6 s per hour from counting frames at a rounded 30 fps.
+- Reordering a clip within a track now preserves intentional gaps and the track's overall span instead of re-packing everything gaplessly.
+- Duplicating a linked video/audio pair shifts every affected track by one uniform ripple offset, so pairs with different durations no longer drift out of sync.
+- **Security:** untrusted style-pack ids are sanitized before touching the filesystem (path-traversal fix); model downloads follow redirects manually and re-validate HTTPS on every hop; imported color values are masked to 32-bit ARGB.
+- **Privacy:** the metadata scrubber strips a far wider set of GPS/device/timestamp EXIF tags, rewrites WebP pixels without metadata, and uses the bundled FFmpeg TIFF re-encode path instead of silently passing through WebP/TIFF metadata.
+- **Correctness:** GIF export no longer recycles cached thumbnail bitmaps (a crash on the next thumbnail/export); adjacent clips only merge when their speed, reverse, volume, and speed-curve match; imported `.ncfx` LUT references that don't exist are dropped instead of colliding with another project's LUT.
+- AI noise-profile analysis now uses an O(n log n) radix-2 FFT instead of the previous O(n²) DFT, collapsing ~8.4M trig operations to a few tens of thousands so the analysis completes far faster and cancels promptly.
+- A single corrupt caption word or text-path point in a saved project is now skipped individually instead of dropping the whole caption or text overlay. Mask polygons intentionally keep whole-mask drop, since a partial polygon renders a wrong shape.
+- Reverb, delay, chorus, and flanger now pass the trailing partial frame through dry instead of leaving it zeroed, so a PCM buffer whose length is not a multiple of the channel count no longer ends on a brief click.
+- Smart Reframe now derives horizontal and vertical pan limits independently, so a 16:9→9:16 (or 9:16→16:9) reframe can track the subject on the axis with real headroom instead of applying a symmetric clamp that both over-restricted one axis and allowed motion on the axis that fills the frame.
+- Audio decode loops (waveform, PCM, multi-cam sync, Whisper transcription) now check cooperative cancellation each iteration, so closing a project or cancelling a job stops the decoder promptly.
+- Added `AudioDecodeBudget` so a long or crafted track can no longer accumulate hundreds of MB of PCM; decode fails closed at the budget instead of OOMing.
+- Added `MediaDurationPolicy` so hostile or malformed duration metadata (negative, `Long.MAX_VALUE`, conversion-overflow, or over-24-hour) can no longer size an analysis array or drive an unbounded frame-sampling loop.
+- Flash-safety, scene detection, auto-color, and smart-reframe analysis now clamp their sample counts and skip proportional work for implausible durations, with cooperative cancellation added to the flash scan.
+- Caption translation now requires an installed translation model and no longer returns the source text labeled as a translation; without one, the panel shows an explicit "translation model required" state instead of untranslated rows.
+- `CaptionTranslationEngine.translate()` fails fast with `TranslationUnavailableException` while stubbed, and the editor guards both translate and per-row regenerate paths.
+- Repinned the BlazeFace face-detector model to its generation-locked URL, exact 229,746-byte ceiling, and correct SHA-256, so Smart Reframe can reach a verified ready state instead of failing the byte/checksum guard.
+- Added the model to the `docs/models.md` registry and changed the registry coverage test to discover every runtime `ModelFile` download spec, so any new engine that skips checksum verification fails the build.
+- On-device MediaPipe tasks (selfie segmentation, Smart Reframe) are now gated by explicit, versioned consent. No `ImageSegmenter`/`FaceDetector` is constructed before the user opts in from Settings → AI Models.
+- Revoking consent closes any running task and blocks it from starting again until re-consent; all non-MediaPipe editing stays fully usable when denied.
+- The privacy dashboard, policy, and Play Data safety worksheet now disclose that the MediaPipe SDK sends anonymous performance metrics to Google via Play Services DataTransport while input media stays on-device. A source-scan test proves every Tasks constructor call site is gated.
+- The editor now compares a canonical document fingerprint with the latest completed save, so new edits show as unsaved and undoing exactly to the saved baseline clears the modified state.
+- Manual and periodic saves carry ordered snapshot tokens; edits made during a save and stale success/failure callbacks can no longer be mislabeled as current persistence.
+- Autosave errors remain visible until a successful retry. Fingerprints ignore timestamps, playhead position, proxy paths, media verification refreshes, and map/set iteration order while retaining every persisted edit domain.
+- Undo snapshots now restore global transitions, storyboard cards, and transcripts, allowing those edits to return to the same clean baseline.
+- Project timing now uses a persisted rational timebase with deterministic NTSC frame conversion; new splits, trims, slips, slides, ripple deletes, markers, chapters, and explicit seeks resolve on project-frame boundaries.
+- Linked edits carry frame deltas instead of rounded millisecond deltas, preventing 29.97 fps drift such as 67 ms becoming 66 ms after a ripple or linked positions shifting to 134 ms instead of 133 ms.
+- Preview and project cards show resolved frame-rate/timecode labels. Room schema 9 and template interchange preserve the rational timebase while leaving legacy timeline data unchanged until edited.
+- Trim, slip, and slide now capture their pre-edit undo snapshot only before the first effective timing change, keeping undo and redo byte-for-byte unchanged for taps, clamped drags, and other no-ops.
+- Pointer cancellation restores the pre-gesture tracks, selection, and playhead without committing history; a drag that returns to its original timing also adds no undo entry.
+- Successful gestures still commit exactly one history entry at gesture end, clear redo only then, and rebuild/persist once. Timing-signature comparisons avoid Android `Uri` equality affecting no-op detection.
+- Dragging either trim edge now keeps direct seeks for retained media and throttles composition refreshes only when the gesture exposes media outside the range prepared at gesture start.
+- Pending trim refreshes are canceled before the final gesture rebuild, while an immutable prepared-range snapshot keeps extend/retract/re-extend sequences correct without rebuilding on every pointer event.
+- Media3 preview items now declare original source duration before clipping, fixing non-zero trim starts that were rejected before decode. A physical-device two-color H.264 fixture verifies both the trimmed and newly exposed boundary frames.
+- A clean lint rebuild reproduced the same Kotlin analysis API crash in `UnrememberedMutableState`; it joins the exact per-detector workaround/probe set until the pinned analysis stack changes.
+- Live preview now uses Media3 `CompositionPlayer` with one synchronized composition for every visible video/overlay lane and every audible dedicated audio lane.
+- Preview and export share persisted track ordering, absolute sequence gaps, mute/solo/volume policy, linked-audio suppression, clip speed, fades, and volume automation; composition rebuilds preserve the playhead and requested playback state.
+- Missing upper layers become transparent sequence gaps instead of black frames that hide lower video. Proxy resolution, preview-safe effects, adjustment layers, and color-blind simulation remain in the composition graph.
+- Physical-device offscreen integration proves two simultaneous visual sequences composite with the expected z-order/opacity, seek together, and accept a gap-only replacement graph; pure tests cover overlap ordering, gaps, visibility, mute, solo, gain, and sampled speed changes.
+- Clean lint analysis proved `RememberInComposition`, `AutoboxingStateCreation`, and `UnrememberedMutableState` crash against the pinned Kotlin analysis API; all remain in the exact re-probeable workaround set.
+- Caption preview keeps highlighted Arabic/mixed text in one bidi-shaped paragraph, resolves CJK/Arabic system fallback families, and reveals typewriter text only at grapheme boundaries.
+- ASS burn-in now preserves Unicode and caption styling with per-script Noto families from Android system fonts; requested burn-in failures stop the export instead of silently shipping an uncaptioned video.
+- Media3 text overlays use glyph-aware fallback, while stroked overlays use `StaticLayout` for shaping, bidi, wrapping, and bounds. JVM/native-graphics fixtures cover CJK, Japanese, Korean, Arabic, mixed direction, supplementary RTL, combining marks, and emoji ZWJ sequences.
+- Editor, export, and media-picker features no longer read raw palette tokens: structural text/panels/surfaces/strokes/indicators now follow the active semantic palette, while category identity uses one audited accent contract.
+- High Contrast Dark now reaches custom timeline, preview, curve, mask, mixer, scope, and transform surfaces; contrast tests cover every semantic elevation and category accent, and a source ratchet prevents raw-token regressions.
+- Added an instrumentation render smoke for High Contrast Dark across phone editor/media/export and forced desktop editor/export, with accessibility checks and captured roots at both layouts.
+- Independently re-tested every disabled Compose/lifecycle source detector and restored `RememberInComposition`, `AutoboxingStateCreation`, and `UnrememberedMutableState` across main, unit-test, and Android-test analysis.
+- The three remaining binary-incompatible detectors have exact current failure evidence, an opt-in per-detector Gradle probe, and a dependency-version ratchet that forces review after AGP, Kotlin, Compose, or lifecycle upgrades.
+- English and Spanish resource keys, plural quantities, and format placeholders now have a strict parity ratchet; the export, timeline, speed-curve, and mask surfaces no longer expose reachable English-only copy or enum labels.
+- Debug builds generate and register expanded en-XA and RTL ar-XB pseudo-locales, with an instrumentation smoke that renders the critical export flow, runs accessibility checks, captures both layouts, and verifies RTL direction.
+- Mask toggles now present one switch action with a localized state description, while export column choices use locale-aware plurals.
+- Normal debug/release APKs no longer declare dormant Nearby or local-network permissions, and the streaming engine is compile-time disabled even if an incidental backend class appears.
+- A side-by-side `streaming` preview variant alone carries the future Android 16/17 permission/rationale contract; merged-manifest, policy, privacy, and Play-listing validators lock the split.
+- Every export checks destination and scratch capacity before dispatch, then checks again immediately before stream copy, each Transformer run, mixed concat, and frame capture.
+- The planner merges same-volume demand, accounts for retained reverse/mixed/burn files and complete batches, blocks unbounded sizes, and reports localized required/available values with smaller alternatives.
+- Replaced the obsolete binary fork with a source-pinned LGPL-3.0-or-later FFmpegKitNext 8.1.0 / FFmpeg 8.1.2 build across five Android targets; AVI processing is restored on the fixed decoder and the advisory-covered native formats are explicitly refused.
+- Release preflight verifies the vendored AAR, exact source/build lock, security patch, and complete advisory inventory, then emits deterministic CycloneDX 1.6 and SPDX 2.3 native inventories.
+- Every downloadable model now declares a hard byte ceiling in addition to its minimum, estimate, and checksum.
+- Oversized declared lengths fail before body reads; chunked or lying responses abort before writing past the cap, delete partial files, preserve storage headroom, and keep progress bounded.
+- `.clearcut` archives now carry a typed v2 dependency manifest with safe paths, byte lengths, SHA-256 integrity, LUT/custom-font/watermark packaging, verified import rewrites, tamper rejection, and v1 compatibility.
+- Auto Edit scores bounded windows throughout each source and exposes deterministic Highlight, Source Order, and Beat Sync proposals for review; generation and cancellation are non-mutating, while Apply is one undoable edit with stale-source protection.
+- Android 16 strict intent matching now rejects null or mismatched explicit intents while preserving launcher, shortcut, VIEW, SEND, and SEND_MULTIPLE entry points.
+- Export now resolves one typed dependency manifest before every render path, recursively covering timeline media, compound clips, LUTs, custom fonts, configured watermarks, and the background-removal model.
+- Missing, unreadable, or invalid requested dependencies block before output work starts and are named in the error; a substitution can proceed only when an explicit fallback and its name are recorded.
+- Added deterministic collector/probe and combined media/audio/dependency preflight tests. Storyboard-only assets remain portable without blocking timeline export.
+- Diagnostic ZIPs now group export incidents with bundle-scoped project pseudonyms and structured failure/configuration counts only.
+- Project names and IDs, media paths, free-form error text, health summaries, captions, and transcripts remain available only in private on-device incident history and never enter the shared ZIP.
+- Hostile-string regression coverage scans every generated ZIP entry, and dependency verification now trusts the independently verified JUnit 5.9.2 module metadata used by clean test builds.
+- Replaced oversized multi-row tool cards with a compact action rail; Color and FX now open their real editors directly, and tool panels use title-only headers without training copy.
+- Removed automatic tutorials and editing-suggestion banners from the editing workspace so the preview, timeline, and commands remain uninterrupted.
+- Added a persistent Text lane above video for new and restored projects. Text spans render on the lane, tap to edit, and empty lane space opens a new title.
+- Compact phone timelines use tighter chrome, shorter rulers, concise track labels, and a collapsed Text lane to return vertical room to the video preview.
+- Paused Media3 sessions stuck in `BUFFERING` now restart before Play, and the preview no longer shows a permanent loading spinner when playback was not requested.
+- The project home now opens directly on compact create/import, search, filters, and recent work instead of a marketing/training hero.
+- Playback completion retains the final decoded frame instead of misclassifying the exact timeline end as an empty gap.
+- The video preview now owns all flexible phone height; the bounded timeline and tool dock stay together at the bottom instead of leaving a large empty timeline panel.
+- Cut works directly at the live playhead, selected clips expose an obvious red Delete button, playlist rebuilds start atomically at the active edit point, ripple deletes keep playback attached to surviving content, and Play restarts after reaching the edited timeline end.
+- Autosaves restore silently without interrupting editing with a confirmation popup.
+- Autosave status now changes to Saved only after the file write succeeds; failed periodic, immediate, or database writes remain visible as an inline error without a popup.
+- Release signing now resolves both property and environment keystore paths from the repository root, preventing a valid root-level keystore from silently producing a debug-signed APK.
+- Editing suggestions now offer “Not now” and remain snoozed for 30 minutes instead of reappearing on each clip selection.
+- Manual cuts keep the prepared Media3 timeline intact, stored player listeners attach during lazy player creation, and Play re-seeks/restarts correctly after cuts and timeline end.
+- Merging adjacent cuts keeps every later clip at its existing timeline position instead of shifting the rest of the track backward into an overlap.
+- Playback intent now remains distinct from decoded-frame progress, so buffering after a cut shows Pause and cannot turn a visible Play tap into an accidental cancellation.
+- Ended or stalled preview sessions reset their media period and decoder at the active timeline position, with an automatic one-shot recovery when playback does not begin promptly.
+- Saved transitions remain active for export, while the live preview uses stable cuts instead of unsafe single-input transition shaders that could leave Media3 on a black frame after rewind.
+- Effect safety now includes true alpha opacity, wired chroma spill, tail-aware nonlinear transition timing, corrected gamma/highlight/shadow/posterize math, and guarded GPU edge cases; unsupported generic Speed/Reverse/BG Removal entries are no longer offered as no-op effects.
+- Easy mode now maps to the current editor tabs, the More workbench exposes rendered motion tools, clip-only captions are no longer offered without a clip, and the command palette routes background replacement, face tracking, and model-gated frame interpolation correctly.
+- Incomplete mask/blend compositing remains withheld from the editor instead of accepting edits that preview or export cannot honor.
+- The preview PlayerView remains mounted across timeline gaps, still images, and error overlays, preventing Samsung/Qualcomm surface-detach timeouts from being mislabeled as clip decoder failures.
+- Playback recovery now verifies actual timeline movement instead of trusting Media3's `isPlaying` flag; a stuck-player signal at the timeline end is handled as normal completion rather than a decode error.
+- Adjacent plain cuts from the same source are coalesced only in the Media3 preview playlist, preventing a hardware-decoder restart at the cut while keeping the timeline clips independently editable.
