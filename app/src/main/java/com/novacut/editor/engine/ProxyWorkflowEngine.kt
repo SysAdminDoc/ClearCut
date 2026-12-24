@@ -82,12 +82,7 @@ class ProxyWorkflowEngine @Inject constructor(
      */
     fun getMediaUri(clipId: String, forExport: Boolean = false): Uri {
         val entry = _entries.value[clipId] ?: return Uri.EMPTY
-        if (forExport) return entry.originalUri
-        // Use proxy during preview if original is high-res and proxy exists
-        if (entry.proxyGenerated && entry.proxyUri != null && entry.originalHeight > 1080) {
-            return entry.proxyUri
-        }
-        return entry.originalUri
+        return mediaUriFor(entry, forExport)
     }
 
     /**
@@ -100,7 +95,7 @@ class ProxyWorkflowEngine @Inject constructor(
         generationMutex.withLock {
             _isGenerating.value = true
             try {
-                val needsProxy = _entries.value.filter { !it.value.proxyGenerated && it.value.originalHeight > 1080 }
+                val needsProxy = _entries.value.filter { wantsProxy(it.value) }
                 if (needsProxy.isEmpty()) {
                     onProgress(1f)
                     return@withLock
@@ -185,5 +180,23 @@ class ProxyWorkflowEngine @Inject constructor(
         _entries.value.values.sumOf { entry ->
             entry.proxyUri?.let { proxyEngine.proxyFileLength(it) } ?: 0L
         }
+    }
+
+    companion object {
+        /** Sources taller than this edit through a proxy; anything at or under it plays directly. */
+        private const val PROXY_SOURCE_MIN_HEIGHT = 1080
+
+        /** Preview plays a finished proxy for a source over 1080p; export always reads the original. */
+        internal fun mediaUriFor(entry: MediaEntry, forExport: Boolean): Uri {
+            if (forExport) return entry.originalUri
+            if (entry.proxyGenerated && entry.proxyUri != null && entry.originalHeight > PROXY_SOURCE_MIN_HEIGHT) {
+                return entry.proxyUri
+            }
+            return entry.originalUri
+        }
+
+        /** True for a source over 1080p that has no proxy yet. */
+        internal fun wantsProxy(entry: MediaEntry): Boolean =
+            !entry.proxyGenerated && entry.originalHeight > PROXY_SOURCE_MIN_HEIGHT
     }
 }
