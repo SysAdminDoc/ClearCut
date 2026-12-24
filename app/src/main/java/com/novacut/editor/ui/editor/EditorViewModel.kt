@@ -265,16 +265,7 @@ internal fun ensureEditorTracks(tracks: List<Track>): List<Track> {
     )
 }
 
-internal fun orderedTimelineTracks(tracks: List<Track>): List<Track> {
-    fun priority(type: TrackType): Int = when (type) {
-        TrackType.TEXT -> 0
-        TrackType.OVERLAY -> 1
-        TrackType.ADJUSTMENT -> 2
-        TrackType.VIDEO -> 3
-        TrackType.AUDIO -> 4
-    }
-    return tracks.sortedWith(compareBy<Track>({ priority(it.type) }, { it.index }))
-}
+internal fun orderedTimelineTracks(tracks: List<Track>): List<Track> = timelineTrackOrder(tracks)
 
 internal fun autoEditClipFingerprint(clip: Clip): String {
     val canonical = listOf(
@@ -1912,6 +1903,20 @@ class EditorViewModel @Inject constructor(
             }
             state.copy(tracks = tracks)
         }
+        saveProject()
+    }
+
+    fun moveTrack(trackId: String, direction: TrackMoveDirection) {
+        val moved = moveTrackInTimeline(_state.value.tracks, trackId, direction)
+        if (moved == null) {
+            trackMoveBlockedMessage(trackMoveBlock(_state.value.tracks, trackId, direction), direction)
+                ?.let { showToast(text(it)) }
+            return
+        }
+        pauseIfPlaying()
+        saveUndoState("Move track")
+        _state.update { it.copy(tracks = moved) }
+        rebuildPlayerTimeline()
         saveProject()
     }
 

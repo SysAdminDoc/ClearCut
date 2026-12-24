@@ -328,6 +328,7 @@ fun Timeline(
     onToggleTrackMute: (String) -> Unit = {},
     onToggleTrackVisible: (String) -> Unit = {},
     onToggleTrackLock: (String) -> Unit = {},
+    onMoveTrack: (String, TrackMoveDirection) -> Unit = { _, _ -> },
     beatMarkers: List<Long> = emptyList(),
     selectedClipIds: Set<String> = emptySet(),
     onScrubStart: () -> Unit = {},
@@ -1128,6 +1129,10 @@ fun Timeline(
                                                                 onToggleTrackLock(track.id)
                                                             },
                                                         )
+                                                        TrackOrderMenuItems(tracks, track) {
+                                                            trackMenuExpanded = false
+                                                            onMoveTrack(track.id, it)
+                                                        }
                                                         if (track.type == TrackType.AUDIO) {
                                                             DropdownMenuItem(
                                                                 text = { Text(stringResource(R.string.track_waveform_toggle)) },

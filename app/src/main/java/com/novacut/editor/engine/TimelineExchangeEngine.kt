@@ -201,15 +201,17 @@ class TimelineExchangeEngine @Inject constructor(
         timebase: TimelineTimebase
     ): JSONObject {
         val children = JSONArray()
+        val ordered = timelineTrackOrder(tracks)
 
-        // Video tracks
-        tracks.filter { it.type == TrackType.VIDEO || it.type == TrackType.OVERLAY }
+        // Video tracks, bottom layer first as OTIO stacks them (the timeline lists the top first)
+        ordered.filter { it.type == TrackType.VIDEO || it.type == TrackType.OVERLAY }
+            .asReversed()
             .forEach { track ->
                 children.put(buildOtioTrack(track, "Video", timebase))
             }
 
-        // Audio tracks
-        tracks.filter { it.type == TrackType.AUDIO }
+        // Audio tracks, in timeline order
+        ordered.filter { it.type == TrackType.AUDIO }
             .forEach { track ->
                 children.put(buildOtioTrack(track, "Audio", timebase))
             }

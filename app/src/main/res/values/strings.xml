@@ -3002,6 +3002,11 @@
     <string name="timeline_track_more_options">Track options</string>
     <string name="timeline_track_make_smaller">Make track shorter</string>
     <string name="timeline_track_make_larger">Make track taller</string>
+    <string name="timeline_track_move_up">Move track up</string>
+    <string name="timeline_track_move_down">Move track down</string>
+    <string name="timeline_track_move_locked">Unlock this track to move it</string>
+    <string name="timeline_track_move_above_locked">The track above is locked</string>
+    <string name="timeline_track_move_below_locked">The track below is locked</string>
     <string name="timeline_track_offset">Sync %1$s</string>
     <string name="timeline_track_set_offset">Set sync offset</string>
     <string name="timeline_track_offset_dialog_title">Track sync offset</string>

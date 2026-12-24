@@ -1765,8 +1765,9 @@ class VideoEngine @Inject constructor(
             ),
         )
         // Media3 composites lower input IDs above later inputs. The pure plan
-        // assigns the highest persisted track index first so overlays remain
-        // above base video in both preview and export.
+        // lists picture tracks top lane first, in timeline order, so overlays
+        // stay above base video and a moved track moves its layer in both
+        // preview and export.
         val visibleVideoTracks = compositionPlan.visualTracks
         if (visibleVideoTracks.isEmpty()) {
             throw IllegalStateException("No video clips to export")

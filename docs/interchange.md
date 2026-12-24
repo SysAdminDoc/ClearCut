@@ -29,7 +29,7 @@ Tap **Share** on that report to send the file to Drive, email, Quick Share or an
 
 OTIO carries the most for another editor.
 
-- Every video, overlay and audio track, including the gaps between clips.
+- Every video, overlay and audio track, including the gaps between clips. Picture tracks are written bottom layer first, the way OTIO stacks them, so another editor layers them the way ClearCut's timeline shows. Audio tracks keep their timeline order.
 - Each clip's source file, trim and position, counted in frames at the project's own frame rate.
 - Constant clip speed, as an OTIO `LinearTimeWarp`.
 - Transitions at clip heads and tails, as OTIO transitions.

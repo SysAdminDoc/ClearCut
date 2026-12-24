@@ -339,8 +339,7 @@ fun EditorScreen(
     }
     val previewVisualClips by remember(state.tracks) {
         derivedStateOf {
-            state.tracks
-                .sortedByDescending { it.index }
+            orderedTimelineTracks(state.tracks)
                 .filter {
                     (it.type == TrackType.VIDEO || it.type == TrackType.OVERLAY) &&
                         it.isVisible &&
@@ -1160,6 +1159,7 @@ fun EditorScreen(
                         onToggleTrackMute = viewModel::toggleTrackMute,
                         onToggleTrackVisible = viewModel::toggleTrackVisibility,
                         onToggleTrackLock = viewModel::toggleTrackLock,
+                        onMoveTrack = viewModel::moveTrack,
                         beatMarkers = state.beatMarkers,
                         selectedClipIds = state.selectedClipIds,
                         snapToBeat = viewModel.snapToBeat,

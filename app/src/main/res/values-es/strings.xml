@@ -2793,6 +2793,11 @@
     <string name="timeline_track_more_options">Opciones de seguimiento</string>
     <string name="timeline_track_make_smaller">Hacer la pista más corta</string>
     <string name="timeline_track_make_larger">Hacer la pista más alta</string>
+    <string name="timeline_track_move_up">Subir pista</string>
+    <string name="timeline_track_move_down">Bajar pista</string>
+    <string name="timeline_track_move_locked">Desbloquee esta pista para moverla</string>
+    <string name="timeline_track_move_above_locked">La pista de arriba está bloqueada</string>
+    <string name="timeline_track_move_below_locked">La pista de abajo está bloqueada</string>
     <string name="timeline_track_offset">Sincronización %1$s</string>
     <string name="timeline_track_set_offset">Establecer desfase</string>
     <string name="timeline_track_offset_dialog_title">Desfase de sincronización</string>
